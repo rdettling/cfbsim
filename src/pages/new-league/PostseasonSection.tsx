@@ -36,7 +36,7 @@ export const PostseasonSection = ({
 
   return (
     <Box sx={{ maxWidth: 700, mx: 'auto' }}>
-      <Typography id="new-league-postseason-heading" component="h2" variant="h4" tabIndex={-1} sx={{ outline: 'none' }}>
+      <Typography id="new-league-postseason-heading" component="h2" variant="h5" tabIndex={-1} sx={{ outline: 'none' }}>
         Postseason format
       </Typography>
       <Typography sx={{ color: 'text.secondary', mt: 0.5 }}>

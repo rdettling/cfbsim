@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:news:representative": "NEWS_REPRESENTATIVE=1 vitest run scripts/evaluation/news/corpus.test.ts -t \"matches the accepted representative news-content contract\"",
     "preview": "vite preview",
+    "feedback:start": "node --env-file-if-exists=.env server/index.ts",
     "data:build": "tsx scripts/data_build.ts",
     "data:check": "tsx scripts/data_check.ts",
     "fetch:season-results": "node --env-file-if-exists=.env --import tsx scripts/fetch_season_results.ts",

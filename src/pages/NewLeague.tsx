@@ -3,21 +3,16 @@ import {
   Alert,
   Box,
   Button,
-  Container,
+  CircularProgress,
   Divider,
   Drawer,
   Paper,
-  Step,
-  StepButton,
-  Stepper,
   Tab,
   Tabs,
   Typography,
 } from '@mui/material';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import SummarizeIcon from '@mui/icons-material/Summarize';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { PageLayout } from '../components/layout/PageLayout';
+import { useNavigate } from 'react-router-dom';
+import { PublicPageLayout } from '../components/layout/PublicPageLayout';
 import { ROUTES } from '../constants/routes';
 import {
   buildPreviewConferencePlan,
@@ -35,12 +30,12 @@ import type {
 import type { NewLeagueData, StartNewLeagueInput } from '../types/league';
 import { AlignmentSection } from './new-league/AlignmentSection';
 import { NewLeagueSummary } from './new-league/NewLeagueSummary';
+import { NewLeagueActions } from './new-league/NewLeagueActions';
 import { PostseasonSection } from './new-league/PostseasonSection';
 import { ProgramSection } from './new-league/ProgramSection';
 import {
   CREATION_SECTIONS,
   canAccessCreationSection,
-  getCreateActionLabel,
   type AlignmentMode,
   type CreationProgress,
   type CreationSection,
@@ -225,10 +220,10 @@ const NewLeague = () => {
     alignmentMode === 'historical' || structuralIssues.length === 0;
   const busy = progress !== 'idle';
   const createReady =
-    section === 'rules' && Boolean(selectedTeam) && canValidateAlignment;
+    section === 'rules' && Boolean(selectedTeam) && canValidateAlignment && !previewLoading;
 
   const goToSection = (next: CreationSection) => {
-    if (busy) return;
+    if (busy || previewLoading) return;
     if (canAccessCreationSection(next, Boolean(selectedTeam))) {
       setSection(next);
     }
@@ -236,6 +231,7 @@ const NewLeague = () => {
 
   const handleBack = () => {
     if (section === 'rules') setSection('program');
+    else navigate(ROUTES.HOME);
   };
 
   const createLeague = async () => {
@@ -282,10 +278,16 @@ const NewLeague = () => {
     }
   };
 
-  if (loading) return <PageLayout loading error={null}>{null}</PageLayout>;
+  if (loading) return (
+    <PublicPageLayout title="Create a dynasty" mobileViewportConstrained>
+      <Box role="status" sx={{ flex: 1, display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 2 }}>
+        <CircularProgress /><Typography>Loading setup…</Typography>
+      </Box>
+    </PublicPageLayout>
+  );
   if (loadError || !data || !preview) {
     return (
-      <PageLayout loading={false} error={null} containerMaxWidth="sm">
+      <PublicPageLayout title="Create a dynasty">
         <Box sx={{ py: 8, textAlign: 'center' }}>
           <Typography variant="h4">New dynasty could not be loaded</Typography>
           <Alert severity="error" sx={{ mt: 2, textAlign: 'left' }}>
@@ -293,7 +295,7 @@ const NewLeague = () => {
           </Alert>
           <Button variant="contained" onClick={loadInitialData} sx={{ mt: 2 }}>Retry</Button>
         </Box>
-      </PageLayout>
+      </PublicPageLayout>
     );
   }
 
@@ -305,157 +307,122 @@ const NewLeague = () => {
       playoffTeams={playoffTeams}
       playoffAutobids={playoffAutobids}
       topSeeds={conferenceChampionsReceiveTopSeeds}
-      ready={createReady}
-      progress={progress}
-      creationError={creationError}
-      savedLeagueInfo={savedLeagueInfo}
-      onCreate={() => void createLeague()}
     />
   );
 
   return (
-    <Box sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <Box component="header" sx={{ flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
-        <Container maxWidth="xl" sx={{ minHeight: { xs: 64, sm: 72 }, display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Button component={RouterLink} to={ROUTES.HOME} startIcon={<ArrowBackIcon />} color="inherit" disabled={busy}>
-            Home
-          </Button>
-          <Box sx={{ minWidth: 0 }}>
-            <Typography component="h1" variant="h5">Create a dynasty</Typography>
-            <Typography variant="body2" noWrap sx={{ color: 'text.secondary' }}>
-              Configure your starting world and program.
-            </Typography>
-          </Box>
-        </Container>
-      </Box>
-      <Container maxWidth="xl" component="main" sx={{ flex: 1, minHeight: 0, display: 'flex', py: { xs: 1, sm: 2 } }}>
-        <Box sx={{ width: '100%', minHeight: 0, display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 320px' }, gap: 2 }}>
-          <Paper variant="outlined" sx={{ minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <Stepper activeStep={CREATION_SECTIONS.findIndex(item => item.id === section)} sx={{ flexShrink: 0, px: { xs: 1, sm: 2 }, py: 1 }}>
-              {CREATION_SECTIONS.map(item => {
-                const enabled = canAccessCreationSection(
-                  item.id,
-                  Boolean(selectedTeam),
-                );
-                const completed = item.id === 'program' && Boolean(selectedTeam);
-                return (
-                  <Step key={item.id} completed={completed} disabled={!enabled || busy}>
-                    <StepButton onClick={() => goToSection(item.id)}>{item.label}</StepButton>
-                  </Step>
-                );
-              })}
-            </Stepper>
-            {section === 'rules' && (
-              <>
-                <Divider />
-                <Tabs value={rulesTab} onChange={(_, value: RulesTab) => setRulesTab(value)}>
-                  <Tab value="alignment" label="Alignment" disabled={busy} />
-                  <Tab value="postseason" label="Postseason" disabled={busy} />
-                </Tabs>
-              </>
+    <PublicPageLayout
+      title="Create a dynasty"
+      navigationDisabled={busy}
+      mobileViewportConstrained
+    >
+      <Box sx={{ width: '100%', flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 320px' }, gap: 2 }}>
+        <Paper variant="outlined" sx={{ minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <Tabs value={section} onChange={(_, next: CreationSection) => goToSection(next)} aria-label="Setup sections">
+            {CREATION_SECTIONS.map(item => (
+              <Tab key={item.id} value={item.id} label={item.label}
+                id={`new-league-tab-${item.id}`} aria-controls={`new-league-panel-${item.id}`}
+                disabled={!canAccessCreationSection(item.id, Boolean(selectedTeam)) || busy || previewLoading} />
+            ))}
+          </Tabs>
+          {section === 'rules' && (
+            <>
+              <Divider />
+              <Tabs value={rulesTab} onChange={(_, value: RulesTab) => setRulesTab(value)} aria-label="League rule sections">
+                <Tab value="alignment" label="Alignment" disabled={busy}
+                  id="new-league-rules-tab-alignment" aria-controls="new-league-rules-content" />
+                <Tab value="postseason" label="Postseason" disabled={busy}
+                  id="new-league-rules-tab-postseason" aria-controls="new-league-rules-content" />
+              </Tabs>
+            </>
+          )}
+          <Divider />
+          <Box role="tabpanel" id={`new-league-panel-${section}`} aria-labelledby={`new-league-tab-${section}`}
+            sx={{ flex: 1, minHeight: 0, overflowY: section === 'program' ? 'hidden' : 'auto', p: { xs: 2, sm: 2.5 } }}>
+            {section === 'program' && (
+              <ProgramSection
+                years={data.years}
+                selectedYear={selectedYear}
+                preview={preview}
+                selectedTeam={selectedTeam}
+                search={teamSearch}
+                loading={previewLoading}
+                onYearChange={year => void changeYear(year)}
+                onSearchChange={setTeamSearch}
+                onSelect={team => {
+                  setSelectedTeam(team);
+                  setCreationError(null);
+                }}
+              />
             )}
-            <Divider />
-            <Box sx={{ flex: 1, minHeight: 0, overflowY: section === 'program' ? 'hidden' : 'auto', p: { xs: 2, sm: 2.5 } }}>
-              {section === 'program' && (
-                <ProgramSection
-                  years={data.years}
-                  selectedYear={selectedYear}
-                  preview={preview}
-                  selectedTeam={selectedTeam}
-                  search={teamSearch}
-                  loading={previewLoading}
-                  onYearChange={year => void changeYear(year)}
-                  onSearchChange={setTeamSearch}
-                  onSelect={team => {
-                    setSelectedTeam(team);
-                    setCreationError(null);
-                    setSection('rules');
-                    setRulesTab('alignment');
-                  }}
-                />
-              )}
-              {section === 'rules' && rulesTab === 'alignment' && (
-                <AlignmentSection
-                  preview={preview}
-                  mode={alignmentMode}
-                  plan={conferencePlan}
-                  issues={[...structuralIssues, ...conferenceScheduleIssues]}
-                  resolvedGames={resolvedPlan?.conferenceGames ?? {}}
-                  advanced={advancedGames}
-                  canUndo={planHistory.length > 0}
-                  selectedTeam={selectedTeam}
-                  disabled={busy}
-                  onModeChange={value => { setAlignmentMode(value); invalidateAlignment(); }}
-                  onPlanChange={updatePlan}
-                  onUndo={undoPlan}
-                  onReset={resetPlan}
-                  onAdvancedChange={setAdvancedGames}
-                />
-              )}
-              {section === 'rules' && rulesTab === 'postseason' && (
-                <PostseasonSection
-                  preview={preview}
-                  teams={playoffTeams}
-                  autobids={playoffAutobids}
-                  topSeeds={conferenceChampionsReceiveTopSeeds}
-                  eligibleConferences={eligibleConferences}
-                  disabled={busy}
-                  onTeamsChange={value => {
-                    setCreationError(null);
-                    setPlayoffTeams(value);
-                    if (value !== 12) { setPlayoffAutobids(0); setTopSeeds(false); }
-                  }}
-                  onAutobidsChange={value => {
-                    setCreationError(null);
-                    setPlayoffAutobids(value);
-                  }}
-                  onTopSeedsChange={value => {
-                    setCreationError(null);
-                    setTopSeeds(value);
-                  }}
-                />
-              )}
-              {section === 'rules' && creationError && (
-                <Alert
-                  id="new-league-creation-error"
-                  severity="error"
-                  sx={{ mt: 1.5 }}
-                  aria-live="assertive"
-                  tabIndex={-1}
-                >
-                  {creationError}
-                </Alert>
-              )}
-            </Box>
-            <Divider />
-            <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 1, px: { xs: 1.5, sm: 2 }, py: 1.25 }}>
-              <Button onClick={handleBack} disabled={section === 'program' || busy}>Back</Button>
-              <Button
-                startIcon={<SummarizeIcon />}
-                onClick={() => setSummaryOpen(true)}
-                disabled={busy}
-                sx={{ display: { lg: 'none' }, ml: 'auto' }}
-              >
-                Summary
-              </Button>
-              <Box sx={{ flex: { xs: 0, lg: 1 } }} />
-              {section === 'rules' && (
-                <Button
-                  variant="contained"
-                  onClick={() => void createLeague()}
-                  disabled={!createReady || busy}
-                  sx={{ display: { xs: 'inline-flex', lg: 'none' } }}
-                >
-                  {getCreateActionLabel(progress)}
-                </Button>
-              )}
-            </Box>
-          </Paper>
-          <Paper variant="outlined" sx={{ display: { xs: 'none', lg: 'block' }, minHeight: 0, p: 2.5 }}>
-            {summary}
-          </Paper>
-        </Box>
-      </Container>
+            {section === 'rules' && (
+              <Box role="tabpanel" id="new-league-rules-content" aria-labelledby={`new-league-rules-tab-${rulesTab}`}>
+                {rulesTab === 'alignment' && (
+                  <AlignmentSection
+                    preview={preview}
+                    mode={alignmentMode}
+                    plan={conferencePlan}
+                    issues={[...structuralIssues, ...conferenceScheduleIssues]}
+                    resolvedGames={resolvedPlan?.conferenceGames ?? {}}
+                    advanced={advancedGames}
+                    canUndo={planHistory.length > 0}
+                    selectedTeam={selectedTeam}
+                    disabled={busy}
+                    onModeChange={value => { setAlignmentMode(value); invalidateAlignment(); }}
+                    onPlanChange={updatePlan}
+                    onUndo={undoPlan}
+                    onReset={resetPlan}
+                    onAdvancedChange={setAdvancedGames}
+                  />
+                )}
+                {rulesTab === 'postseason' && (
+                  <PostseasonSection
+                    preview={preview}
+                    teams={playoffTeams}
+                    autobids={playoffAutobids}
+                    topSeeds={conferenceChampionsReceiveTopSeeds}
+                    eligibleConferences={eligibleConferences}
+                    disabled={busy}
+                    onTeamsChange={value => {
+                      setCreationError(null);
+                      setPlayoffTeams(value);
+                      if (value !== 12) { setPlayoffAutobids(0); setTopSeeds(false); }
+                    }}
+                    onAutobidsChange={value => {
+                      setCreationError(null);
+                      setPlayoffAutobids(value);
+                    }}
+                    onTopSeedsChange={value => {
+                      setCreationError(null);
+                      setTopSeeds(value);
+                    }}
+                  />
+                )}
+                {creationError && (
+                  <Alert
+                    id="new-league-creation-error"
+                    severity="error"
+                    sx={{ mt: 1.5 }}
+                    aria-live="assertive"
+                    tabIndex={-1}
+                  >
+                    {creationError}
+                  </Alert>
+                )}
+              </Box>
+            )}
+          </Box>
+        </Paper>
+        <Paper variant="outlined" sx={{ display: { xs: 'none', lg: 'block' }, minHeight: 0, overflowY: 'auto', p: 2.5 }}>
+          {summary}
+        </Paper>
+      </Box>
+      <NewLeagueActions
+        section={section} selectedTeam={selectedTeam} selectedYear={selectedYear}
+        ready={createReady} previewLoading={previewLoading} progress={progress} savedLeagueInfo={savedLeagueInfo}
+        onBack={handleBack} onSummary={() => setSummaryOpen(true)}
+        onContinue={() => goToSection('rules')} onCreate={() => void createLeague()}
+      />
       <Drawer
         anchor="bottom"
         open={summaryOpen}
@@ -466,23 +433,10 @@ const NewLeague = () => {
           <Button onClick={() => setSummaryOpen(false)} disabled={busy}>Close summary</Button>
         </Box>
         <Box sx={{ minHeight: 0, overflowY: 'auto' }}>
-          <NewLeagueSummary
-            selectedYear={selectedYear}
-            selectedTeam={selectedTeam}
-            alignmentMode={alignmentMode}
-            playoffTeams={playoffTeams}
-            playoffAutobids={playoffAutobids}
-            topSeeds={conferenceChampionsReceiveTopSeeds}
-            ready={createReady}
-            progress={progress}
-            creationError={creationError}
-            savedLeagueInfo={savedLeagueInfo}
-            showCreate={false}
-            onCreate={() => void createLeague()}
-          />
+          {summary}
         </Box>
       </Drawer>
-    </Box>
+    </PublicPageLayout>
   );
 };
 

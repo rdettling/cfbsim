@@ -94,12 +94,10 @@ exact dependency and Node versions. Dependency maintenance is documented in
 
 ## Layout and Responsive Behavior
 
-- At `lg` and above, league-management pages fit within the viewport. The
-  document must not scroll vertically.
+- At `lg` and above, public and league-management pages fit within the
+  viewport. The document must not scroll vertically.
 - Long desktop content scrolls inside the table, panel, column, or tab region
   that owns it.
-- Home and other intentionally document-based onboarding flows may scroll when
-  their structure requires it.
 - Below `lg`, adapt the information hierarchy instead of shrinking the desktop
   layout.
 - Use compact structured rows when a desktop table would overflow.
@@ -117,6 +115,41 @@ Inspect affected routes at approximately:
 - 390×844
 
 ## Established UI Patterns
+
+### Public Entry Workspace
+
+`AppHeaderIdentity` places the app or program identity on the left.
+`AppUtilityLinks` groups the Home icon and Help menu on the right on public
+and dynasty screens. Help contains About and how to play, and Feedback.
+The top row is 48px. Desktop dynasty screens
+add calendar controls to the top row and a 36px league navigation row below.
+On mobile, the second row holds the calendar controls and the drawer holds
+league navigation and Live Sim.
+
+Home opens with an introduction, a first-season outline, and a primary Create
+action when there is no save. Returning players see their program, schedule or
+offseason progress, and Continue in the wider desktop panel. A separate
+Start New panel carries the save-replacement warning. The guide uses the public
+shell at `/about` and the dynasty shell at `/dynasty/help`. Its grouped topic
+index and article have independent desktop scroll regions. On narrower screens,
+a topic selector replaces the index and the article follows normal page scrolling.
+The topic is addressable by query parameter. Feedback keeps the send action
+visible when the fields
+scroll and shows the email link directly when the form is unavailable.
+Narrow public pages scroll naturally. League creation uses an internally
+scrolling program list and a summary drawer on narrower screens.
+
+Creation has two explicit sections: Program and League Rules. Selecting a
+program keeps the user in Program until Continue or the League Rules tab is
+chosen. Preview loading disables selection and progression. The desktop
+summary is read-only. The program list uses compact rows and keeps filters and
+column labels visible. One persistent action bar owns Back, Continue, and the
+final create action on every breakpoint. Existing-save replacement is labeled
+explicitly and accompanied by a warning. Canceling setup does not write to the
+save; successful creation enters Non-Conference Scheduling through the existing
+league command.
+
+### Shared Patterns
 
 | Need | Preferred Pattern |
 |---|---|

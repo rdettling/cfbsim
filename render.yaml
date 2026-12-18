@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: cfbsim-feedback
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev
+    startCommand: npm run feedback:start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 24.18.1
+      - key: RESEND_API_KEY
+        sync: false
+      - key: FEEDBACK_FROM_EMAIL
+        sync: false
+      - key: FEEDBACK_TO_EMAIL
+        value: ryandettling1@gmail.com
+      - key: FEEDBACK_ALLOWED_ORIGINS
+        value: https://cfbsim.com,https://www.cfbsim.com

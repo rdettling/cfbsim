@@ -1,7 +1,7 @@
-import { AppBar, Divider, IconButton, Stack, Toolbar, Typography } from '@mui/material';
+import { AppBar, Divider, IconButton, Stack, Toolbar } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import { useState } from 'react';
-import { TeamLogo } from '../team/TeamLogo';
+import { AppHeaderIdentity, AppUtilityLinks } from './AppHeaderLinks';
 import MobileNavigationDrawer from './MobileNavigationDrawer';
 import { OffseasonFlowMobile } from './OffseasonFlowNavigation';
 import { SeasonProgressMobile } from './SeasonProgressMobile';
@@ -53,41 +53,20 @@ const MobileNavigation = ({
         borderColor: 'divider',
       }}
     >
-      <Toolbar sx={{ minHeight: '56px !important', px: { xs: 1.5, sm: 2 } }}>
+      <Toolbar sx={{ minHeight: '48px !important', gap: 0.5, px: { xs: 1.5, sm: 2 } }}>
         <IconButton
           edge="start"
           aria-label="Open navigation"
           aria-controls={drawerId}
           aria-expanded={drawerOpen}
           onClick={() => setDrawerOpen(true)}
-          sx={{ mr: 1 }}
         >
           <MenuIcon />
         </IconButton>
 
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{
-            alignItems: 'center',
-            minWidth: 0,
-            flex: 1,
-          }}
-        >
-          <TeamLogo name={teamName} size={32} />
-          <Typography
-            variant="body2"
-            sx={{
-              minWidth: 0,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              fontWeight: 600,
-            }}
-          >
-            {teamName}
-          </Typography>
-        </Stack>
+        <AppHeaderIdentity teamName={teamName} />
+        <Stack sx={{ flex: 1 }} />
+        <AppUtilityLinks inDynasty disabled={advancing} />
       </Toolbar>
       <Divider />
       <Stack

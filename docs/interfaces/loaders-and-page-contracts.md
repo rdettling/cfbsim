@@ -15,7 +15,7 @@ league mutation entry points.
 ## League Readers
 
 - `loadLeagueOptional()` returns `null` only when `league/current` is absent.
-  Home uses this to represent the no-save state.
+  Home and the dynasty guide use this to represent the no-save state.
 - `loadLeagueOrThrow()` requires a current valid league.
 - `loadLeaguePlayersSnapshot()` reads and validates league plus players in one
   readonly transaction.

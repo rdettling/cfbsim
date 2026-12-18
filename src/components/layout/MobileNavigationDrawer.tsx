@@ -15,7 +15,6 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import HomeIcon from '@mui/icons-material/Home';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -175,23 +174,19 @@ const MobileNavigationDrawer = ({
         })}
 
       </List>
-      <Divider />
-      <List subheader={<ListSubheader component="div">Actions and utilities</ListSubheader>}>
-        {calendar.kind === 'season' && (
-          <ListItemButton onClick={handleLiveSim} disabled={actionsDisabled}>
-            <ListItemIcon>
-              <PlayArrowIcon />
-            </ListItemIcon>
-            <ListItemText primary="Live Sim" />
-          </ListItemButton>
-        )}
-        <ListItemButton onClick={() => navigateAndClose('/')}>
-          <ListItemIcon>
-            <HomeIcon />
-          </ListItemIcon>
-          <ListItemText primary="Home" />
-        </ListItemButton>
-      </List>
+      {calendar.kind === 'season' && (
+        <>
+          <Divider />
+          <List subheader={<ListSubheader component="div">Actions</ListSubheader>}>
+            <ListItemButton onClick={handleLiveSim} disabled={actionsDisabled}>
+              <ListItemIcon>
+                <PlayArrowIcon />
+              </ListItemIcon>
+              <ListItemText primary="Live Sim" />
+            </ListItemButton>
+          </List>
+        </>
+      )}
     </Drawer>
   );
 };

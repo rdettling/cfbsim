@@ -78,7 +78,7 @@ export const AlignmentSection = ({
 
   return (
     <Box>
-      <Typography id="new-league-alignment-heading" component="h2" variant="h4" tabIndex={-1} sx={{ outline: 'none' }}>
+      <Typography id="new-league-alignment-heading" component="h2" variant="h5" tabIndex={-1} sx={{ outline: 'none' }}>
         Conference alignment
       </Typography>
       <FormControl sx={{ mt: 1 }}>

@@ -65,6 +65,8 @@ to choose the checks required by a change.
 
 ## Operations
 
+- [Feedback](operations/feedback.md) owns public contact, email
+  delivery, abuse controls, and Render feedback-service configuration.
 - [Configuration and Tuning](operations/configuration-and-tuning.md) identifies
   authoritative configuration surfaces, mutation rules, and change risk.
 - [Validation and Test Strategy](operations/validation-and-test-strategy.md)

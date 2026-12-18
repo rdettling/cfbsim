@@ -365,6 +365,7 @@ describe('loadHomeData', () => {
     expect(team).toBeDefined();
     await expect(loadHomeData()).resolves.toEqual({
       info: league.info,
+      games: { last: null, current: null },
       program: {
         name: team?.name,
         record: team?.record,

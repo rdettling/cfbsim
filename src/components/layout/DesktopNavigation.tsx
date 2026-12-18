@@ -3,18 +3,14 @@ import {
   Box,
   Button,
   Divider,
-  IconButton,
   Menu,
   MenuItem,
-  Stack,
   Toolbar,
-  Tooltip,
   Typography,
 } from '@mui/material';
-import HomeIcon from '@mui/icons-material/Home';
 import { useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { TeamLogo } from '../team/TeamLogo';
+import { AppHeaderIdentity, AppUtilityLinks } from './AppHeaderLinks';
 import { OffseasonFlowDesktop } from './OffseasonFlowNavigation';
 import { SeasonProgressDesktop } from './SeasonProgressNavigation';
 import type { OffseasonFlowStage } from '../../constants/stages';
@@ -44,7 +40,8 @@ interface DesktopNavigationProps {
 const navButtonSx = (active: boolean) => ({
   minWidth: 'auto',
   px: 1.5,
-  py: 1,
+  minHeight: 36,
+  py: 0.5,
   borderRadius: 0,
   borderBottom: '2px solid',
   borderBottomColor: active ? 'primary.main' : 'transparent',
@@ -167,32 +164,9 @@ const DesktopNavigation = ({
       }}
     >
       <Toolbar
-        sx={{ minHeight: '64px !important', gap: { lg: 1.25, xl: 2 }, px: 3 }}
+        sx={{ minHeight: '48px !important', gap: 1, px: 3 }}
       >
-        <Stack
-          direction="row"
-          spacing={1.25}
-          sx={{
-            alignItems: 'center',
-            minWidth: { lg: 160, xl: 190 },
-          }}
-        >
-          <TeamLogo name={teamName} size={38} />
-          <Typography
-            variant="body2"
-            sx={{
-              maxWidth: 150,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              fontWeight: 600,
-            }}
-            title={teamName}
-          >
-            {teamName}
-          </Typography>
-        </Stack>
-
+        <AppHeaderIdentity teamName={teamName} />
         <Box sx={{ flex: 1, minWidth: 0 }} />
 
         <Typography
@@ -201,7 +175,7 @@ const DesktopNavigation = ({
         >
           {calendar.year} {calendar.kind === 'season' ? 'Season' : 'Offseason'}
         </Typography>
-        <Divider orientation="vertical" flexItem />
+        <Divider orientation="vertical" flexItem sx={{ my: 1 }} />
 
         {calendar.kind === 'season' ? (
           <>
@@ -232,23 +206,14 @@ const DesktopNavigation = ({
           />
         )}
 
-        <Stack direction="row" spacing={0.25}>
-          <Tooltip title="Home">
-            <IconButton
-              aria-label="Home"
-              onClick={() => navigate('/')}
-              sx={{ color: 'text.secondary' }}
-            >
-              <HomeIcon />
-            </IconButton>
-          </Tooltip>
-        </Stack>
+        <Divider orientation="vertical" flexItem sx={{ my: 1 }} />
+        <AppUtilityLinks inDynasty disabled={advancing} />
       </Toolbar>
       <Divider />
       <Toolbar
         component="nav"
         aria-label="Primary navigation"
-        sx={{ minHeight: '44px !important', px: 3, gap: 0.25 }}
+        sx={{ minHeight: '36px !important', px: 3, gap: 0.25 }}
       >
         {model.entries.map(entry =>
           entry.type === 'group' ? renderGroup(entry) : renderDirectItem(entry)

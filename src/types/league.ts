@@ -31,6 +31,7 @@ export type HomeData =
   | {
       info: Info;
       program: HomeProgramSummary;
+      games: { last: ScheduleGame | null; current: ScheduleGame | null } | null;
     };
 
 export interface NewLeagueData {

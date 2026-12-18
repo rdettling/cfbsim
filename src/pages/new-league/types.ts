@@ -17,9 +17,9 @@ export const canAccessCreationSection = (
 ) =>
   section === 'program' || (section === 'rules' && hasProgram);
 
-export const getCreateActionLabel = (progress: CreationProgress) =>
+export const getCreateActionLabel = (progress: CreationProgress, replacing: boolean) =>
   progress === 'checking'
     ? 'Checking setup…'
     : progress === 'creating'
       ? 'Creating dynasty…'
-      : 'Create dynasty';
+      : replacing ? 'Replace dynasty' : 'Create dynasty';

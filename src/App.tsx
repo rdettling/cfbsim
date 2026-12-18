@@ -5,6 +5,8 @@ import FullPageLoading from './components/layout/FullPageLoading';
 import { ROUTES } from './constants/routes';
 
 const Home = lazy(() => import('./pages/Home'));
+const About = lazy(() => import('./pages/About'));
+const Feedback = lazy(() => import('./pages/Feedback'));
 const NewLeague = lazy(() => import('./pages/NewLeague'));
 const NonCon = lazy(() => import('./pages/Noncon'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -43,6 +45,9 @@ const App = () => {
         <Suspense fallback={<FullPageLoading message="Loading page…" />}>
           <Routes>
             <Route path={ROUTES.HOME} element={<Home />} />
+            <Route path={ROUTES.ABOUT} element={<About />} />
+            <Route path={ROUTES.DYNASTY_ABOUT} element={<About inDynasty />} />
+            <Route path={ROUTES.FEEDBACK} element={<Feedback />} />
             <Route path={ROUTES.NEW_LEAGUE} element={<NewLeague />} />
             <Route path={ROUTES.NONCON} element={<NonCon />} />
             <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />

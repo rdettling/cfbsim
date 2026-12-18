@@ -14,6 +14,7 @@ import { TeamLogo } from '../../components/team/TeamLogo';
 import type { PreviewData } from '../../types/domain';
 
 const conferenceName = (value: string | null) => value ?? 'Independent';
+const desktopColumns = 'minmax(0, 1fr) minmax(104px, 0.35fr) 72px';
 
 export const ProgramSection = ({
   years,
@@ -44,13 +45,10 @@ export const ProgramSection = ({
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <Box sx={{ flexShrink: 0 }}>
-        <Typography id="new-league-program-heading" component="h2" variant="h4" tabIndex={-1} sx={{ outline: 'none' }}>
+        <Typography id="new-league-program-heading" component="h2" variant="h6" tabIndex={-1} sx={{ outline: 'none' }}>
           Choose your program
         </Typography>
-        <Typography sx={{ color: 'text.secondary', mt: 0.5 }}>
-          Pick a starting season, then choose the program you will lead.
-        </Typography>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 2 }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 1.25 }}>
           <FormControl size="small" sx={{ minWidth: { sm: 190 } }}>
             <InputLabel id="starting-season-label">Starting season</InputLabel>
             <Select
@@ -70,6 +68,7 @@ export const ProgramSection = ({
             size="small"
             label="Search programs"
             value={search}
+            disabled={loading}
             onChange={event => onSearchChange(event.target.value)}
           />
         </Stack>
@@ -79,25 +78,52 @@ export const ProgramSection = ({
           </Alert>
         )}
       </Box>
-      <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', mt: 1.5, pr: 0.5 }}>
-        <Stack spacing={0.75}>
+      <Box aria-hidden="true" sx={{
+        display: { xs: 'none', sm: 'grid' }, gridTemplateColumns: desktopColumns,
+        mt: 1.5, px: 1, py: 0.75, gap: 1, flexShrink: 0,
+        bgcolor: 'background.default', borderBottom: '1px solid', borderColor: 'divider',
+        typography: 'caption', color: 'text.secondary', fontWeight: 600,
+        scrollbarGutter: 'stable', overflowY: 'auto',
+      }}>
+        <span>Program</span><span>Conference</span><span>Prestige</span>
+      </Box>
+      <Box role="region" aria-label="Programs" sx={{
+        flex: 1, minHeight: 0, overflowY: 'auto', scrollbarGutter: 'stable', mt: { xs: 1.5, sm: 0 },
+      }}>
+        <Stack>
           {teams.map(team => (
             <Button
               key={team.name}
-              variant={selectedTeam === team.name ? 'contained' : 'outlined'}
+              disabled={loading}
               onClick={() => onSelect(team.name)}
               aria-pressed={selectedTeam === team.name}
-              sx={{ justifyContent: 'flex-start', textAlign: 'left', p: 1.1 }}
+              aria-label={`${team.name} ${team.mascot}, ${conferenceName(team.conferenceName)}, prestige ${team.prestige}`}
+              sx={{
+                display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr) auto', sm: desktopColumns },
+                justifyContent: 'stretch', gap: 1, textAlign: 'left', minHeight: 40, px: 1, py: 0.5,
+                borderRadius: 0, borderBottom: '1px solid', borderColor: 'divider',
+                bgcolor: selectedTeam === team.name ? 'action.selected' : 'background.paper',
+                color: 'text.primary',
+                '&[aria-pressed="true"]:hover': { bgcolor: 'action.selected' },
+              }}
             >
-              <TeamLogo name={team.name} size={34} />
-              <Box sx={{ ml: 1.25, minWidth: 0 }}>
-                <Typography noWrap sx={{ fontWeight: 600 }}>
-                  {team.name} {team.mascot}
-                </Typography>
-                <Typography variant="caption" sx={{ opacity: 0.8 }}>
-                  {conferenceName(team.conferenceName)} · Prestige {team.prestige}
-                </Typography>
-              </Box>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
+                <TeamLogo name={team.name} size={26} />
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    {team.name} {team.mascot}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ display: { sm: 'none' } }}>
+                    {conferenceName(team.conferenceName)}
+                  </Typography>
+                </Box>
+              </Stack>
+              <Typography variant="body2" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' } }}>
+                {conferenceName(team.conferenceName)}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                <Box component="span" sx={{ display: { sm: 'none' } }}>Prestige </Box>{team.prestige}
+              </Typography>
             </Button>
           ))}
           {!teams.length && (

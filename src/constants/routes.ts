@@ -1,5 +1,8 @@
 export const ROUTES = {
   HOME: '/',
+  ABOUT: '/about',
+  DYNASTY_ABOUT: '/dynasty/help',
+  FEEDBACK: '/feedback',
   NEW_LEAGUE: '/new',
   NONCON: '/noncon',
   DASHBOARD: '/dashboard',

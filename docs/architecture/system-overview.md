@@ -22,6 +22,10 @@ loaders, while explicit commands and lifecycle orchestrators own writes.
 Modules are imported directly. The application has no service container,
 generalized transaction framework, or parallel persistence layer.
 
+The public Feedback page optionally sends messages through a separate email-only
+service that runs independently of league state. [Feedback](../operations/feedback.md)
+owns configuration and delivery.
+
 ## Authoritative State
 
 The current database stores one league, an optional recruiting aggregate,
