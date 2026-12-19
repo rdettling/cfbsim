@@ -138,6 +138,7 @@ export const loadGame = async (gameId: number) => {
         teamId: season?.teamId ?? 0,
         year: season?.classYear ?? 'sr' as const,
         rating,
+        redshirtSeason: null,
         rating_fr: rating,
         rating_so: rating,
         rating_jr: rating,

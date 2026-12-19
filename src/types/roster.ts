@@ -16,6 +16,7 @@ export interface ReturningPlayerPreview {
   last: string;
   position: string;
   currentClass: PlayerRecord['year'];
+  hasRedshirted: boolean;
   projectedClass: PlayerRecord['year'];
   currentRating: number;
   projectedRating: number;
@@ -28,6 +29,7 @@ export interface DepartingPlayerPreview {
   last: string;
   position: string;
   currentClass: 'sr';
+  hasRedshirted: boolean;
   currentRating: number;
 }
 
@@ -44,6 +46,7 @@ export interface RosterCutPlayerPreview {
   last: string;
   position: string;
   currentClass: PlayerRecord['year'];
+  hasRedshirted: boolean;
   currentRating: number;
   selected: boolean;
   recommended: boolean;
@@ -105,7 +108,7 @@ export interface RosterFinalizationCursor {
 
 export interface FinalizeRosterResult {
   previousStage: 'roster_cuts';
-  currentStage: 'preseason';
+  currentStage: 'set_starters';
   route: string;
 }
 

@@ -10,9 +10,9 @@ const originBase = {
   originalTeam: 'Original University',
 };
 
-const renderOrigin = (origin: PlayerPageData['origin']) =>
+const renderOrigin = (origin: PlayerPageData['origin'], redshirtSeason: number | null = null) =>
   renderToStaticMarkup(
-    <PlayerOriginSummary origin={origin} onTeamClick={() => undefined} />,
+    <PlayerOriginSummary origin={origin} redshirtSeason={redshirtSeason} onTeamClick={() => undefined} />,
   );
 
 const expectTeamLink = (markup: string) => {
@@ -69,7 +69,7 @@ describe('PlayerOriginSummary', () => {
       ...originBase,
       kind: 'initial_roster',
       classAtStart: 'so',
-    });
+    }, 2027);
 
     expect(markup).toContain('Initial dynasty roster');
     expect(markup).toContain('Sophomore at');
@@ -82,10 +82,10 @@ describe('PlayerOriginSummary', () => {
       ...originBase,
       kind: 'program_entry',
       classAtEntry: 'jr',
-    });
+    }, 2026);
 
     expect(markup).toContain('Program entry roster');
-    expect(markup).toContain('Junior when');
+    expect(markup).toContain('Junior (RS) when');
     expect(markup).toContain('joined in');
     expect(markup).toContain('2027');
     expectTeamLink(markup);

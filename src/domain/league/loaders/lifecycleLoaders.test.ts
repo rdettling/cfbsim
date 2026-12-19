@@ -267,7 +267,7 @@ describe('lifecycle loaders', () => {
     ['recruiting', loadRecruiting],
     ['recruiting_summary', loadRecruitingSummary],
     ['roster_cuts', loadRosterCuts],
-    ['preseason', loadNonCon],
+    ['non_conference', loadNonCon],
   ] as const)('does not mutate lifecycle data when %s is loaded repeatedly', async (
     stage,
     loader,
@@ -507,6 +507,7 @@ describe('lifecycle loaders', () => {
         last: 'Player',
         position: 'qb',
         currentClass: 'jr',
+        hasRedshirted: false,
         currentRating: 40,
         selected: false,
         recommended: true,

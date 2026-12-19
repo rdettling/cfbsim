@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { Box, Collapse, IconButton, Paper, Stack, Typography } from '@mui/material';
+import { formatPlayerClass } from '../../domain/utils/playerClassLabel';
 import type { PlayerCareerSeason, PlayerStatCategory } from '../../types/player';
 import { formatPlayerStat, getCareerColumns } from './config';
 
@@ -48,7 +49,7 @@ export const PlayerCareerMobileList = ({
             >
               <Box sx={{ flex: 1 }}>
                 <Typography sx={{ fontWeight: 600 }}>
-                  {year} · {season.classYear.toUpperCase()}
+                  {year} · {formatPlayerClass(season.classYear, season.hasRedshirted, 'short')}
                 </Typography>
                 <Typography
                   variant="caption"

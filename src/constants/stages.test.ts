@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { LeagueStage } from '../types/domain';
 import {
-  getNextStageDefinition,
   getStageDefinition,
   getStageRoute,
   STAGES,
 } from './stages';
 
 const EXPECTED_STAGES: LeagueStage[] = [
-  'preseason',
+  'set_starters',
+  'non_conference',
   'season',
   'summary',
   'realignment',
@@ -20,8 +20,8 @@ const EXPECTED_STAGES: LeagueStage[] = [
 
 describe('stage catalog', () => {
   it('defines every league stage exactly once', () => {
-    expect(STAGES.map(stage => stage.id)).toEqual(EXPECTED_STAGES);
-    expect(new Set(STAGES.map(stage => stage.id)).size).toBe(
+    expect(Object.values(STAGES).map(stage => stage.id)).toEqual(EXPECTED_STAGES);
+    expect(new Set(Object.values(STAGES).map(stage => stage.id)).size).toBe(
       EXPECTED_STAGES.length,
     );
   });
@@ -32,9 +32,7 @@ describe('stage catalog', () => {
 
       expect(definition.id).toBe(stage);
       expect(getStageRoute(stage)).toBe(definition.path);
-      expect(getNextStageDefinition(stage)).toBe(
-        getStageDefinition(definition.next),
-      );
+      expect(getStageDefinition(definition.next).id).toBe(definition.next);
     });
   });
 
@@ -42,17 +40,18 @@ describe('stage catalog', () => {
     expect(
       EXPECTED_STAGES.map(stage => [
         stage,
-        getNextStageDefinition(stage).id,
+        getStageDefinition(stage).next,
       ]),
     ).toEqual([
-      ['preseason', 'season'],
+      ['set_starters', 'non_conference'],
+      ['non_conference', 'season'],
       ['season', 'summary'],
       ['summary', 'realignment'],
       ['realignment', 'progression'],
       ['progression', 'recruiting'],
       ['recruiting', 'recruiting_summary'],
       ['recruiting_summary', 'roster_cuts'],
-      ['roster_cuts', 'preseason'],
+      ['roster_cuts', 'set_starters'],
     ]);
   });
 });

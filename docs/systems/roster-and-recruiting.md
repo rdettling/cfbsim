@@ -28,18 +28,20 @@ Every finalized roster contains 80 active players:
 `src/domain/rosterConfig.ts` derives the 80-player final size, four-player
 oversign allowance, and 84-player maximum from this positional configuration.
 
-New leagues begin with four exact 20-player classes. `prepareInitialRosters()`
-creates those players, selects starters, and calculates team ratings before
-`startNewLeague()` commits the save. Loaders and simulation readers never
-create or repair rosters.
+New leagues generate full rosters, then reconstruct at least four seasons before
+the dynasty starts. Reconstruction starts are staggered across teams to spread
+out graduating classes. In each year the highest-rated players start, eligible
+backups use their redshirt, players progress or graduate, and a new class
+fills the position openings. No games are simulated. The first reconstructed
+roster uses four 20-player enrollment cohorts. Later and playable rosters have
+variable class sizes and exactly 80 players.
 
-Initial roster talent reconstructs the prestige in effect when each class
-entered school. Freshmen use the new league's starting prestige; sophomores,
-juniors, and seniors use recorded prestige from one, two, and three years
-before the start year. If an upperclass entry year is unavailable, bootstrap
-uses the nearest recorded prestige strictly before the dynasty start, with the
-earlier year winning an equal-distance tie. A program without any pre-start
-history uses its current starting prestige.
+Each incoming class uses the prestige from its entry year. When recorded
+history is unavailable for an entry year, bootstrap uses the nearest
+recorded prestige strictly before the dynasty start, with the earlier year
+winning an equal-distance tie. A program without pre-start history uses its
+current prestige. Initial origins record the dynasty start as the acquisition
+year and include the eligibility class at start.
 
 Each national class is allocated against immutable team snapshots containing
 that class's resolved prestige. The authoritative `Team.prestige` is never
@@ -116,13 +118,11 @@ retain their persisted ratings during an active season and receive the current
 formula through normal roster finalization before their next preseason; reads
 never rewrite or repair ratings.
 
-When historical realignment introduces a program, that transition creates the
-same 80-player, four-class roster for the new team. Talent follows the normal
-current-prestige bootstrap model because the program has no prior simulated
-roster. Existing team ratings and rankings stay unchanged. The league, entry
-players, and `program_entry` origins commit in one transaction, so a new team
-is never persisted without a roster. Entry seniors then depart during the
-normal progression step and recruiting supplies the incoming freshman class.
+When historical realignment introduces a program, bootstrap reconstructs its
+roster through the most recently completed season using current prestige.
+The league, entry players, and `program_entry` origins commit in one
+transaction. The entry roster participates in the same progression and
+recruiting cycle as the rest of the league.
 
 ## Annual Supply
 
@@ -141,6 +141,21 @@ the exact star counts are assigned from noisy scouting rank after the whole
 class is generated. Standard one-star walk-ons are lower-tail draws generated
 only when a team needs players to reach 80 after Signing Day. AI planning aims
 for two oversignings, while the authoritative capacity rule permits four.
+
+## Preseason Lineup and Redshirts
+
+Roster finalization and new-league creation select the highest-rated starters
+at each position. During Set Starters, the user may reorder any position on
+the depth chart. The position's first slots are starters. The remaining slots
+determine backup order and show redshirt eligibility. The command validates
+the season, position, previous order, and every player ID before saving the
+order and starter changes in one transaction.
+
+Start Season locks the lineup and assigns a redshirt to every backup who has
+never used one, on both user and AI teams. A redshirt counts toward the same
+80-player roster and holds the player's eligibility class and rating for that
+year. Returning redshirt freshmen are eligible for cuts. Protection applies
+to new signees and walk-ons.
 
 ## Progression
 
@@ -218,13 +233,15 @@ selections persist immediately and must preserve positional starter minimums.
 `finalizeRoster()` keeps the user's cuts, fills any remaining user and AI cuts
 with the recommendation engine, validates every 80-player roster, selects
 starters, recalculates ratings, prepares preseason, clears prior play-by-play,
-deletes recruiting state, and enters `preseason` atomically.
+deletes recruiting state, and enters `set_starters` atomically.
 
 ## Invariants
 
 - IndexedDB is authoritative; loaders are read-only.
 - Initial bootstrap, program entry, and annual recruiting are distinct creation
   paths with shared roster rules.
+- Each player may use one automatic redshirt, and the season in which it was
+  used persists on the active player record.
 - Freshmen and walk-ons are created exactly once within guarded transactions.
 - Human and AI allocations resolve simultaneously under the same rules.
 - Prospect generation and tie resolution are deterministic from persisted

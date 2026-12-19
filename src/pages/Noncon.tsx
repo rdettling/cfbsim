@@ -176,10 +176,10 @@ export const NonCon = () => {
     >
       {data && (
         <>
-          {data.info.stage !== 'preseason' ? (
+          {data.info.stage !== 'non_conference' ? (
             <StageUnavailableState
               title="Preseason scheduling unavailable"
-              description="Manual non-conference scheduling is available only during Preseason."
+              description="Open Non-Conference in the preseason calendar to edit your schedule."
               currentStage={data.info.stage}
             />
           ) : (

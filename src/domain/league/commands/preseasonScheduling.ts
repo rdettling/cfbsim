@@ -1,8 +1,8 @@
 import type { LeagueState } from '../../../types/league';
 
-export const requireEditablePreseason = (league: LeagueState) => {
+export const requireNonConferenceScheduling = (league: LeagueState) => {
   if (
-    league.info.stage !== 'preseason' ||
+    league.info.stage !== 'non_conference' ||
     league.scheduleBuilt ||
     league.simInitialized
   ) {

@@ -177,6 +177,7 @@ export const generateWalkOns = ({
         year: 'fr',
         pos: position,
         rating: ratings.fr,
+        redshirtSeason: null,
         rating_fr: ratings.fr,
         rating_so: ratings.so,
         rating_jr: ratings.jr,

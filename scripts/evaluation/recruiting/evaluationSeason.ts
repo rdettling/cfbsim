@@ -7,7 +7,7 @@ import { applyPrestigeChanges, calculatePrestigeChanges } from '../../../src/dom
 import { buildRecruitingResults } from '../../../src/domain/league/recruitingResults';
 import { applyProgression } from '../../../src/domain/roster';
 import { applyRosterCutIds, assertFinalRosters, recommendRosterCuts } from '../../../src/domain/rosterCuts';
-import { recalculateTeamRatings, setStarters } from '../../../src/domain/rosterRatings';
+import { recalculateTeamRatings, recalculateTeamStrengths, setStarters } from '../../../src/domain/rosterRatings';
 import { POSITION_ORDER } from '../../../src/domain/rosterConfig';
 import { generateWalkOns } from '../../../src/domain/walkOns';
 import { runAiRecruitingCycle } from './aiCycle';
@@ -18,6 +18,7 @@ import { buildCommittedFreshmen } from '../../../src/domain/recruiting/freshmen'
 import { generateProspectPool } from '../../../src/domain/recruiting/generation';
 import { createSeededRandom } from '../../../src/domain/utils/random';
 import { createTeamRecruitingStates } from '../../../src/domain/recruiting/state';
+import { assignEvaluationRedshirts, startSeniorQuarterback, type RedshirtPolicy } from './redshirts';
 import {
   assertStarters,
   buildClassScoreDistribution,
@@ -43,6 +44,8 @@ export interface EvaluateRunInput {
   seasons: number;
   startYear: number;
   recruitStarCounts?: RecruitStarCounts;
+  redshirtPolicy?: RedshirtPolicy;
+  redshirtQuarterbackTeamId?: number;
 }
 
 export const runRecruitingEvaluation = ({
@@ -56,6 +59,8 @@ export const runRecruitingEvaluation = ({
   seasons,
   startYear,
   recruitStarCounts = RECRUIT_STAR_COUNTS,
+  redshirtPolicy,
+  redshirtQuarterbackTeamId,
 }: EvaluateRunInput): RecruitingEvaluationRun => {
   const league = structuredClone(sourceLeague);
   const players = structuredClone(sourcePlayers);
@@ -64,6 +69,11 @@ export const runRecruitingEvaluation = ({
     league.teams.map(team => [team.id, team.prestige]),
   );
   const seasonReports: RecruitingEvaluationSeason[] = [];
+  const chooseQuarterback = () => redshirtPolicy && redshirtQuarterbackTeamId !== undefined
+    ? startSeniorQuarterback(players, redshirtQuarterbackTeamId, redshirtPolicy)
+    : undefined;
+  let quarterbackOverride = chooseQuarterback();
+  if (quarterbackOverride) recalculateTeamStrengths(league.teams, players);
   let nextPlayerId = Math.max(
     league.idCounters.player,
     ...players.map(player => player.id + 1),
@@ -72,7 +82,11 @@ export const runRecruitingEvaluation = ({
   for (let offset = 0; offset < seasons; offset += 1) {
     const year = startYear + offset;
     league.info.currentYear = year;
-    applyProgression(players);
+    const previousQuarterbackOverride = quarterbackOverride;
+    const completedYear = year - 1;
+    if (redshirtPolicy) assignEvaluationRedshirts(players, completedYear, redshirtPolicy);
+    const redshirtsByClass = countBy(players.filter(player => player.redshirtSeason === completedYear), player => player.year);
+    applyProgression(players, completedYear);
     const yearSeed = createSeededRandom(seed)
       .fork(`recruiting-year:${year}`)
       .int(0, 0xffff_ffff);
@@ -181,6 +195,7 @@ export const runRecruitingEvaluation = ({
     );
     assertFinalRosters(league.teams, players);
     setStarters(league.teams, players);
+    quarterbackOverride = chooseQuarterback();
     assertStarters(league, players);
     recalculateTeamRatings(league.teams, players);
 
@@ -278,6 +293,7 @@ export const runRecruitingEvaluation = ({
     const seasonWithoutChecksum = {
       year,
       seed: yearSeed,
+      ...(redshirtPolicy && { redshirtsByClass, quarterbackOverride: previousQuarterbackOverride }),
       commitmentsByRound: cycle.report.commitmentsByRound,
       signingDayShare:
         totalCommitments > 0

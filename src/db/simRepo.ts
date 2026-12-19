@@ -1,3 +1,4 @@
+import { isPreseasonStage } from '../constants/stages';
 import { getDb } from './db';
 import {
   assertCurrentLeagueState,
@@ -29,6 +30,7 @@ import {
 } from './gameDetailValidation';
 import { assertCurrentSeasonMemory, assertSeasonMemoryReferences } from './seasonMemoryRepo';
 import { assertHistoricalIntegrity } from './historyRepo';
+import { assignSeasonRedshirts } from '../domain/roster';
 
 const abortTransaction = async (tx: { abort: () => void; done: Promise<unknown> }) => {
   try { tx.abort(); } catch { /* The failed request may already have aborted. */ }
@@ -36,21 +38,48 @@ const abortTransaction = async (tx: { abort: () => void; done: Promise<unknown> 
 };
 
 export const commitSeasonInitialization = async ({
-  year,
+  preseason,
+  scheduledGameIds,
+  starterIds,
   league,
   games,
   newsItems = [],
 }: {
-  year: number;
+  preseason: LeagueState;
+  scheduledGameIds: ReadonlySet<number>;
+  starterIds: ReadonlySet<number>;
   league: LeagueState;
   games: GameRecord[];
   newsItems?: NewsItem[];
 }) => {
   assertCurrentLeagueState(league);
+  const year = preseason.info.currentYear;
   assertLeagueGameRecords(league, games);
   const db = await getDb();
-  const tx = db.transaction(['league', 'games', 'gameDetails', 'newsItems'], 'readwrite');
+  const tx = db.transaction(['league', 'games', 'gameDetails', 'newsItems', 'players'], 'readwrite');
   try {
+    const [current, currentGames, players] = await Promise.all([
+      tx.objectStore('league').get('current'),
+      tx.objectStore('games').index('year').getAllKeys(year),
+      tx.objectStore('players').getAll(),
+    ]);
+    assertCurrentLeagueState(current?.value);
+    assertCurrentRosterState(current.value, players);
+    if (
+      !isPreseasonStage(current.value.info.stage) ||
+      current.value.scheduleBuilt || current.value.simInitialized ||
+      league.info.stage !== 'season' || league.info.currentYear !== year ||
+      JSON.stringify(current.value) !== JSON.stringify(preseason) ||
+      currentGames.length !== scheduledGameIds.size ||
+      currentGames.some(id => !scheduledGameIds.has(id)) ||
+      players.some(player => player.starter !== starterIds.has(player.id))
+    ) {
+      throw new Error('Preseason changed while starting the season. Review your lineup and schedule, then try again.');
+    }
+    assignSeasonRedshirts(players, year);
+    for (const player of players) {
+      if (player.redshirtSeason === year) await tx.objectStore('players').put(player);
+    }
     const detailStore = tx.objectStore('gameDetails');
     const detailKeys = await detailStore.index('year').getAllKeys(year);
     for (const key of detailKeys) await detailStore.delete(key);
@@ -86,16 +115,35 @@ export const saveGamesAndLeague = async (
   }
 };
 
-export const deleteGameAndSaveLeague = async (
-  gameId: number,
-  league: LeagueState,
-) => {
+export const commitPreseasonSchedule = async ({
+  preseason,
+  league,
+  gameToSave,
+  gameToDelete,
+}: {
+  preseason: LeagueState;
+  league: LeagueState;
+  gameToSave?: GameRecord;
+  gameToDelete?: number;
+}) => {
   assertCurrentLeagueState(league);
+  if (gameToSave) assertLeagueGameRecords(league, [gameToSave]);
   const db = await getDb();
   const tx = db.transaction(['games', 'league'], 'readwrite');
-  await tx.objectStore('games').delete(gameId);
-  await tx.objectStore('league').put({ key: 'current', value: league });
-  await tx.done;
+  try {
+    const record = await tx.objectStore('league').get('current');
+    assertCurrentLeagueState(record?.value);
+    if (record.value.info.stage !== 'non_conference' || JSON.stringify(record.value) !== JSON.stringify(preseason)) {
+      throw new Error('The preseason schedule changed. Refresh the schedule and try again.');
+    }
+    if (gameToSave) await tx.objectStore('games').put(gameToSave);
+    if (gameToDelete !== undefined) await tx.objectStore('games').delete(gameToDelete);
+    await tx.objectStore('league').put({ key: 'current', value: league });
+    await tx.done;
+  } catch (error) {
+    await abortTransaction(tx);
+    throw error;
+  }
 };
 
 export const getAllGames = async () => {

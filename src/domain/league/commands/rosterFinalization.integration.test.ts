@@ -311,7 +311,7 @@ describe('persistent roster finalization', () => {
     await finalizeRoster(guard(selected.version));
     const league = (await db.get('league', 'current'))?.value as LeagueState;
     const players = await db.getAll('players');
-    expect(league.info.stage).toBe('preseason');
+    expect(league.info.stage).toBe('set_starters');
     expect(await loadRecruitingState()).toBeNull();
     for (const team of league.teams) {
       const active = players.filter(

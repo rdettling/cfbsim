@@ -18,7 +18,7 @@ export const listAvailableOpponents = async (
   week: number,
 ): Promise<EligibleNonConOpponent[]> => {
   const league = await loadLeagueOptional();
-  if (!league) return [];
+  if (league?.info.stage !== 'non_conference') return [];
 
   const userTeam = getUserTeam(league);
   const games = await getCurrentYearGames(league);

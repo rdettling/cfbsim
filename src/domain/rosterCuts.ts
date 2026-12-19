@@ -32,8 +32,11 @@ const EXPECTED_REMAINING_RATING_GROWTH: Record<
 
 export type RosterCutCandidate = Pick<
   PlayerRecord,
-  'id' | 'teamId' | 'year' | 'pos' | 'rating' | 'rating_sr'
+  'id' | 'teamId' | 'year' | 'pos' | 'rating' | 'rating_sr' | 'redshirtSeason'
 >;
+
+export const isProtectedIncomingPlayer = (player: RosterCutCandidate) =>
+  player.year === 'fr' && player.redshirtSeason === null;
 
 const activeTeamPlayers = <TPlayer extends RosterCutCandidate>(
   players: TPlayer[],
@@ -139,7 +142,7 @@ export const validateRosterCutSelection = (
         teamId,
       );
     }
-    if (player.year === 'fr') {
+    if (isProtectedIncomingPlayer(player)) {
       throw new RosterFinalizationRuleError(
         'FRESHMAN_PROTECTED',
         `Freshman ${id} is protected from roster cuts.`,
@@ -203,7 +206,7 @@ export const recommendRosterCuts = <
     const legal = active.filter(
       player =>
         !selected.has(player.id) &&
-        player.year !== 'fr' &&
+        !isProtectedIncomingPlayer(player) &&
         counts[player.pos] - 1 >= ROSTER[player.pos].starters,
     );
     if (!legal.length) {
@@ -255,10 +258,11 @@ const toPlayerPreview = (
   last: player.last,
   position: player.pos,
   currentClass: player.year,
+  hasRedshirted: player.redshirtSeason !== null,
   currentRating: player.rating,
   selected,
   recommended,
-  protected: player.year === 'fr',
+  protected: isProtectedIncomingPlayer(player),
   canSelect,
   blockedReason,
 });
@@ -334,7 +338,7 @@ export const buildRosterCutsPreview = ({
           null,
         );
       }
-      if (player.year === 'fr') {
+      if (isProtectedIncomingPlayer(player)) {
         return toPlayerPreview(
           player,
           false,

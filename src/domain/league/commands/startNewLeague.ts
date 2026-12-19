@@ -157,7 +157,7 @@ export const startNewLeague = async (
     lastRankingsWeek: 0,
     currentYear: startYear,
     startYear,
-    stage: 'preseason',
+    stage: 'set_starters',
     team: userTeam.name,
     lastWeek: getLastWeekByPlayoffTeams(resolvedPlayoffTeams),
   };
@@ -169,6 +169,7 @@ export const startNewLeague = async (
     pending_rivalries: [],
     declinedRivalries: [],
     rivalryHostSeeds: {},
+    lineupOrder: {},
     scheduleBuilt: false,
     simInitialized: false,
     settings: {

@@ -5,7 +5,13 @@ import { listTeamNames, resolveTeam } from './shared';
 export const loadTeamRoster = async (teamName?: string) => {
   const { league, players } = await loadLeaguePlayersSnapshot();
   const team = resolveTeam(league, teamName);
-  const roster = players.filter(player => player.teamId === team.id);
+  const roster = players
+    .filter(player => player.teamId === team.id)
+    .sort((left, right) =>
+      right.rating - left.rating ||
+      Number(right.starter) - Number(left.starter) ||
+      `${left.last},${left.first}`.localeCompare(`${right.last},${right.first}`),
+    );
   const positionSet = new Set(roster.map(player => player.pos));
   const orderedPositions = POSITION_ORDER.filter(position => positionSet.has(position));
   const extraPositions = [...positionSet]

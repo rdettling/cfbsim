@@ -267,7 +267,7 @@ const NewLeague = () => {
         playoffAutobids,
         conferenceChampionsReceiveTopSeeds,
       ));
-      navigate(ROUTES.NONCON);
+      navigate(ROUTES.SET_STARTERS);
     } catch (error) {
       setCreationError(getErrorMessage(error, 'The dynasty could not be created.'));
       window.requestAnimationFrame(() => {

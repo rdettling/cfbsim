@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROUTES } from '../../constants/routes';
-import { getOffseasonTargetYear } from '../../constants/stages';
+import { getOffseasonYear } from '../../constants/stages';
 import type { LeagueStage } from '../../types/domain';
 import { buildTestLeague, buildTestTeam } from '../../test/fixtures';
 import {
@@ -19,7 +19,8 @@ import {
 } from './leagueCalendar';
 
 const leagueStages: LeagueStage[] = [
-  'preseason',
+  'set_starters',
+  'non_conference',
   'season',
   'summary',
   'realignment',
@@ -79,7 +80,7 @@ describe('application navigation', () => {
     expect(complete.steps.every(step => step.state === 'completed')).toBe(true);
   });
 
-  it('builds discriminated season and destination-year offseason calendars', () => {
+  it('builds separate calendars for season, offseason, and preseason', () => {
     const seasonLeague = buildTestLeague('season');
     const season = buildLeagueCalendarModel({
       team: seasonLeague.teams[0],
@@ -99,9 +100,26 @@ describe('application navigation', () => {
     });
     expect(offseason).toMatchObject({
       kind: 'offseason',
-      year: 2027,
+      year: 2026,
       currentStage: 'summary',
-      currentPosition: 0,
+    });
+
+    const nextLeague = buildTestLeague('set_starters');
+    nextLeague.info.currentYear = 2027;
+    const preseason = buildLeagueCalendarModel({
+      team: nextLeague.teams[0],
+      info: nextLeague.info,
+      conferences: nextLeague.conferences,
+      playoffTeams: nextLeague.settings.playoffTeams,
+    });
+    expect(preseason).toEqual({
+      kind: 'preseason',
+      year: 2027,
+      currentStage: 'set_starters',
+      steps: [
+        { id: 'set_starters', label: 'Set Starters', state: 'current' },
+        { id: 'non_conference', label: 'Non-Conference Scheduling', state: 'future' },
+      ],
     });
   });
 
@@ -116,15 +134,14 @@ describe('application navigation', () => {
       ['Recruiting', 'current'],
       ['Results', 'future'],
       ['Roster Cuts', 'future'],
-      ['Scheduling', 'future'],
     ]);
   });
 
-  it('uses the destination season year throughout the flow', () => {
-    expect(getOffseasonTargetYear('summary', 2026)).toBe(2027);
-    expect(getOffseasonTargetYear('realignment', 2026)).toBe(2027);
-    expect(getOffseasonTargetYear('progression', 2027)).toBe(2027);
-    expect(getOffseasonTargetYear('preseason', 2027)).toBe(2027);
+  it('labels the entire offseason with the completed season year', () => {
+    expect(getOffseasonYear('summary', 2026)).toBe(2026);
+    expect(getOffseasonYear('realignment', 2026)).toBe(2026);
+    expect(getOffseasonYear('progression', 2027)).toBe(2026);
+    expect(getOffseasonYear('roster_cuts', 2027)).toBe(2026);
   });
 
   it.each(leagueStages)('includes the dashboard during the %s stage', stage => {

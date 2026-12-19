@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { STAGES } from '../../constants/stages';
 import { formatHomeRank, getHomeStatusLabel } from './DynastyLauncher';
 
 describe('Home dynasty status', () => {
@@ -9,12 +8,11 @@ describe('Home dynasty status', () => {
     );
   });
 
-  it('shows the established label for every non-season stage', () => {
-    STAGES.filter(stage => stage.id !== 'season').forEach(stage => {
-      expect(getHomeStatusLabel(2026, stage.id, 2)).toBe(
-        `2026 Season · ${stage.label}`,
-      );
-    });
+  it('shows the saved phase and completed season year on the launcher', () => {
+    expect(getHomeStatusLabel(2026, 'summary', 19)).toBe('2026 Offseason · Season Summary');
+    expect(getHomeStatusLabel(2027, 'roster_cuts', 1)).toBe('2026 Offseason · Roster Cuts');
+    expect(getHomeStatusLabel(2027, 'set_starters', 1)).toBe('2027 Preseason · Set Starters');
+    expect(getHomeStatusLabel(2027, 'non_conference', 1)).toBe('2027 Preseason · Non-Conference Scheduling');
   });
 
   it('formats ranked and unranked programs', () => {

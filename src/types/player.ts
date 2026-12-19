@@ -1,3 +1,4 @@
+import type { PlayerRecord } from './db';
 import type { ScheduleGame } from './domain';
 
 export type PlayerStatCategory =
@@ -37,7 +38,8 @@ export type PlayerStatKey =
 export type PlayerStatValues = Partial<Record<PlayerStatKey, number>>;
 
 export interface PlayerCareerSeason {
-  classYear: string;
+  classYear: PlayerRecord['year'];
+  hasRedshirted: boolean;
   rating: number;
   games: number;
   stats: PlayerStatValues;

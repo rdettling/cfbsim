@@ -13,7 +13,7 @@ epoch for every authoritative persisted shape. The current epoch is 33.
 | `baseData` | string | cached source dataset |
 | `league` | `current` | required `LeagueState` |
 | `recruiting` | `current` | optional versioned `RecruitingState` |
-| `players` | player ID | current-roster `PlayerRecord` |
+| `players` | player ID | current-roster `PlayerRecord`, including the season the player used their redshirt or null |
 | `games` | game ID | `GameRecord` |
 | `gameDetails` | game ID | nested `GameDetailRecord` |
 | `newsItems` | deterministic news ID | durable `NewsItem` |
@@ -21,6 +21,11 @@ epoch for every authoritative persisted shape. The current epoch is 33.
 | `historicalPlayers` | player ID | immutable departed-player identity |
 | `playerOrigins` | player ID | immutable recruiting, walk-on, initial-roster, or program-entry provenance |
 | `seasonMemories` | year | `SeasonMemory` |
+
+`LeagueState.lineupOrder` stores the user’s full player ID order for each
+manually reordered position. Default positions use the starter assignments and
+ratings. Lineup edits save the order with the corresponding starter flags
+atomically. The completed season's order is retired when the offseason begins.
 
 The IndexedDB version is a destructive schema epoch. Opening an older version
 deletes every existing object store and recreates exactly the current schema.

@@ -178,6 +178,7 @@ const buildLeague = (
     pending_rivalries: [],
     declinedRivalries: [],
     rivalryHostSeeds: {},
+    lineupOrder: {},
     scheduleBuilt: true,
     simInitialized: true,
     settings: {

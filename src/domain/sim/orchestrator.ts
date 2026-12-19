@@ -40,7 +40,6 @@ import { updateRankings } from './rankings';
 import { formatRecord, updateTeamRecords } from './teamRecords';
 import { handleSpecialWeeks } from './postseason';
 import { buildGameDetail, flattenGameDetail } from '../league/gameDetails';
-import { initializeSeasonSchedule } from '../league/seasonInitialization';
 import { extractGameStoryFacts } from '../news/facts';
 import { generateGameNews } from '../news/generate';
 import { generateWeeklyRankingNews } from '../news/rankings';
@@ -185,6 +184,10 @@ export const prepareInteractiveLiveGame = async (gameId: number): Promise<Prepar
     };
   }
 
+  if (league.info.stage !== 'season' || !league.scheduleBuilt || !league.simInitialized) {
+    throw new Error('Start the season before playing games.');
+  }
+
   const preRecordA = teamsById.get(record.teamAId)?.record ?? '';
   const preRecordB = teamsById.get(record.teamBId)?.record ?? '';
 
@@ -286,13 +289,10 @@ export const finalizeGameSimulation = async (params: {
 export const advanceWeeks = async (destWeek: number) => {
   const league = await loadLeague();
   if (!league) throw new Error('No league found. Start a new game.');
-  await requireCurrentRoster(league);
-  if (!league.scheduleBuilt || !league.simInitialized) {
-    const existingGames = (await getAllGames()).filter(
-      game => game.year === league.info.currentYear
-    );
-    await initializeSeasonSchedule(league, existingGames);
+  if (league.info.stage !== 'season' || !league.scheduleBuilt || !league.simInitialized) {
+    throw new Error('Start the season before advancing weeks.');
   }
+  await requireCurrentRoster(league);
 
   const teamsById = new Map(league.teams.map(team => [team.id, team]));
   const starters = await buildStartersCache(league.teams);

@@ -1,4 +1,5 @@
 import { ROUTES } from '../../../constants/routes';
+import { isPreseasonStage } from '../../../constants/stages';
 import { loadLeagueOrThrow } from '../leagueStore';
 import { getCurrentYearGames } from '../loaders/season/shared';
 import { initializeSeasonSchedule } from '../seasonInitialization';
@@ -6,7 +7,7 @@ import { initializeSeasonSchedule } from '../seasonInitialization';
 export const initializeSeason = async (expectedYear: number) => {
   const league = await loadLeagueOrThrow();
   if (
-    league.info.stage !== 'preseason' ||
+    !isPreseasonStage(league.info.stage) ||
     league.info.currentYear !== expectedYear
   ) {
     throw new Error(

@@ -23,7 +23,7 @@ import {
   type UpdateRecruitingBoardInput,
 } from '../../../types/recruiting';
 import { validateNamesData, validateStatesData } from '../../baseDataValidation';
-import { applyProgression } from '../../roster';
+import { applyProgression, projectPlayerProgression } from '../../roster';
 import { buildRecruitingContext } from '../../recruiting/context';
 import { applyAiRecruitingDecisions } from '../../recruiting/aiRound';
 import { buildAiRecruitingSnapshot } from '../../recruiting/aiSnapshot';
@@ -210,8 +210,11 @@ export const initializeRecruiting = async ({
     const states = validateStatesData(statesRecord.value, 'cached states');
     const players = await tx.objectStore('players').getAll();
     assertCurrentRosterState(league, players);
-    const departing = players.filter(player => player.year === 'sr');
-    applyProgression(players);
+    const completedYear = league.info.currentYear - 1;
+    const departing = players.filter(player =>
+      projectPlayerProgression(player, completedYear)?.status === 'departing',
+    );
+    applyProgression(players, completedYear);
     const context = buildRecruitingContext(league.teams, players);
     const state: RecruitingState = {
       year: league.info.currentYear,

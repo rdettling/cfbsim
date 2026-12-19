@@ -1,9 +1,9 @@
 import { Link as RouterLink } from 'react-router-dom';
 import { Box, Chip, Link, Paper, Stack, Typography } from '@mui/material';
-import { PLAYER_YEAR_LABELS } from '../../constants/player';
+import { formatPlayerClass } from '../../domain/utils/playerClassLabel';
 import type { RosterViewProps } from './types';
 
-export const RosterMobileList = ({ groups }: RosterViewProps) => (
+export const RosterMobileList = ({ groups, year }: RosterViewProps) => (
   <Stack
     component="section"
     aria-label="Team roster"
@@ -61,7 +61,7 @@ export const RosterMobileList = ({ groups }: RosterViewProps) => (
                   display: 'block',
                 }}
               >
-                {PLAYER_YEAR_LABELS[player.year]}
+                {formatPlayerClass(player.year, player.redshirtSeason !== null)}
               </Typography>
             </Box>
             <Box sx={{ textAlign: 'right' }}>
@@ -86,7 +86,7 @@ export const RosterMobileList = ({ groups }: RosterViewProps) => (
                   width: 46,
                 }}
               >
-                Backup
+                {player.redshirtSeason === year ? 'Redshirt' : 'Backup'}
               </Typography>
             )}
           </Stack>

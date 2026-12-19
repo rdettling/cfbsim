@@ -1,17 +1,17 @@
 import {
-  getOffseasonTargetYear,
+  getOffseasonYear,
   getStageDefinition,
-  isOffseasonFlowStage,
+  isPreseasonStage,
   OFFSEASON_FLOW_STAGE_IDS,
-  type OffseasonFlowStage,
+  PRESEASON_STAGE_IDS,
 } from '../../constants/stages';
 import { REGULAR_SEASON_WEEKS } from '../../domain/schedule/constants';
+import type { OffseasonStage, PreseasonStage } from '../../types/domain';
 import type { AppNavigationData } from './navigation';
 
-export interface OffseasonFlowStep {
-  id: OffseasonFlowStage;
+export interface PhaseStep<Stage extends string> {
+  id: Stage;
   label: string;
-  position: number;
   state: 'completed' | 'current' | 'future';
 }
 
@@ -43,21 +43,31 @@ export interface SeasonCalendarModel {
 export interface OffseasonCalendarModel {
   kind: 'offseason';
   year: number;
-  currentStage: OffseasonFlowStage;
-  currentPosition: number;
-  steps: OffseasonFlowStep[];
+  currentStage: OffseasonStage;
+  steps: PhaseStep<OffseasonStage>[];
 }
 
-export type LeagueCalendarModel = SeasonCalendarModel | OffseasonCalendarModel;
+export interface PreseasonCalendarModel {
+  kind: 'preseason';
+  year: number;
+  currentStage: PreseasonStage;
+  steps: PhaseStep<PreseasonStage>[];
+}
 
-export const buildOffseasonFlowModel = (
-  currentStage: OffseasonFlowStage,
-): OffseasonFlowStep[] => {
-  const currentPosition = OFFSEASON_FLOW_STAGE_IDS.indexOf(currentStage);
-  return OFFSEASON_FLOW_STAGE_IDS.map((stage, position) => ({
+export type LeagueCalendarModel = SeasonCalendarModel | OffseasonCalendarModel | PreseasonCalendarModel;
+
+export const getCalendarLabel = (calendar: LeagueCalendarModel) =>
+  calendar.kind === 'season' ? 'Season' : calendar.kind === 'preseason' ? 'Preseason' : 'Offseason';
+
+const buildPhaseSteps = <Stage extends string>(
+  stages: readonly Stage[],
+  currentStage: Stage,
+  getLabel: (stage: Stage) => string,
+): PhaseStep<Stage>[] => {
+  const currentPosition = stages.indexOf(currentStage);
+  return stages.map((stage, position) => ({
     id: stage,
-    label: getStageDefinition(stage).flowLabel,
-    position,
+    label: getLabel(stage),
     state:
       position < currentPosition
         ? 'completed'
@@ -66,6 +76,9 @@ export const buildOffseasonFlowModel = (
           : 'future',
   }));
 };
+
+export const buildOffseasonFlowModel = (currentStage: OffseasonStage) =>
+  buildPhaseSteps(OFFSEASON_FLOW_STAGE_IDS, currentStage, stage => getStageDefinition(stage).flowLabel);
 
 export const buildSeasonCalendarModel = (
   year: number,
@@ -144,15 +157,19 @@ export const buildLeagueCalendarModel = (
     );
   }
 
-  if (!isOffseasonFlowStage(data.info.stage)) {
-    throw new Error(`Stage ${data.info.stage} has no league calendar model.`);
-  }
   const currentStage = data.info.stage;
+  if (isPreseasonStage(currentStage)) {
+    return {
+      kind: 'preseason',
+      year: data.info.currentYear,
+      currentStage,
+      steps: buildPhaseSteps(PRESEASON_STAGE_IDS, currentStage, stage => getStageDefinition(stage).label),
+    };
+  }
   return {
     kind: 'offseason',
-    year: getOffseasonTargetYear(currentStage, data.info.currentYear),
+    year: getOffseasonYear(currentStage, data.info.currentYear),
     currentStage,
-    currentPosition: OFFSEASON_FLOW_STAGE_IDS.indexOf(currentStage),
     steps: buildOffseasonFlowModel(currentStage),
   };
 };

@@ -5,6 +5,7 @@ import { PlayerStatsWorkspace } from './PlayerStatsWorkspace';
 
 const season: PlayerCareerSeason = {
   classYear: 'jr',
+  hasRedshirted: true,
   rating: 91,
   games: 12,
   stats: {
@@ -41,6 +42,7 @@ describe('PlayerStatsWorkspace', () => {
     expect(markup).toContain('id="player-career-panel"');
     expect(markup).toContain('aria-labelledby="player-career-tab"');
     expect(markup).toContain('aria-label="Career statistics"');
+    expect(markup.match(/JR \(RS\)/g)).toHaveLength(2);
     expect(markup).not.toContain('player-log-year-label');
   });
 

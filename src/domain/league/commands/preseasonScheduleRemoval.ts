@@ -1,12 +1,11 @@
-import { saveLeague } from '../../../db/leagueRepo';
 import {
-  deleteGameAndSaveLeague,
+  commitPreseasonSchedule,
   getGameById,
 } from '../../../db/simRepo';
 import { getRivalriesData } from '../../../db/baseData';
 import { rivalryKey } from '../../rivalryScheduling';
 import { loadLeagueOrThrow } from '../leagueStore';
-import { requireEditablePreseason } from './preseasonScheduling';
+import { requireNonConferenceScheduling } from './preseasonScheduling';
 import { getUserTeam } from '../loaders/season/shared';
 
 const addDeclinedRivalry = (declined: string[], key: string) =>
@@ -18,7 +17,8 @@ export const removePreseasonGame = async (gameId: number): Promise<void> => {
   }
 
   const league = await loadLeagueOrThrow();
-  requireEditablePreseason(league);
+  requireNonConferenceScheduling(league);
+  const preseason = structuredClone(league);
   const game = await getGameById(gameId);
   const userTeam = getUserTeam(league);
   if (
@@ -61,7 +61,7 @@ export const removePreseasonGame = async (gameId: number): Promise<void> => {
     );
   }
 
-  await deleteGameAndSaveLeague(game.id, league);
+  await commitPreseasonSchedule({ preseason, league, gameToDelete: game.id });
 };
 
 export const dismissPendingRivalry = async (
@@ -69,7 +69,8 @@ export const dismissPendingRivalry = async (
   teamB: string,
 ): Promise<void> => {
   const league = await loadLeagueOrThrow();
-  requireEditablePreseason(league);
+  requireNonConferenceScheduling(league);
+  const preseason = structuredClone(league);
   const userTeam = getUserTeam(league);
   const key = rivalryKey(teamA, teamB);
   const pending = league.pending_rivalries.find(
@@ -89,5 +90,5 @@ export const dismissPendingRivalry = async (
     league.declinedRivalries,
     key,
   );
-  await saveLeague(league);
+  await commitPreseasonSchedule({ preseason, league });
 };

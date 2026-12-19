@@ -11,9 +11,10 @@ import {
 import { useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppHeaderIdentity, AppUtilityLinks } from './AppHeaderLinks';
-import { OffseasonFlowDesktop } from './OffseasonFlowNavigation';
+import { OffseasonFlowNavigation } from './OffseasonFlowNavigation';
 import { SeasonProgressDesktop } from './SeasonProgressNavigation';
-import type { OffseasonFlowStage } from '../../constants/stages';
+import type { OffseasonStage, PreseasonStage } from '../../types/domain';
+import { PreseasonNavigation } from './PreseasonNavigation';
 import {
   isGroupActive,
   isPathActive,
@@ -21,7 +22,7 @@ import {
   type NavigationGroup,
   type NavigationModel,
 } from './navigation';
-import type { LeagueCalendarModel } from './leagueCalendar';
+import { getCalendarLabel, type LeagueCalendarModel } from './leagueCalendar';
 
 interface DesktopNavigationProps {
   teamName: string;
@@ -31,7 +32,9 @@ interface DesktopNavigationProps {
   onLiveSim: () => void;
   advancing: boolean;
   advanceDisabled: boolean;
-  onSelectFlowStage: (stage: OffseasonFlowStage) => void;
+  onSelectOffseasonStage: (stage: OffseasonStage) => void;
+  onEnterPreseason: () => void;
+  onSelectPreseasonStep: (stage: PreseasonStage) => void;
   onStartSeason: () => void;
   onAdvanceToWeek: (targetWeek: number) => void;
   onOpenSummary: () => void;
@@ -60,7 +63,9 @@ const DesktopNavigation = ({
   onLiveSim,
   advancing,
   advanceDisabled,
-  onSelectFlowStage,
+  onSelectOffseasonStage,
+  onEnterPreseason,
+  onSelectPreseasonStep,
   onStartSeason,
   onAdvanceToWeek,
   onOpenSummary,
@@ -167,18 +172,16 @@ const DesktopNavigation = ({
         sx={{ minHeight: '48px !important', gap: 1, px: 3 }}
       >
         <AppHeaderIdentity teamName={teamName} />
-        <Box sx={{ flex: 1, minWidth: 0 }} />
-
-        <Typography
-          variant="body2"
-          sx={{ flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 700 }}
-        >
-          {calendar.year} {calendar.kind === 'season' ? 'Season' : 'Offseason'}
-        </Typography>
-        <Divider orientation="vertical" flexItem sx={{ my: 1 }} />
-
         {calendar.kind === 'season' ? (
           <>
+            <Box sx={{ flex: 1, minWidth: 0 }} />
+            <Typography
+              variant="body2"
+              sx={{ flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 700 }}
+            >
+              {calendar.year} {getCalendarLabel(calendar)}
+            </Typography>
+            <Divider orientation="vertical" flexItem sx={{ my: 1 }} />
             <SeasonProgressDesktop
               calendar={calendar}
               advancing={advancing}
@@ -196,13 +199,20 @@ const DesktopNavigation = ({
               Live Sim
             </Button>
           </>
+        ) : calendar.kind === 'preseason' ? (
+          <PreseasonNavigation
+            calendar={calendar}
+            disabled={advancing || advanceDisabled}
+            onSelectStep={onSelectPreseasonStep}
+            onStartSeason={onStartSeason}
+          />
         ) : (
-          <OffseasonFlowDesktop
+          <OffseasonFlowNavigation
             calendar={calendar}
             advancing={advancing}
             disabled={advanceDisabled}
-            onSelectStage={onSelectFlowStage}
-            onStartSeason={onStartSeason}
+            onSelectStage={onSelectOffseasonStage}
+            onEnterPreseason={onEnterPreseason}
           />
         )}
 

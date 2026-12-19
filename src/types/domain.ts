@@ -66,9 +66,9 @@ export interface Team {
   next_game: ScheduleGame | null;
 }
 
-export type LeagueStage =
-  | 'preseason'
-  | 'season'
+export type PreseasonStage = 'set_starters' | 'non_conference';
+
+export type OffseasonStage =
   | 'summary'
   | 'realignment'
   | 'progression'
@@ -76,7 +76,7 @@ export type LeagueStage =
   | 'recruiting_summary'
   | 'roster_cuts';
 
-export type OffseasonStage = Exclude<LeagueStage, 'preseason' | 'season'>;
+export type LeagueStage = PreseasonStage | 'season' | OffseasonStage;
 
 export interface Info {
   currentWeek: number;

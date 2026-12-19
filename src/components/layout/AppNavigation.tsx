@@ -8,11 +8,13 @@ import LoadingDialog from '../sim/LoadingDialog';
 import {
   getStageDefinition,
   getStageRoute,
-  type OffseasonFlowStage,
   type OffseasonFlowTarget,
 } from '../../constants/stages';
 import { ROUTES } from '../../constants/routes';
+import type { OffseasonStage, PreseasonStage } from '../../types/domain';
+import { changePreseasonStep } from '../../domain/league/commands/changePreseasonStep';
 import { advanceOffseasonToStage } from '../../domain/league/commands/offseasonFlow';
+import { initializeSeason } from '../../domain/league/commands/season';
 import { loadCurrentStageRoute } from '../../domain/league/loaders/currentStageRoute';
 import { advanceWeeks } from '../../domain/sim/orchestrator';
 import DesktopNavigation from './DesktopNavigation';
@@ -63,9 +65,6 @@ const AppNavigation = ({
     [data.info.currentWeek, data.info.currentYear, data.info.lastWeek, data.info.stage],
   );
   const currentPath = normalizePath(location.pathname);
-  const flowStage = calendar.kind === 'offseason'
-    ? calendar.currentStage
-    : null;
   const teamAccent = data.team.colorPrimary || 'primary.main';
   const navigationBusy = Boolean(advancingTarget) || gameSelectionOpen || liveSimOpen;
 
@@ -95,19 +94,13 @@ const AppNavigation = ({
     }
   };
 
-  const handleAdvanceOffseasonTo = async (target: OffseasonFlowTarget) => {
+  const runStageAction = async (action: () => Promise<{ route: string }>, progressLabel: string) => {
     if (data.advanceDisabled || navigationActionLock.current) return;
     navigationActionLock.current = true;
-    const targetLabel = target === 'season'
-      ? `the ${calendar.year} Season`
-      : getStageDefinition(target).flowLabel;
-    setAdvancingTarget(targetLabel);
+    setAdvancingTarget(progressLabel);
     setAdvanceError(null);
     try {
-      const result = await advanceOffseasonToStage(target, {
-        recruitingAllocations:
-          offseasonAdvanceContext?.recruitingAllocations,
-      });
+      const result = await action();
       navigate(result.route);
     } catch (error) {
       try {
@@ -119,12 +112,36 @@ const AppNavigation = ({
       setAdvanceError(
         error instanceof Error
           ? error.message
-          : 'The offseason could not be advanced. Try again.',
+          : 'The stage could not be changed. Try again.',
       );
     } finally {
       navigationActionLock.current = false;
       setAdvancingTarget(null);
     }
+  };
+
+  const handleAdvanceOffseasonTo = (target: OffseasonFlowTarget) => runStageAction(
+    () => advanceOffseasonToStage(target, {
+      recruitingAllocations: offseasonAdvanceContext?.recruitingAllocations,
+    }),
+    target === 'set_starters' ? 'Preparing the next preseason' : `Simulating to ${getStageDefinition(target).label}`,
+  );
+
+  const handleSelectPreseasonStep = (stage: PreseasonStage) => {
+    if (calendar.kind !== 'preseason') return;
+    if (stage === calendar.currentStage) {
+      navigate(getStageRoute(stage));
+      return;
+    }
+    void runStageAction(
+      () => changePreseasonStep(calendar.currentStage, calendar.year),
+      `Opening ${getStageDefinition(stage).label}`,
+    );
+  };
+
+  const handleStartSeason = () => {
+    if (calendar.kind !== 'preseason') return;
+    void runStageAction(() => initializeSeason(calendar.year), `Starting the ${calendar.year} season`);
   };
 
   const handleAdvanceToWeek = async (targetWeek: number) => {
@@ -133,7 +150,7 @@ const AppNavigation = ({
     }
     navigationActionLock.current = true;
     const finishingSeason = targetWeek > calendar.lastWeek;
-    setAdvancingTarget(finishingSeason ? 'Season Summary' : `Week ${targetWeek}`);
+    setAdvancingTarget(finishingSeason ? 'Finishing the season' : `Simulating to Week ${targetWeek}`);
     setAdvanceError(null);
     try {
       await advanceWeeks(targetWeek);
@@ -155,12 +172,13 @@ const AppNavigation = ({
     }
   };
 
-  const handleSelectFlowStage = (stage: OffseasonFlowStage) => {
-    if (stage === flowStage) {
+  const handleSelectOffseasonStage = (stage: OffseasonStage) => {
+    if (calendar.kind !== 'offseason') return;
+    if (stage === calendar.currentStage) {
       navigate(getStageRoute(stage));
       return;
     }
-    void handleAdvanceOffseasonTo(stage as OffseasonFlowTarget);
+    if (stage !== 'summary') void handleAdvanceOffseasonTo(stage);
   };
 
   return (
@@ -184,8 +202,10 @@ const AppNavigation = ({
           onLiveSim={handleOpenLiveSim}
           advancing={navigationBusy}
           advanceDisabled={data.advanceDisabled ?? false}
-          onSelectFlowStage={handleSelectFlowStage}
-          onStartSeason={() => void handleAdvanceOffseasonTo('season')}
+          onSelectOffseasonStage={handleSelectOffseasonStage}
+          onEnterPreseason={() => void handleAdvanceOffseasonTo('set_starters')}
+          onSelectPreseasonStep={handleSelectPreseasonStep}
+          onStartSeason={handleStartSeason}
           onAdvanceToWeek={(targetWeek) => void handleAdvanceToWeek(targetWeek)}
           onOpenSummary={() => navigate(ROUTES.SEASON_SUMMARY)}
         />
@@ -197,8 +217,10 @@ const AppNavigation = ({
           onLiveSim={handleOpenLiveSim}
           advancing={navigationBusy}
           advanceDisabled={data.advanceDisabled ?? false}
-          onSelectFlowStage={handleSelectFlowStage}
-          onStartSeason={() => void handleAdvanceOffseasonTo('season')}
+          onSelectOffseasonStage={handleSelectOffseasonStage}
+          onEnterPreseason={() => void handleAdvanceOffseasonTo('set_starters')}
+          onSelectPreseasonStep={handleSelectPreseasonStep}
+          onStartSeason={handleStartSeason}
           onAdvanceToWeek={(targetWeek) => void handleAdvanceToWeek(targetWeek)}
           onOpenSummary={() => navigate(ROUTES.SEASON_SUMMARY)}
         />
@@ -216,7 +238,7 @@ const AppNavigation = ({
       />
       <LoadingDialog
         open={Boolean(advancingTarget)}
-        message={`Simulating to ${advancingTarget ?? 'the selected stage'}`}
+        message={advancingTarget ?? 'Loading stage'}
       />
       <Snackbar
         open={Boolean(advanceError)}

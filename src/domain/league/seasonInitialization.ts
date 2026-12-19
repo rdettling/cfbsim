@@ -18,6 +18,7 @@ import { generateRandomSeed } from '../utils/randomSeed';
 import { getSeasonMemory } from '../../db/seasonMemoryRepo';
 import { getGameById } from '../../db/simRepo';
 import { generatePreseasonNews } from '../news/previews';
+import { recalculateTeamRatings } from '../rosterRatings';
 
 const getDefendingChampionId = async (year: number) => {
   const memory = await getSeasonMemory(year - 1);
@@ -30,10 +31,26 @@ const getDefendingChampionId = async (year: number) => {
 const initializeSimulation = async (
   league: LeagueState,
   fullGames: FullGame[],
+  existingGames: GameRecord[],
+  preseason: LeagueState,
+  starterIds: ReadonlySet<number>,
 ) => {
-  await requireCurrentRoster(league);
   const oddsContext = await loadOddsContext();
-  const gameRecords: GameRecord[] = fullGames.map(game => {
+  const teamsById = new Map(league.teams.map(team => [team.id, team]));
+  const existingRecords = existingGames.map(game => {
+    const teamA = teamsById.get(game.teamAId)!;
+    const teamB = teamsById.get(game.teamBId)!;
+    const homeTeam = game.homeTeamId === null ? null : teamsById.get(game.homeTeamId)!;
+    const record = {
+      ...game,
+      ...buildOddsFields(teamA, teamB, homeTeam, game.neutralSite, oddsContext),
+      rankATOG: teamA.ranking,
+      rankBTOG: teamB.ranking,
+    };
+    record.watchability = buildWatchability(record, league.teams.length);
+    return record;
+  });
+  const newRecords: GameRecord[] = fullGames.map(game => {
     const neutralSite = game.homeTeam === null && game.awayTeam === null;
     const record: GameRecord = {
       id: league.idCounters.game++,
@@ -72,6 +89,7 @@ const initializeSimulation = async (
     return record;
   });
 
+  const gameRecords = [...existingRecords, ...newRecords];
   const previews = gameRecords.length
     ? generatePreseasonNews({
         year: league.info.currentYear,
@@ -82,7 +100,9 @@ const initializeSimulation = async (
     : [];
   league.simInitialized = true;
   await commitSeasonInitialization({
-    year: league.info.currentYear,
+    preseason,
+    scheduledGameIds: new Set(existingGames.map(game => game.id)),
+    starterIds,
     league,
     games: gameRecords,
     newsItems: previews,
@@ -93,6 +113,10 @@ export const initializeSeasonSchedule = async (
   league: LeagueState,
   existingGames: GameRecord[],
 ) => {
+  const preseason = structuredClone(league);
+  const players = await requireCurrentRoster(league);
+  const starterIds = new Set(players.filter(player => player.starter).map(player => player.id));
+  recalculateTeamRatings(league.teams, players);
   const userTeam =
     league.teams.find(team => team.name === league.info.team) ?? league.teams[0];
   const rivalryResolution = resolveRivalries({
@@ -122,5 +146,5 @@ export const initializeSeasonSchedule = async (
 
   league.info.stage = 'season';
   league.scheduleBuilt = true;
-  await initializeSimulation(league, newGames);
+  await initializeSimulation(league, newGames, existingGames, preseason, starterIds);
 };

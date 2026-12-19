@@ -54,6 +54,7 @@ export const loadPlayer = async (playerId: string) => {
     year: latestSeason?.classYear ?? 'sr',
     pos: historicalPlayer!.pos,
     rating: latestSeason?.rating ?? 0,
+    redshirtSeason: null,
     rating_fr: latestSeason?.rating ?? 0,
     rating_so: latestSeason?.rating ?? 0,
     rating_jr: latestSeason?.rating ?? 0,
@@ -111,6 +112,7 @@ export const loadPlayer = async (playerId: string) => {
     if (season) {
       career_stats[year] = getPositionStats(player.pos, {
         ...season,
+        hasRedshirted: player.redshirtSeason !== null && player.redshirtSeason <= year,
         completion_percentage: percentage(season.pass_completions, season.pass_attempts),
         rush_ypa: average(season.rush_yards, season.rush_attempts),
         receiving_ypr: average(season.receiving_yards, season.receiving_catches),

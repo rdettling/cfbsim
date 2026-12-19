@@ -32,11 +32,12 @@ loaders and discards an invalid authoritative save as a whole.
 | --- | --- | --- | --- |
 | `loadSeasonSummary` | championship, persisted award winners, legacy, prestige summary | empty summary | league + finalized season memory + referenced award players |
 | `loadRealignment` | current configuration and next-season preview | gated empty setup | league |
+| `loadPreseasonLineup` | Set Starters depth chart with persisted position order, starter counts, and redshirt history | empty lineup | league + players |
 | `loadRosterProgression` | returning/departing player preview | empty progression | league + players |
 | `loadRecruiting` | public prospect market, board, standings, capacity, budget, rules, cursor | empty recruiting workspace | league + recruiting + players |
 | `loadRecruitingSummary` | finalized public class rankings | empty recruiting results | league + recruiting + players |
 | `loadRosterCuts` | full active roster, protected/selectable states, persisted selections, recommendations, constraints, cursor | empty cuts | league + recruiting + players |
-| `loadNonCon` | preseason schedule editor | empty schedule outside preseason | league |
+| `loadNonCon` | Non-Conference Scheduling editor | empty schedule outside scheduling | league + games + rivalries |
 
 Interactive Recruiting requires an active or signing-day-ready same-year
 aggregate. Recruiting Summary and Roster Cuts require a finalized same-year

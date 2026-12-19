@@ -1,8 +1,9 @@
+import { isLeagueStage, isPreseasonStage } from '../constants/stages';
+import { POSITION_ORDER, ROSTER } from '../domain/rosterConfig';
 import type { PlayerRecord } from '../types/db';
 import type {
   ConferenceFinalStandingEntry,
   ConferenceFinalStandings,
-  LeagueStage,
   Info,
   NextSeasonConfiguration,
   ScheduleGame,
@@ -22,6 +23,7 @@ const LEAGUE_KEYS = [
   'rivalryHostSeeds',
   'scheduleBuilt',
   'simInitialized',
+  'lineupOrder',
   'settings',
   'playoff',
   'resumeSnapshot',
@@ -178,23 +180,13 @@ const PLAYER_KEYS = [
   'pos',
   'rating',
   'rating_fr',
+  'redshirtSeason',
   'rating_so',
   'rating_jr',
   'rating_sr',
   'stars',
   'starter',
 ] as const;
-
-const LEAGUE_STAGES = new Set<LeagueStage>([
-  'preseason',
-  'season',
-  'summary',
-  'realignment',
-  'progression',
-  'recruiting',
-  'recruiting_summary',
-  'roster_cuts',
-]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -262,7 +254,7 @@ const isCurrentInfo = (value: unknown): value is Info =>
   isIntegerAtLeast(value.lastRankingsWeek, 0) &&
   isIntegerAtLeast(value.currentYear, 1) &&
   isIntegerAtLeast(value.startYear, 1) &&
-  LEAGUE_STAGES.has(value.stage as LeagueStage) &&
+  isLeagueStage(value.stage) &&
   isNonemptyString(value.team) &&
   isIntegerAtLeast(value.lastWeek, 1);
 
@@ -477,7 +469,14 @@ const isCurrentPlayerRecord = (value: unknown): value is PlayerRecord =>
   isFiniteNumber(value.rating_jr) &&
   isFiniteNumber(value.rating_sr) &&
   isFiniteNumber(value.stars) &&
-  typeof value.starter === 'boolean';
+  typeof value.starter === 'boolean' &&
+  (value.redshirtSeason === null || isIntegerAtLeast(value.redshirtSeason, 1));
+
+const hasValidRedshirt = (player: PlayerRecord, league: LeagueState) =>
+  player.redshirtSeason === null || player.redshirtSeason < league.info.currentYear || (
+    player.redshirtSeason === league.info.currentYear &&
+    !player.starter && !isPreseasonStage(league.info.stage)
+  );
 
 export function assertCurrentLeagueState(
   value: unknown,
@@ -504,6 +503,11 @@ export function assertCurrentLeagueState(
     Object.values(value.rivalryHostSeeds).every(seed => typeof seed === 'string') &&
     typeof value.scheduleBuilt === 'boolean' &&
     typeof value.simInitialized === 'boolean' &&
+    isRecord(value.lineupOrder) &&
+    Object.entries(value.lineupOrder).every(([position, ids]) =>
+      POSITION_ORDER.includes(position) && Array.isArray(ids) && ids.length >= ROSTER[position].starters &&
+      new Set(ids).size === ids.length && ids.every(id => isIntegerAtLeast(id, 1)),
+    ) &&
     isCurrentSettings(value.settings) &&
     isCurrentPlayoffState(value.playoff) &&
     (value.resumeSnapshot === null || isResumeSnapshot(value.resumeSnapshot)) &&
@@ -528,7 +532,7 @@ export function assertCurrentRosterState(
   const valid =
     players.length > 0 &&
     players.every(player => {
-      if (!isCurrentPlayerRecord(player) || !teamIds.has(player.teamId)) {
+      if (!isCurrentPlayerRecord(player) || !teamIds.has(player.teamId) || !hasValidRedshirt(player, league)) {
         return false;
       }
       coveredTeamIds.add(player.teamId);
@@ -536,7 +540,20 @@ export function assertCurrentRosterState(
     }) &&
     league.teams.every(team => coveredTeamIds.has(team.id));
 
-  if (!valid) {
+  const hasCoherentLineupOrder = () => {
+    const userTeam = league.teams.find(team => team.name === league.info.team);
+    return Object.entries(league.lineupOrder).every(([position, ids]) => {
+      const candidates = (players as PlayerRecord[]).filter(player =>
+        player.teamId === userTeam?.id && player.pos === position,
+      );
+      const byId = new Map(candidates.map(player => [player.id, player]));
+      return ids.length === candidates.length && ids.every((id, index) =>
+        byId.get(id)?.starter === (index < ROSTER[position].starters),
+      );
+    });
+  };
+
+  if (!valid || !hasCoherentLineupOrder()) {
     throw new LeagueDataIntegrityError(
       'INVALID_ROSTER_STATE',
       'The saved roster does not match the current data model. Start a new league.',
@@ -550,7 +567,7 @@ export function assertCurrentPlayerRecords(
 ): asserts players is PlayerRecord[] {
   const teamIds = new Set(league.teams.map(team => team.id));
   if (players.some(player =>
-    !isCurrentPlayerRecord(player) || !teamIds.has(player.teamId)
+    !isCurrentPlayerRecord(player) || !teamIds.has(player.teamId) || !hasValidRedshirt(player, league)
   )) {
     throw new LeagueDataIntegrityError(
       'INVALID_ROSTER_STATE',

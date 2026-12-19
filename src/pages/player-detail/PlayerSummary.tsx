@@ -1,7 +1,7 @@
 import { Box, Chip, Paper, Stack, Typography } from '@mui/material';
 import { TeamLink } from '../../components/team/TeamLink';
 import { TeamLogo } from '../../components/team/TeamLogo';
-import { PLAYER_YEAR_LABELS } from '../../constants/player';
+import { formatPlayerClass } from '../../domain/utils/playerClassLabel';
 import type { PlayerPageData } from '../../types/pages';
 import { PlayerOriginSummary } from './PlayerOriginSummary';
 import { PlayerStarRating } from './PlayerStarRating';
@@ -106,7 +106,7 @@ export const PlayerSummary = ({
         <Typography variant="body2" color="text.secondary" aria-hidden="true">
           ·
         </Typography>
-        <Typography variant="body2">{PLAYER_YEAR_LABELS[player.year]}</Typography>
+        <Typography variant="body2">{formatPlayerClass(player.year, player.redshirtSeason !== null)}</Typography>
       </Stack>
       <Chip
         label={player.starter ? 'Starter' : 'Backup'}
@@ -144,7 +144,7 @@ export const PlayerSummary = ({
       >
         Origin
       </Box>
-      <PlayerOriginSummary origin={origin} onTeamClick={onTeamClick} />
+      <PlayerOriginSummary origin={origin} redshirtSeason={player.redshirtSeason} onTeamClick={onTeamClick} />
     </Typography>
 
     {awards.length > 0 && (

@@ -37,6 +37,17 @@ const buildCompliantRoster = (
 };
 
 describe('exact roster cut selection', () => {
+  it('allows cutting a returning redshirt freshman while protecting new arrivals', () => {
+    const players = [
+      ...buildCompliantRoster(),
+      buildTestPlayer({ id: 100, pos: 'qb', year: 'fr', redshirtSeason: 2025 }),
+      buildTestPlayer({ id: 101, pos: 'qb', year: 'fr' }),
+    ];
+
+    expect(validateRosterCutSelection(players, 1, [100])).toMatchObject({ requiredCuts: 2 });
+    expect(() => validateRosterCutSelection(players, 1, [101])).toThrow(/protected/);
+  });
+
   it('prefers the largest soft surplus and reaches the configured size', () => {
     const base = buildCompliantRoster();
     const extras = [

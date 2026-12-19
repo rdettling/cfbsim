@@ -435,7 +435,7 @@ describe('best-effort rivalry scheduling', () => {
         lastRankingsWeek: 0,
         currentYear: 2026,
         startYear: 2026,
-        stage: 'preseason',
+        stage: 'set_starters',
         team: 'Notre Dame',
         lastWeek: 0,
       },

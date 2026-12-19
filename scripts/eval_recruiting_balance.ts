@@ -12,6 +12,7 @@ import {
 } from '../src/types/league';
 import type { NamesData } from '../src/types/baseData';
 import { runRecruitingEvaluationSuite } from './evaluation/recruiting/evaluation';
+import type { RedshirtPolicy } from './evaluation/recruiting/redshirts';
 import { RECRUIT_STAR_COUNTS } from '../src/domain/recruiting/config';
 import { createSeededRandom } from '../src/domain/utils/random';
 import { prepareInitialRostersFromData } from '../src/domain/rosterBootstrap';
@@ -53,6 +54,8 @@ const parseArguments = (arguments_: string[]) => {
     replaySeeds: DEFAULT_REPLAY_SEEDS,
     threeStars: RECRUIT_STAR_COUNTS[3],
     twoStars: RECRUIT_STAR_COUNTS[2],
+    redshirtPolicy: 'all' as RedshirtPolicy | undefined,
+    redshirtQuarterbackTeam: undefined as string | undefined,
   };
   for (let index = 0; index < arguments_.length; index += 2) {
     const name = arguments_[index];
@@ -83,6 +86,13 @@ const parseArguments = (arguments_: string[]) => {
       options.threeStars = parseInteger('--three-stars', value);
     } else if (name === '--two-stars') {
       options.twoStars = parseInteger('--two-stars', value);
+    } else if (name === '--redshirts') {
+      if (value !== 'all' && value !== 'freshmen' && value !== 'none') {
+        throw new Error('--redshirts requires all, freshmen, or none.');
+      }
+      options.redshirtPolicy = value === 'none' ? undefined : value;
+    } else if (name === '--redshirt-qb-team' && value) {
+      options.redshirtQuarterbackTeam = value;
     } else {
       throw new Error(`Unknown evaluation argument: ${name ?? '(missing)'}.`);
     }
@@ -208,7 +218,7 @@ const buildLeague = (
       lastRankingsWeek: 0,
       currentYear: BASE_YEAR,
       startYear: BASE_YEAR,
-      stage: 'preseason',
+      stage: 'set_starters',
       team: teams[0].name,
       lastWeek: 18,
     },
@@ -217,6 +227,7 @@ const buildLeague = (
     pending_rivalries: [],
     declinedRivalries: [],
     rivalryHostSeeds: {},
+    lineupOrder: {},
     scheduleBuilt: false,
     simInitialized: false,
     settings: { ...DEFAULT_NEXT_SEASON_CONFIGURATION },
@@ -241,6 +252,10 @@ const prestigeConfig = readJson<PrestigeConfig>(
   '../public/data/prestige_config.json',
 );
 const league = buildLeague(yearData, teamsData, history, prestigeConfig);
+const redshirtQuarterbackTeam = league.teams.find(team => team.name === options.redshirtQuarterbackTeam);
+if (options.redshirtQuarterbackTeam && (!redshirtQuarterbackTeam || !options.redshirtPolicy)) {
+  throw new Error('--redshirt-qb-team requires a canonical team name and a redshirt policy.');
+}
 const recruitStarCounts = {
   ...RECRUIT_STAR_COUNTS,
   3: options.threeStars,
@@ -276,12 +291,16 @@ const report = runRecruitingEvaluationSuite({
   seasonsPerSeed: options.seasons,
   startYear: START_YEAR,
   recruitStarCounts,
+  redshirtPolicy: options.redshirtPolicy,
+  redshirtQuarterbackTeamId: redshirtQuarterbackTeam?.id,
 });
 
 console.log(
   JSON.stringify(
     {
       ...report,
+      redshirtPolicy: options.redshirtPolicy ?? 'none',
+      ...(redshirtQuarterbackTeam && { redshirtQuarterbackTeam: redshirtQuarterbackTeam.name }),
       runtimeMs: Math.round(performance.now() - startedAt),
     },
     null,

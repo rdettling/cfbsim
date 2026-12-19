@@ -129,6 +129,8 @@ export interface RecruitingEvaluationSeason {
   year: number;
   seed: number;
   checksum: string;
+  redshirtsByClass?: Record<string, number>;
+  quarterbackOverride?: { starterId: number; deferredId: number; ratingCost: number };
   commitmentsByRound: Record<string, number>;
   signingDayShare: number;
   averageBudgetUse: number;

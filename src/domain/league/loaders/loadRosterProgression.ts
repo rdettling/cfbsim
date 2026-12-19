@@ -48,7 +48,7 @@ export const loadRosterProgression = async () => {
   const departing: DepartingPlayerPreview[] = [];
 
   teamPlayers.forEach(player => {
-    const projection = projectPlayerProgression(player);
+    const projection = projectPlayerProgression(player, league.info.currentYear - 1);
     if (!projection) return;
 
     if (projection.status === 'departing') {
@@ -58,6 +58,7 @@ export const loadRosterProgression = async () => {
         last: player.last,
         position: player.pos,
         currentClass: 'sr',
+        hasRedshirted: player.redshirtSeason !== null,
         currentRating: player.rating,
       });
       return;
@@ -69,6 +70,7 @@ export const loadRosterProgression = async () => {
       last: player.last,
       position: player.pos,
       currentClass: player.year,
+      hasRedshirted: player.redshirtSeason !== null,
       projectedClass: projection.projectedClass,
       currentRating: player.rating,
       projectedRating: projection.projectedRating,

@@ -14,6 +14,7 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
+import { formatPlayerClass } from '../../domain/utils/playerClassLabel';
 import type { RosterCutPlayerPreview } from '../../types/roster';
 
 interface RosterSelectionPanelProps {
@@ -142,7 +143,7 @@ export const RosterSelectionPanel = ({
                     <PlayerLink player={player} />
                   </TableCell>
                   <TableCell>{player.position.toUpperCase()}</TableCell>
-                  <TableCell>{player.currentClass.toUpperCase()}</TableCell>
+                  <TableCell>{formatPlayerClass(player.currentClass, player.hasRedshirted, 'short')}</TableCell>
                   <TableCell align="right">{player.currentRating}</TableCell>
                   <TableCell>
                     <Status player={player} />
@@ -202,7 +203,7 @@ export const RosterSelectionPanel = ({
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <PlayerLink player={player} />
                 <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
-                  {player.position.toUpperCase()} · {player.currentClass.toUpperCase()} · Current{' '}
+                  {player.position.toUpperCase()} · {formatPlayerClass(player.currentClass, player.hasRedshirted, 'short')} · Current{' '}
                   {player.currentRating}
                 </Typography>
                 <Status player={player} />

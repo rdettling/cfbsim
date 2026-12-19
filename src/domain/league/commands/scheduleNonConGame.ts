@@ -1,4 +1,4 @@
-import { saveGamesAndLeague } from '../../../db/simRepo';
+import { commitPreseasonSchedule } from '../../../db/simRepo';
 import {
   getOpponentEligibility,
   type OpponentEligibilityFailure,
@@ -22,7 +22,7 @@ import {
   rivalryKey,
   withoutDeclinedRivalries,
 } from '../../rivalryScheduling';
-import { requireEditablePreseason } from './preseasonScheduling';
+import { requireNonConferenceScheduling } from './preseasonScheduling';
 
 const unavailableOpponentMessage = (
   reason: OpponentEligibilityFailure,
@@ -55,7 +55,8 @@ export const scheduleNonConGame = async ({
   site: requestedSite,
 }: ScheduleNonConGameInput): Promise<void> => {
   const league = await loadLeagueOrThrow();
-  requireEditablePreseason(league);
+  requireNonConferenceScheduling(league);
+  const preseason = structuredClone(league);
 
   const userTeam = getUserTeam(league);
   const opponent = league.teams.find(team => team.name === opponentName);
@@ -176,5 +177,5 @@ export const scheduleNonConGame = async ({
     );
   }
 
-  await saveGamesAndLeague([gameRecord], league);
+  await commitPreseasonSchedule({ preseason, league, gameToSave: gameRecord });
 };

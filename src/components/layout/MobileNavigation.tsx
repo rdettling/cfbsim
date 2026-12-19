@@ -3,9 +3,10 @@ import MenuIcon from '@mui/icons-material/Menu';
 import { useState } from 'react';
 import { AppHeaderIdentity, AppUtilityLinks } from './AppHeaderLinks';
 import MobileNavigationDrawer from './MobileNavigationDrawer';
-import { OffseasonFlowMobile } from './OffseasonFlowNavigation';
+import { OffseasonFlowNavigation } from './OffseasonFlowNavigation';
 import { SeasonProgressMobile } from './SeasonProgressMobile';
-import type { OffseasonFlowStage } from '../../constants/stages';
+import type { OffseasonStage, PreseasonStage } from '../../types/domain';
+import { PreseasonNavigation } from './PreseasonNavigation';
 import type { NavigationModel } from './navigation';
 import type { LeagueCalendarModel } from './leagueCalendar';
 
@@ -17,7 +18,9 @@ interface MobileNavigationProps {
   onLiveSim: () => void;
   advancing: boolean;
   advanceDisabled: boolean;
-  onSelectFlowStage: (stage: OffseasonFlowStage) => void;
+  onSelectOffseasonStage: (stage: OffseasonStage) => void;
+  onEnterPreseason: () => void;
+  onSelectPreseasonStep: (stage: PreseasonStage) => void;
   onStartSeason: () => void;
   onAdvanceToWeek: (targetWeek: number) => void;
   onOpenSummary: () => void;
@@ -31,7 +34,9 @@ const MobileNavigation = ({
   onLiveSim,
   advancing,
   advanceDisabled,
-  onSelectFlowStage,
+  onSelectOffseasonStage,
+  onEnterPreseason,
+  onSelectPreseasonStep,
   onStartSeason,
   onAdvanceToWeek,
   onOpenSummary,
@@ -88,13 +93,20 @@ const MobileNavigation = ({
             onAdvanceToWeek={onAdvanceToWeek}
             onOpenSummary={onOpenSummary}
           />
+        ) : calendar.kind === 'preseason' ? (
+          <PreseasonNavigation
+            calendar={calendar}
+            disabled={advancing || advanceDisabled}
+            onSelectStep={onSelectPreseasonStep}
+            onStartSeason={onStartSeason}
+          />
         ) : (
-          <OffseasonFlowMobile
+          <OffseasonFlowNavigation
             calendar={calendar}
             advancing={advancing}
             disabled={advanceDisabled}
-            onSelectStage={onSelectFlowStage}
-            onStartSeason={onStartSeason}
+            onSelectStage={onSelectOffseasonStage}
+            onEnterPreseason={onEnterPreseason}
           />
         )}
       </Stack>

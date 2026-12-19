@@ -159,6 +159,7 @@ export interface LeagueState {
   rivalryHostSeeds: Record<string, string>;
   scheduleBuilt: boolean;
   simInitialized: boolean;
+  lineupOrder: Record<string, number[]>;
   settings: NextSeasonConfiguration;
   playoff: PlayoffState;
   resumeSnapshot: ResumeComparisonSnapshot | null;
@@ -170,7 +171,7 @@ export interface LeagueState {
 
 export interface OffseasonAdvanceResult {
   previousStage: OffseasonAdvanceStage;
-  currentStage: Exclude<LeagueStage, 'season' | 'summary'>;
+  currentStage: Exclude<OffseasonStage, 'summary'>;
   route: string;
 }
 

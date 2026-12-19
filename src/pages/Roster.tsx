@@ -38,14 +38,7 @@ const Roster = () => {
       .filter((position) => !positionFilter || position === positionFilter)
       .map((position) => ({
         position,
-        players: data.roster
-          .filter((player) => player.pos === position)
-          .slice()
-          .sort((a, b) =>
-            b.rating !== a.rating
-              ? b.rating - a.rating
-              : `${a.last},${a.first}`.localeCompare(`${b.last},${b.first}`),
-          ),
+        players: data.roster.filter((player) => player.pos === position),
       }))
       .filter((group) => group.players.length > 0);
   }, [data, positionFilter]);
@@ -88,8 +81,8 @@ const Roster = () => {
 
           {groups.length > 0 ? (
             <>
-              <RosterDesktopTable groups={groups} />
-              <RosterMobileList groups={groups} />
+              <RosterDesktopTable groups={groups} year={data.info.currentYear} />
+              <RosterMobileList groups={groups} year={data.info.currentYear} />
             </>
           ) : (
             <Paper variant="outlined" sx={{ p: 3, textAlign: 'center' }}>

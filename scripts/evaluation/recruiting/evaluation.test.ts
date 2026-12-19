@@ -77,6 +77,7 @@ const players: PlayerRecord[] = teams.flatMap(team => {
         year,
         pos: position,
         rating: ratings[year],
+        redshirtSeason: null,
         rating_fr: ratings.fr,
         rating_so: ratings.so,
         rating_jr: ratings.jr,
@@ -98,7 +99,7 @@ const history: HistoryData = {
   ),
 };
 const input = {
-  league: buildTestLeague('preseason', {
+  league: buildTestLeague('set_starters', {
     teams,
     idCounters: {
       game: 1,
@@ -118,6 +119,26 @@ const input = {
 };
 
 describe('multi-season recruiting evaluation', () => {
+  it('uses only graduating starters for first-year recruiting openings with automatic redshirts', () => {
+    const report = runRecruitingEvaluationSuite({
+      ...input,
+      seasonsPerSeed: 1,
+      redshirtPolicy: 'all',
+    });
+    const [season] = report.runs[0].seasons;
+
+    expect(report.reproducibilityFailures).toBe(0);
+    expect(report.structuralViolations).toEqual([]);
+    expect(season.redshirtsByClass?.sr).toBe(
+      players.filter(player => player.year === 'sr' && !player.starter).length,
+    );
+    for (const team of season.teams) {
+      expect(team.baseCapacity).toBe(players.filter(player =>
+        player.teamId === team.teamId && player.year === 'sr' && player.starter,
+      ).length);
+    }
+  });
+
   it('carries complete legal rosters forward reproducibly', () => {
     const sourceLeague = structuredClone(input.league);
     const sourcePlayers = structuredClone(input.players);

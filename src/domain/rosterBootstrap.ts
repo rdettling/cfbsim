@@ -7,6 +7,7 @@ import {
   RECRUIT_STAR_COUNTS,
   type RecruitStarCounts,
 } from './recruiting/config';
+import { applyProgression, assignSeasonRedshirts } from './roster';
 import { ROSTER } from './rosterConfig';
 import { assignBootstrapClass } from './rosterBootstrapPool';
 import {
@@ -19,15 +20,9 @@ import {
   setStarters,
 } from './rosterRatings';
 
-const BOOTSTRAP_CLASSES = ['sr', 'jr', 'so', 'fr'] as const;
-type BootstrapClass = typeof BOOTSTRAP_CLASSES[number];
-
-const CLASS_ENTRY_YEAR_OFFSETS: Record<BootstrapClass, number> = {
-  fr: 0,
-  so: -1,
-  jr: -2,
-  sr: -3,
-};
+const INITIAL_CLASS_COUNT = 4;
+const BOOTSTRAP_HISTORY_YEARS = 4;
+const ELIGIBILITY_WINDOW_YEARS = 5;
 
 const nextPlayerId = (league: LeagueState) => {
   const id = league.idCounters.player;
@@ -36,49 +31,43 @@ const nextPlayerId = (league: LeagueState) => {
 };
 
 export const buildBootstrapClassTargets = () => {
-  const targets = Array.from({ length: BOOTSTRAP_CLASSES.length }, () =>
+  const targets = Array.from({ length: INITIAL_CLASS_COUNT }, () =>
     Object.fromEntries(
       Object.keys(ROSTER).map(position => [position, 0]),
     ) as Record<string, number>,
   );
   let classCursor = 0;
   Object.entries(ROSTER).forEach(([position, config]) => {
-    const base = Math.floor(config.total / BOOTSTRAP_CLASSES.length);
+    const base = Math.floor(config.total / INITIAL_CLASS_COUNT);
     targets.forEach(target => {
       target[position] = base;
     });
-    const remainder = config.total % BOOTSTRAP_CLASSES.length;
+    const remainder = config.total % INITIAL_CLASS_COUNT;
     for (let index = 0; index < remainder; index += 1) {
-      targets[(classCursor + index) % BOOTSTRAP_CLASSES.length][position] += 1;
+      targets[(classCursor + index) % INITIAL_CLASS_COUNT][position] += 1;
     }
-    classCursor = (classCursor + remainder) % BOOTSTRAP_CLASSES.length;
+    classCursor = (classCursor + remainder) % INITIAL_CLASS_COUNT;
   });
   return targets;
 };
 
-export const buildBootstrapPrestigesByClass = (
+export const buildBootstrapTeamsForYear = (
   teams: Team[],
   historyData: HistoryData,
   startYear: number,
-) => Object.fromEntries(teams.map(team => {
-  const history = (historyData.teams[team.name] ?? [])
-    .filter(([year]) => year < startYear);
-  const resolveUpperclassPrestige = (classYear: BootstrapClass) => {
-    const targetYear = startYear + CLASS_ENTRY_YEAR_OFFSETS[classYear];
-    const nearest = [...history].sort(
-      ([leftYear], [rightYear]) =>
-        Math.abs(leftYear - targetYear) - Math.abs(rightYear - targetYear) ||
-        leftYear - rightYear,
+  entryYear: number,
+) => teams.map(team => {
+  const nearest = (historyData.teams[team.name] ?? [])
+    .filter(([year]) => year < startYear)
+    .sort(([leftYear], [rightYear]) =>
+      Math.abs(leftYear - entryYear) - Math.abs(rightYear - entryYear) ||
+      leftYear - rightYear,
     )[0];
-    return nearest?.[5] ?? team.prestige;
+  return {
+    ...team,
+    prestige: entryYear < startYear ? nearest?.[5] ?? team.prestige : team.prestige,
   };
-  return [team.id, {
-    fr: team.prestige,
-    so: resolveUpperclassPrestige('so'),
-    jr: resolveUpperclassPrestige('jr'),
-    sr: resolveUpperclassPrestige('sr'),
-  }];
-})) as Record<number, Record<BootstrapClass, number>>;
+});
 
 const buildClassTargets = (teams: Team[], cycle: number) => {
   const targets = buildBootstrapClassTargets();
@@ -122,12 +111,12 @@ const recruitClass = (
   states: string[],
   stateWeights: number[],
   random: RandomSource,
-  targets?: Record<number, Record<string, number>>,
+  targets: Record<number, Record<string, number>>,
   starCounts: RecruitStarCounts = RECRUIT_STAR_COUNTS,
 ) => {
   const assignments = assignBootstrapClass(
     competitionTeams,
-    targets ?? buildTeamNeeds(competitionTeams, players),
+    targets,
     names,
     states,
     stateWeights,
@@ -150,6 +139,7 @@ const recruitClass = (
         rating_sr: candidate.rating_sr,
         stars: candidate.stars,
         starter: false,
+        redshirtSeason: null,
       });
     });
   });
@@ -161,22 +151,6 @@ const loadSourceData = async () => {
   const states = Object.keys(stateData);
   if (!states.length) return { names, states: ['Unknown'], weights: [1] };
   return { names, states, weights: states.map(state => stateData[state]) };
-};
-
-const progressBootstrapClass = (players: PlayerRecord[]) => {
-  players.forEach(player => {
-    if (player.year === 'fr') player.year = 'so';
-    else if (player.year === 'so') player.year = 'jr';
-    else if (player.year === 'jr') player.year = 'sr';
-    player.rating =
-      player.year === 'so'
-        ? player.rating_so
-        : player.year === 'jr'
-          ? player.rating_jr
-          : player.year === 'sr'
-            ? player.rating_sr
-            : player.rating_fr;
-  });
 };
 
 export interface PrepareInitialRostersFromDataInput {
@@ -196,38 +170,66 @@ export interface PrepareProgramEntryRostersFromDataInput
 const prepareBootstrapRosters = ({
   league,
   teams,
-  competitionTeamsByClass,
+  competitionTeamsForYear,
+  year,
   names,
   states,
   random,
   starCounts,
 }: PrepareProgramEntryRostersFromDataInput & {
-  competitionTeamsByClass: Record<BootstrapClass, Team[]>;
+  competitionTeamsForYear: (year: number) => Team[];
+  year: number;
 }) => {
+  const firstPlayerId = league.idCounters.player;
   const players: PlayerRecord[] = [];
   const stateNames = Object.keys(states);
   const availableStates = stateNames.length ? stateNames : ['Unknown'];
   const stateWeights = stateNames.length
     ? stateNames.map(state => states[state])
     : [1];
-  for (let cycle = 0; cycle < BOOTSTRAP_CLASSES.length; cycle += 1) {
-    if (cycle > 0) progressBootstrapClass(players);
-    const classYear = BOOTSTRAP_CLASSES[cycle];
-    const competitionTeams = competitionTeamsByClass[classYear];
+  const phaseRandom = random.fork('bootstrap-cohort-phase');
+  const firstFullSeason = new Map(
+    teams.map(team => ({ id: team.id, order: phaseRandom.fork(team.id).next() }))
+      .sort((left, right) => left.order - right.order || left.id - right.id)
+      .map(({ id }, index) => [
+        id,
+        year - BOOTSTRAP_HISTORY_YEARS - index % ELIGIBILITY_WINDOW_YEARS,
+      ]),
+  );
+  const classTargets = buildBootstrapClassTargets();
+  const firstEntryYear = Math.min(...firstFullSeason.values()) - (INITIAL_CLASS_COUNT - 1);
+  for (let entryYear = firstEntryYear; entryYear <= year; entryYear += 1) {
+    const competitionTeams = competitionTeamsForYear(entryYear);
+    const targets = buildClassTargets(competitionTeams, entryYear - firstEntryYear);
+    const openings = buildTeamNeeds(teams, players);
+    const enrolling = teams.filter(team => {
+      const firstSeason = firstFullSeason.get(team.id)!;
+      if (entryYear > firstSeason) {
+        targets[team.id] = openings[team.id];
+        return true;
+      }
+      const cycle = entryYear - firstSeason + INITIAL_CLASS_COUNT - 1;
+      if (cycle < 0) return false;
+      targets[team.id] = classTargets[(cycle + team.id) % classTargets.length];
+      return true;
+    });
     recruitClass(
-      league,
-      competitionTeams,
-      teams,
-      players,
-      names,
-      availableStates,
-      stateWeights,
-      random.fork(`class:${cycle}`),
-      buildClassTargets(competitionTeams, cycle),
-      starCounts,
+      league, competitionTeams, enrolling, players, names, availableStates, stateWeights,
+      random.fork(`bootstrap-class:${entryYear}`), targets, starCounts,
     );
+    if (entryYear === year) break;
+
+    // Offsetting the initial cohorts keeps their graduation years from lining up.
+    const activeTeams = teams.filter(team => entryYear >= firstFullSeason.get(team.id)!);
+    const activeIds = new Set(activeTeams.map(team => team.id));
+    setStarters(activeTeams, players);
+    assignSeasonRedshirts(players.filter(player => activeIds.has(player.teamId)), entryYear);
+    applyProgression(players, entryYear);
   }
   setStarters(teams, players);
+  // Only players alive in the finalized roster consume persistent IDs.
+  players.forEach((player, index) => { player.id = firstPlayerId + index; });
+  league.idCounters.player = firstPlayerId + players.length;
   return players;
 };
 
@@ -239,23 +241,12 @@ export const prepareInitialRostersFromData = ({
   random,
   starCounts = RECRUIT_STAR_COUNTS,
 }: PrepareInitialRostersFromDataInput) => {
-  const prestigesByClass = buildBootstrapPrestigesByClass(
-    league.teams,
-    historyData,
-    league.info.startYear,
-  );
   const players = prepareBootstrapRosters({
     league,
     teams: league.teams,
-    competitionTeamsByClass: Object.fromEntries(
-      BOOTSTRAP_CLASSES.map(classYear => [
-        classYear,
-        league.teams.map(team => ({
-          ...team,
-          prestige: prestigesByClass[team.id][classYear],
-        })),
-      ]),
-    ) as Record<BootstrapClass, Team[]>,
+    year: league.info.startYear,
+    competitionTeamsForYear: entryYear =>
+      buildBootstrapTeamsForYear(league.teams, historyData, league.info.startYear, entryYear),
     names,
     states,
     random,
@@ -276,14 +267,14 @@ export const prepareProgramEntryRostersFromData = ({
   const players = prepareBootstrapRosters({
     league,
     teams,
-    competitionTeamsByClass: Object.fromEntries(
-      BOOTSTRAP_CLASSES.map(classYear => [classYear, league.teams]),
-    ) as Record<BootstrapClass, Team[]>,
+    year: league.info.currentYear - 1,
+    competitionTeamsForYear: () => league.teams,
     names,
     states,
     random,
     starCounts,
   });
+  assignSeasonRedshirts(players, league.info.currentYear - 1);
   recalculateTeamStrengths(teams, players);
   return players;
 };

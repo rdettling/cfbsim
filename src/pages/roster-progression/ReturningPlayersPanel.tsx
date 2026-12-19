@@ -13,6 +13,7 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
+import { formatPlayerClass } from '../../domain/utils/playerClassLabel';
 import type { ReturningPlayerPreview } from '../../types/roster';
 
 interface ReturningPlayersPanelProps {
@@ -118,7 +119,8 @@ export const ReturningPlayersPanel = ({ players, filtered }: ReturningPlayersPan
                   </TableCell>
                   <TableCell>{player.position.toUpperCase()}</TableCell>
                   <TableCell>
-                    {player.currentClass.toUpperCase()} → {player.projectedClass.toUpperCase()}
+                    {formatPlayerClass(player.currentClass, player.hasRedshirted, 'short')} →{' '}
+                    {formatPlayerClass(player.projectedClass, player.hasRedshirted, 'short')}
                   </TableCell>
                   <TableCell>
                     {player.currentRating} → {player.projectedRating}
@@ -178,8 +180,8 @@ export const ReturningPlayersPanel = ({ players, filtered }: ReturningPlayersPan
                       display: 'block',
                     }}
                   >
-                    {player.position.toUpperCase()} · {player.currentClass.toUpperCase()} →{' '}
-                    {player.projectedClass.toUpperCase()}
+                    {player.position.toUpperCase()} · {formatPlayerClass(player.currentClass, player.hasRedshirted, 'short')} →{' '}
+                    {formatPlayerClass(player.projectedClass, player.hasRedshirted, 'short')}
                   </Typography>
                 </Box>
                 <Box sx={{ textAlign: 'right', flexShrink: 0 }}>

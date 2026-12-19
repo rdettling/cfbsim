@@ -29,6 +29,7 @@ import { buildOddsContext } from '../../odds';
 import { createSeededRandom } from '../../utils/random';
 import {
   applyRosterCutIds,
+  isProtectedIncomingPlayer,
   assertFinalRosters,
   recommendRosterCuts,
   requiredRosterCuts,
@@ -403,7 +404,7 @@ export const finalizeRoster = async (
       );
     }
     const freshmen = new Set(
-      players.filter(player => player.year === 'fr').map(player => player.id),
+      players.filter(isProtectedIncomingPlayer).map(player => player.id),
     );
     if (cutIds.some(id => freshmen.has(id))) {
       throw new RosterFinalizationRuleError(
@@ -415,6 +416,7 @@ export const finalizeRoster = async (
     applyRosterCutIds(players, cutIds);
     assertFinalRosters(league.teams, players);
     setStarters(league.teams, players);
+    league.lineupOrder = {};
     assertStarterAssignments(league, players);
     const random = createSeededRandom(state.seed).fork(
       `roster-finalization:${state.year}`,
@@ -429,7 +431,7 @@ export const finalizeRoster = async (
       random: random.fork('season-reset'),
     });
     assertLeagueGameRecords(league, reset.gamesToSave);
-    league.info.stage = 'preseason';
+    league.info.stage = 'set_starters';
 
     const playerStore = tx.objectStore('players');
     const historicalStore = tx.objectStore('historicalPlayers');
@@ -469,8 +471,8 @@ export const finalizeRoster = async (
     await tx.done;
     return {
       previousStage: 'roster_cuts',
-      currentStage: 'preseason',
-      route: ROUTES.NONCON,
+      currentStage: 'set_starters',
+      route: ROUTES.SET_STARTERS,
     };
   } catch (error) {
     await abortTransaction(tx);

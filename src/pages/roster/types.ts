@@ -7,4 +7,5 @@ export type RosterPositionGroup = {
 
 export type RosterViewProps = {
   groups: RosterPositionGroup[];
+  year: number;
 };

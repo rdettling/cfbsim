@@ -27,7 +27,8 @@ export const AppUtilityLinks = ({ disabled = false, inDynasty = false }: {
   disabled?: boolean;
   inDynasty?: boolean;
 }) => {
-  const helpLinks = [
+  const infoLinks = [
+    { path: inDynasty ? ROUTES.DYNASTY_WHATS_NEW : ROUTES.WHATS_NEW, label: 'What’s New' },
     { path: inDynasty ? ROUTES.DYNASTY_ABOUT : ROUTES.ABOUT, label: 'About and how to play' },
     { path: ROUTES.FEEDBACK, label: 'Feedback' },
   ];
@@ -36,7 +37,7 @@ export const AppUtilityLinks = ({ disabled = false, inDynasty = false }: {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = () => setAnchor(null);
   const onHome = pathname === ROUTES.HOME;
-  const onHelpPage = helpLinks.some(({ path }) => path === pathname);
+  const onInfoPage = infoLinks.some(({ path }) => path === pathname);
 
   return (
     <Stack component="nav" aria-label="App utilities" direction="row" spacing={0.5}
@@ -53,17 +54,17 @@ export const AppUtilityLinks = ({ disabled = false, inDynasty = false }: {
       <Button size="small" disabled={disabled} endIcon={<ExpandMoreIcon />}
         onClick={event => setAnchor(event.currentTarget)}
         aria-haspopup="menu" aria-expanded={Boolean(anchor)} aria-controls={anchor ? menuId : undefined}
-        sx={{ minWidth: 0, whiteSpace: 'nowrap', bgcolor: onHelpPage ? 'action.selected' : undefined }}>
-        Help
+        sx={{ minWidth: 0, whiteSpace: 'nowrap', bgcolor: onInfoPage ? 'action.selected' : undefined }}>
+        Info
       </Button>
       <Menu open={Boolean(anchor)} anchorEl={anchor} onClose={close}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         slotProps={{
-          list: { id: menuId, 'aria-label': 'Help' },
+          list: { id: menuId, 'aria-label': 'Info' },
           paper: { elevation: 1, sx: { mt: 0.5, border: '1px solid', borderColor: 'divider' } },
         }}>
-        {helpLinks.map(({ path, label }) => (
+        {infoLinks.map(({ path, label }) => (
           <MenuItem key={path} component={RouterLink} to={path} onClick={close}
             selected={pathname === path} aria-current={pathname === path ? 'page' : undefined}>
             {label}

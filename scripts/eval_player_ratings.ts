@@ -294,8 +294,12 @@ if (walkOnSeniorMean >= twoStarSeniorMean) {
       `twoStarSeniorMean=${round(twoStarSeniorMean)}.`,
   );
 }
-if (minimum(rosterRatings) !== 25) {
-  violations.push(`minimumRosterRating=${minimum(rosterRatings)}; expected 25.`);
+if (minimum(rosterRatings) < 25) {
+  violations.push(`minimumRosterRating=${minimum(rosterRatings)}; expected at least 25.`);
+}
+const minimumWalkOnRating = minimum(walkOns.map(player => player.fr));
+if (minimumWalkOnRating !== 25) {
+  violations.push(`minimumWalkOnFreshmanRating=${minimumWalkOnRating}; expected 25.`);
 }
 const declining = players.filter(
   player => player.so < player.fr || player.jr < player.so || player.sr < player.jr,

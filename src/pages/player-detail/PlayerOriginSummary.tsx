@@ -1,10 +1,11 @@
 import { TeamLink } from '../../components/team/TeamLink';
-import { PLAYER_YEAR_LABELS } from '../../constants/player';
+import { formatPlayerClass } from '../../domain/utils/playerClassLabel';
 import type { RecruitPlayerOrigin } from '../../types/db';
 import type { PlayerPageData } from '../../types/pages';
 
 type PlayerOriginSummaryProps = {
   origin: PlayerPageData['origin'];
+  redshirtSeason: PlayerPageData['player']['redshirtSeason'];
   onTeamClick: (teamName: string) => void;
 };
 
@@ -13,6 +14,7 @@ const commitmentLabel = (round: RecruitPlayerOrigin['commitmentRound']) =>
 
 export const PlayerOriginSummary = ({
   origin,
+  redshirtSeason,
   onTeamClick,
 }: PlayerOriginSummaryProps) => {
   if (origin.kind === 'recruit') {
@@ -37,10 +39,11 @@ export const PlayerOriginSummary = ({
     );
   }
 
+  const redshirtedAtEntry = redshirtSeason !== null && redshirtSeason < origin.acquisitionYear;
   if (origin.kind === 'initial_roster') {
     return (
       <>
-        Initial dynasty roster · {PLAYER_YEAR_LABELS[origin.classAtStart]} at{' '}
+        Initial dynasty roster · {formatPlayerClass(origin.classAtStart, redshirtedAtEntry)} at{' '}
         <TeamLink name={origin.originalTeam} onTeamClick={onTeamClick} /> in{' '}
         {origin.acquisitionYear}
       </>
@@ -49,7 +52,7 @@ export const PlayerOriginSummary = ({
 
   return (
     <>
-      Program entry roster · {PLAYER_YEAR_LABELS[origin.classAtEntry]} when{' '}
+      Program entry roster · {formatPlayerClass(origin.classAtEntry, redshirtedAtEntry)} when{' '}
       <TeamLink name={origin.originalTeam} onTeamClick={onTeamClick} /> joined in{' '}
       {origin.acquisitionYear}
     </>

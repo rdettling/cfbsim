@@ -516,19 +516,37 @@ describe('game repository boundary', () => {
     const db = await getDb();
     await db.put('gameDetails', detail());
     const nextLeague = league();
+    const preseason = structuredClone(nextLeague);
+    preseason.info.stage = 'non_conference';
+    preseason.scheduleBuilt = false;
+    preseason.simInitialized = false;
+    await db.put('league', { key: 'current', value: preseason });
+    const starter = buildTestPlayer({ id: 10, teamId: 1, starter: true });
+    const backup = buildTestPlayer({ id: 11, teamId: 2, starter: false });
+    await db.put('players', starter);
+    await db.put('players', backup);
+    const expected = { preseason, scheduledGameIds: new Set<number>(), starterIds: new Set([10]) };
     await expect(commitSeasonInitialization({
-      year: 2026,
+      ...expected,
       league: nextLeague,
       games: [{ ...game(), watchability: Number.NaN }],
     })).rejects.toMatchObject({ code: 'INVALID_GAME_RECORD' });
     expect(await db.getAll('gameDetails')).toEqual([detail()]);
+    await expect(commitSeasonInitialization({
+      ...expected,
+      starterIds: new Set([11]),
+      league: nextLeague,
+      games: [game()],
+    })).rejects.toThrow('Preseason changed');
+    expect(await db.getAll('players')).toEqual([starter, backup]);
 
     await commitSeasonInitialization({
-      year: 2026,
+      ...expected,
       league: nextLeague,
       games: [game()],
     });
     expect(await db.getAll('gameDetails')).toEqual([]);
     expect(await db.getAll('games')).toEqual([game()]);
+    expect(await db.getAll('players')).toEqual([starter, { ...backup, redshirtSeason: 2026 }]);
   });
 });

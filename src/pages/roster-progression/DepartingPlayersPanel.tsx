@@ -13,6 +13,7 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
+import { formatPlayerClass } from '../../domain/utils/playerClassLabel';
 import type { DepartingPlayerPreview } from '../../types/roster';
 
 interface DepartingPlayersPanelProps {
@@ -158,7 +159,7 @@ export const DepartingPlayersPanel = ({ players, filtered }: DepartingPlayersPan
                     display: 'block',
                   }}
                 >
-                  {player.position.toUpperCase()} · Senior · Rating {player.currentRating}
+                  {player.position.toUpperCase()} · {formatPlayerClass(player.currentClass, player.hasRedshirted)} · Rating {player.currentRating}
                 </Typography>
               </Box>
               <Chip label="Graduates" size="small" color="warning" variant="outlined" />

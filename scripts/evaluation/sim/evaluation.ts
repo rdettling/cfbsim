@@ -173,6 +173,7 @@ const buildPlayer = (
   year: 'sr',
   pos,
   rating: BASE_RATING,
+  redshirtSeason: null,
   rating_fr: BASE_RATING,
   rating_so: BASE_RATING,
   rating_jr: BASE_RATING,
@@ -204,6 +205,7 @@ const buildLeague = (teams: Team[]): LeagueState => ({
   pending_rivalries: [],
   declinedRivalries: [],
   rivalryHostSeeds: {},
+  lineupOrder: {},
   scheduleBuilt: true,
   simInitialized: true,
   settings: {

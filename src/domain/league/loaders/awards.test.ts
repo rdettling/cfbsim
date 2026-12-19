@@ -115,7 +115,7 @@ describe('loadAwards', () => {
     expect(getGameLogsByYear).toHaveBeenCalledWith(2025);
   });
 
-  it.each(['preseason', 'realignment'] as const)(
+  it.each(['set_starters', 'realignment'] as const)(
     'skips award queries during %s',
     async stage => {
       mockLeague(stage);

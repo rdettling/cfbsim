@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../../../db/db';
+import { assertCurrentLeagueState } from '../../../db/leagueStateValidation';
 import type { GameRecord } from '../../../types/db';
 import type {
   LeagueState,
@@ -16,6 +17,12 @@ import {
   TEST_STATES_DATA,
 } from '../../../test/fixtures';
 import { initializeSeason } from './season';
+import { changePreseasonStep } from './changePreseasonStep';
+import { advanceWeeks } from '../../sim/orchestrator';
+import { initializeRecruiting } from './recruiting';
+import { setPreseasonStarters } from './setPreseasonStarters';
+import { loadPreseasonLineup } from '../loaders/season/loadPreseasonLineup';
+import { loadRosterProgression } from '../loaders/loadRosterProgression';
 import { loadHomeData } from '../loaders/season/loadHomeData';
 import { loadNewLeagueData } from '../loaders/season/loadNewLeagueData';
 import { loadPlayer } from '../loaders/team/loadPlayer';
@@ -427,14 +434,67 @@ describe('loadNewLeagueData', () => {
 });
 
 describe('startNewLeague', () => {
+  it('locks a manual starter choice and retains the redshirted senior through recruiting', async () => {
+    await startNewLeague(buildInput());
+    const db = await getDb();
+    const qbs = (await db.getAll('players')).filter(player => player.pos === 'qb');
+    const starter = qbs.find(player => player.starter)!;
+    const replacement = qbs.find(player => !player.starter)!;
+    await db.put('players', { ...starter, year: 'sr', redshirtSeason: null });
+    await db.put('players', { ...replacement, redshirtSeason: null });
+    const expectedPlayerIds = (await loadPreseasonLineup()).positions
+      .find(group => group.position === 'qb')!.players.map(player => player.id);
+    const playerIds = [replacement.id, ...expectedPlayerIds.filter(id => id !== replacement.id).reverse()];
+    const edit = { year: 2025, position: 'qb', playerIds, expectedPlayerIds };
+    await expect(setPreseasonStarters({ ...edit, playerIds: [replacement.id] })).rejects.toThrow('Include every player');
+    await setPreseasonStarters(edit);
+    await expect(setPreseasonStarters(edit)).rejects.toThrow('lineup changed');
+    const lineup = await loadPreseasonLineup();
+    expect(lineup.positions.find(group => group.position === 'qb')?.players.map(player => player.id)).toEqual(playerIds);
+
+    await expect(initializeSeason(2024)).rejects.toThrow('Cannot initialize');
+    await expect(advanceWeeks(2)).rejects.toThrow('Start the season');
+    await expect(changePreseasonStep('set_starters', 2024)).rejects.toThrow('preseason changed');
+    await expect(changePreseasonStep('set_starters', 2025)).resolves.toMatchObject({
+      stage: 'non_conference', route: '/noncon',
+    });
+    expect((await loadPreseasonLineup()).positions).toEqual([]);
+    await expect(setPreseasonStarters(edit)).rejects.toThrow('during Set Starters');
+    await expect(changePreseasonStep('non_conference', 2025)).resolves.toMatchObject({
+      stage: 'set_starters', route: '/preseason/lineup',
+    });
+    const returned = (await loadPreseasonLineup()).positions.find(group => group.position === 'qb');
+    expect(returned?.players.map(player => player.id)).toEqual(playerIds);
+    await initializeSeason(2025);
+    await expect(changePreseasonStep('non_conference', 2025)).rejects.toThrow('preseason changed');
+    expect(await db.get('players', starter.id)).toMatchObject({ starter: false, redshirtSeason: 2025 });
+    expect(await db.get('players', replacement.id)).toMatchObject({ starter: true, redshirtSeason: null });
+
+    const league = (await db.get('league', 'current'))!.value;
+    assertCurrentLeagueState(league);
+    expect(league.lineupOrder.qb).toEqual(playerIds);
+    league.lineupOrder = {};
+    league.info.currentYear = 2026;
+    league.info.stage = 'progression';
+    await db.put('league', { key: 'current', value: league });
+    const projection = await loadRosterProgression();
+    expect(projection.returning).toContainEqual(expect.objectContaining({
+      id: starter.id, projectedClass: 'sr', projectedRating: starter.rating,
+    }));
+    await initializeRecruiting({ expectedStage: 'progression', expectedYear: 2026, seed: 1 });
+    expect(await db.get('players', starter.id)).toMatchObject({ year: 'sr', rating: starter.rating, redshirtSeason: 2025 });
+  });
+
   it('requests a fresh schedule seed for each season initialization', async () => {
     vi.mocked(generateRandomSeed)
       .mockReturnValueOnce(101)
       .mockReturnValueOnce(202);
 
     await startNewLeague(buildInput());
+    await changePreseasonStep('set_starters', 2025);
     await initializeSeason(2025);
     await startNewLeague(buildInput());
+    await changePreseasonStep('set_starters', 2025);
     await initializeSeason(2025);
 
     expect(generateRandomSeed).toHaveBeenCalledTimes(2);
@@ -453,13 +513,14 @@ describe('startNewLeague', () => {
 
   it('keeps season loaders read-only and initializes the season by command', async () => {
     await startNewLeague(buildInput());
-    expect(fetch).toHaveBeenCalledWith('/data/history.json?v=19');
+    expect(fetch).toHaveBeenCalledWith('/data/history.json?v=20');
     const before = await snapshotSave();
 
     await loadDashboard();
     await loadTeamSchedule();
     expect(await snapshotSave()).toEqual(before);
 
+    await changePreseasonStep('set_starters', 2025);
     await expect(initializeSeason(2025)).resolves.toMatchObject({
       stage: 'season',
       year: 2025,
@@ -536,6 +597,7 @@ describe('startNewLeague', () => {
     const created = (await db.get('league', 'current'))?.value as LeagueState;
     expect(created.settings.conferencePolicy).toBe('current');
     expect(created.conferences).toHaveLength(1);
+    await changePreseasonStep('set_starters', 2025);
     await initializeSeason(2025);
     const games = await db.getAllFromIndex('games', 'year', 2025);
     expect((await db.getAllFromIndex('newsItems', 'year', 2025))
@@ -569,6 +631,7 @@ describe('startNewLeague', () => {
     });
 
     await startNewLeague(rivalryInput());
+    await changePreseasonStep('set_starters', 2025);
     const created = await loadNonCon();
     expect(created.schedule[6]).toMatchObject({
       opponent: { name: 'West 1' },
@@ -619,6 +682,7 @@ describe('startNewLeague', () => {
   it('rejects an infeasible manual game without changing persisted state', async () => {
     configureRivalryLeague();
     await startNewLeague(rivalryInput());
+    await changePreseasonStep('set_starters', 2025);
     const db = await getDb();
     const fixedGame = (await db.getAllFromIndex('games', 'year', 2025))[0];
     await db.put('games', {
@@ -640,6 +704,7 @@ describe('startNewLeague', () => {
   it('rejects stale manual selections without changing persisted state', async () => {
     configureRivalryLeague();
     await startNewLeague(rivalryInput());
+    await changePreseasonStep('set_starters', 2025);
     const db = await getDb();
     const expectUnchangedRejection = async (
       opponent: string,
@@ -724,6 +789,7 @@ describe('startNewLeague', () => {
   it('keeps other seasons out of preseason loader projections', async () => {
     configureRivalryLeague();
     await startNewLeague(rivalryInput());
+    await changePreseasonStep('set_starters', 2025);
 
     const db = await getDb();
     const fixedGame = (await db.getAllFromIndex('games', 'year', 2025))[0];
@@ -757,6 +823,7 @@ describe('startNewLeague', () => {
       ],
     });
     await startNewLeague(rivalryInput());
+    await changePreseasonStep('set_starters', 2025);
 
     const opponents = await listAvailableOpponents(8);
     expect(opponents.map(opponent => opponent.name)).toEqual(
@@ -786,6 +853,7 @@ describe('startNewLeague', () => {
     configureRivalryLeague();
     responses.set('/data/rivalries.json', { rivalries: [] });
     await startNewLeague(rivalryInput());
+    await changePreseasonStep('set_starters', 2025);
     const db = await getDb();
     const league = (await db.get('league', 'current'))?.value as LeagueState;
     const userTeam = league.teams.find(team => team.name === 'East 1')!;
@@ -807,6 +875,12 @@ describe('startNewLeague', () => {
       location: 'Home',
     });
 
+    await changePreseasonStep('non_conference', 2025);
+    expect((await loadNonCon()).schedule).toEqual([]);
+    await expect(scheduleManualGame('West 3', 4, 'Away')).rejects.toThrow('Preseason scheduling is no longer editable.');
+    await changePreseasonStep('set_starters', 2025);
+    expect((await loadNonCon()).schedule).toEqual(homeResult.schedule);
+
     await removePreseasonGame(homeGame.id);
     await scheduleManualGame('West 3', 4, 'Away');
     const awayResult = await loadNonCon();
@@ -822,6 +896,7 @@ describe('startNewLeague', () => {
       location: 'Away',
     });
 
+    await changePreseasonStep('non_conference', 2025);
     await initializeSeason(2025);
     const completedGames = await db.getAllFromIndex('games', 'year', 2025);
     expect(completedGames.find(game => game.id === awayGame.id)).toMatchObject({
@@ -834,6 +909,7 @@ describe('startNewLeague', () => {
   it('rejects site choices that do not match the opponent type', async () => {
     configureRivalryLeague();
     await startNewLeague(rivalryInput());
+    await changePreseasonStep('set_starters', 2025);
     const db = await getDb();
     const gamesBefore = await db.getAllFromIndex('games', 'year', 2025);
     const leagueBefore = (await db.get('league', 'current'))?.value;
@@ -859,6 +935,7 @@ describe('startNewLeague', () => {
       rivalries: [{ teams: ['East 1', 'West 2'], name: 'Flexible Trophy' }],
     });
     await startNewLeague(rivalryInput());
+    await changePreseasonStep('set_starters', 2025);
     const db = await getDb();
     const league = (await db.get('league', 'current'))?.value as LeagueState;
     league.rivalryHostSeeds['East 1::West 2'] = 'East 1';
@@ -903,6 +980,7 @@ describe('startNewLeague', () => {
     });
 
     await startNewLeague(rivalryInput());
+    await changePreseasonStep('set_starters', 2025);
     const created = await loadNonCon();
     expect(created.pending_rivalries).toMatchObject([
       { teamA: 'East 1', teamB: 'West 2', name: 'Flexible Trophy' },
@@ -942,6 +1020,7 @@ describe('startNewLeague', () => {
       }],
     });
     await startNewLeague(rivalryInput());
+    await changePreseasonStep('set_starters', 2025);
     const db = await getDb();
 
     await scheduleRivalryGame('West 1', 3);
@@ -990,6 +1069,7 @@ describe('startNewLeague', () => {
   it('rejects schedule removals outside an editable preseason', async () => {
     configureRivalryLeague();
     await startNewLeague(rivalryInput());
+    await changePreseasonStep('set_starters', 2025);
     const db = await getDb();
     const game = (await db.getAllFromIndex('games', 'year', 2025))[0];
     const league = (await db.get('league', 'current'))?.value as LeagueState;
@@ -1057,7 +1137,7 @@ describe('startNewLeague', () => {
       const league = leagueRecord?.value as LeagueState;
 
       expect(league.info).toMatchObject({
-        stage: 'preseason',
+        stage: 'set_starters',
         team: 'Test State',
         currentYear: 2025,
         lastWeek,
@@ -1173,7 +1253,7 @@ describe('startNewLeague', () => {
     responses.set('/data/names.json', names);
     await expect(startNewLeague(buildInput())).resolves.toBeUndefined();
     expect((await loadNonCon()).info).toMatchObject({
-      stage: 'preseason',
+      stage: 'set_starters',
       team: 'Test State',
     });
   });

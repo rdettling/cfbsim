@@ -6,9 +6,11 @@ import { ROUTES } from './constants/routes';
 
 const Home = lazy(() => import('./pages/Home'));
 const About = lazy(() => import('./pages/About'));
+const WhatsNew = lazy(() => import('./pages/WhatsNew'));
 const Feedback = lazy(() => import('./pages/Feedback'));
 const NewLeague = lazy(() => import('./pages/NewLeague'));
 const NonCon = lazy(() => import('./pages/Noncon'));
+const SetStarters = lazy(() => import('./pages/SetStarters'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const News = lazy(() => import('./pages/News'));
 const BiggestUpsets = lazy(() => import('./pages/BiggestUpsets'));
@@ -47,9 +49,12 @@ const App = () => {
             <Route path={ROUTES.HOME} element={<Home />} />
             <Route path={ROUTES.ABOUT} element={<About />} />
             <Route path={ROUTES.DYNASTY_ABOUT} element={<About inDynasty />} />
+            <Route path={ROUTES.WHATS_NEW} element={<WhatsNew />} />
+            <Route path={ROUTES.DYNASTY_WHATS_NEW} element={<WhatsNew inDynasty />} />
             <Route path={ROUTES.FEEDBACK} element={<Feedback />} />
             <Route path={ROUTES.NEW_LEAGUE} element={<NewLeague />} />
             <Route path={ROUTES.NONCON} element={<NonCon />} />
+            <Route path={ROUTES.SET_STARTERS} element={<SetStarters />} />
             <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
             <Route path={ROUTES.NEWS} element={<News />} />
             <Route path={ROUTES.NEWS_YEAR} element={<News />} />

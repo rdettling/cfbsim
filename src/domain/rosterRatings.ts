@@ -48,25 +48,27 @@ const mapTeamStrength = (value: number) => {
 };
 
 export const setStarters = (teams: Team[], players: PlayerRecord[]) => {
-  players.forEach(player => {
+  const byTeam = new Map<number, Map<string, PlayerRecord[]>>(
+    teams.map(team => [team.id, new Map()]),
+  );
+  for (const player of players) {
     player.starter = false;
-  });
-
-  teams.forEach(team => {
-    Object.entries(ROSTER).forEach(([position, config]) => {
-      players
-        .filter(
-          player =>
-            player.teamId === team.id &&
-            player.pos === position,
-        )
+    const positions = byTeam.get(player.teamId);
+    if (!positions) continue;
+    const group = positions.get(player.pos) ?? [];
+    group.push(player);
+    positions.set(player.pos, group);
+  }
+  for (const positions of byTeam.values()) {
+    for (const [position, config] of Object.entries(ROSTER)) {
+      (positions.get(position) ?? [])
         .sort((left, right) => right.rating - left.rating)
         .slice(0, config.starters)
         .forEach(player => {
           player.starter = true;
         });
-    });
-  });
+    }
+  }
 };
 
 const calculateTeamRating = (

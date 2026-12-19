@@ -28,7 +28,7 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
           },
           {
             title: 'Start the season',
-            text: 'The new dynasty opens in Non-Conference Scheduling. Review your rivalries and add any games you want to pick yourself. Start Season fills the rest of the schedule automatically.',
+            text: 'The new dynasty opens in Set Starters. You can adjust your lineup and visit Non-Conference Scheduling to pick opponents. Choose Start Season from either step to keep your choices and let the CPU handle the rest.',
           },
           {
             title: 'Play your first Saturday',
@@ -199,7 +199,7 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
           },
           {
             title: 'Send feedback',
-            text: 'Open Help and choose Feedback to send a bug report or suggestion. For a bug, include the season or stage, the screen you were on, and the steps that led to it.',
+            text: 'Open Info and choose Feedback to send a bug report or suggestion. For a bug, include the season or stage, the screen you were on, and the steps that led to it.',
           },
         ],
       },

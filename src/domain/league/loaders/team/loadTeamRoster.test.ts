@@ -48,4 +48,19 @@ describe('loadTeamRoster', () => {
       team: { id: 1, name: 'Test State' },
     });
   });
+
+  it('lists the starter first when two redshirt seniors have the same rating', async () => {
+    const kicker = { teamId: 1, pos: 'k', year: 'sr', redshirtSeason: 2024, rating: 85 } as const;
+    vi.mocked(loadLeaguePlayersSnapshot).mockResolvedValue({
+      league: buildTestLeague('season'),
+      players: [
+        buildTestPlayer({ ...kicker, id: 1, last: 'Adams', starter: false }),
+        buildTestPlayer({ ...kicker, id: 2, last: 'Young', starter: true }),
+      ],
+    });
+
+    const { roster } = await loadTeamRoster();
+
+    expect(roster.map(player => player.id)).toEqual([2, 1]);
+  });
 });

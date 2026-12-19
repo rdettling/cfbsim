@@ -8,7 +8,7 @@ import {
 import { createSeededRandom } from './utils/random';
 import {
   buildBootstrapClassTargets,
-  buildBootstrapPrestigesByClass,
+  buildBootstrapTeamsForYear,
   prepareInitialRostersFromData,
   prepareProgramEntryRostersFromData,
 } from './rosterBootstrap';
@@ -45,9 +45,9 @@ const historyRow = (
 const buildInput = (historyData = buildHistory()) => {
   const team = buildTestTeam({ prestige: 7 });
   return {
-    league: buildTestLeague('preseason', {
+    league: buildTestLeague('set_starters', {
       info: {
-        ...buildTestLeague('preseason').info,
+        ...buildTestLeague('set_starters').info,
         currentYear: 2026,
         startYear: 2026,
       },
@@ -61,71 +61,31 @@ const buildInput = (historyData = buildHistory()) => {
 };
 
 describe('seeded initial-roster preparation', () => {
-  it('maps current and historical prestige to the four initial classes', () => {
-    const rising = buildTestTeam({ id: 1, name: 'Rising', prestige: 7 });
-    const declining = buildTestTeam({ id: 2, name: 'Declining', prestige: 3 });
-    const before = structuredClone([rising, declining]);
-    const prestiges = buildBootstrapPrestigesByClass(
-      [rising, declining],
-      buildHistory({
-        Rising: [historyRow(2025, 6), historyRow(2024, 5), historyRow(2023, 4)],
-        Declining: [historyRow(2025, 4), historyRow(2024, 5), historyRow(2023, 6)],
-      }),
-      2026,
-    );
-
-    expect(prestiges).toEqual({
-      1: { fr: 7, so: 6, jr: 5, sr: 4 },
-      2: { fr: 3, so: 4, jr: 5, sr: 6 },
-    });
-    expect([rising, declining]).toEqual(before);
-  });
-
-  it('uses nearest pre-start history with earlier-year tie-breaking', () => {
+  it('uses the prestige at entry, with nearest historical years and earlier tie-breaking', () => {
     const team = buildTestTeam({ prestige: 7 });
-    const prestiges = buildBootstrapPrestigesByClass(
-      [team],
-      buildHistory({
-        [team.name]: [
-          historyRow(2027, 1),
-          historyRow(2025, 6),
-          historyRow(2023, 4),
-          historyRow(2021, 2),
-        ],
-      }),
-      2026,
-    );
+    const history = buildHistory({
+      [team.name]: [historyRow(2027, 1), historyRow(2025, 6), historyRow(2023, 4), historyRow(2021, 2)],
+    });
 
-    expect(prestiges[team.id]).toEqual({ fr: 7, so: 6, jr: 4, sr: 4 });
+    expect(buildBootstrapTeamsForYear([team], history, 2026, 2026)[0].prestige).toBe(7);
+    expect(buildBootstrapTeamsForYear([team], history, 2026, 2024)[0].prestige).toBe(4);
+    expect(buildBootstrapTeamsForYear([team], history, 2026, 2022)[0].prestige).toBe(2);
+    expect(buildBootstrapTeamsForYear([team], buildHistory(), 2026, 2022)[0].prestige).toBe(7);
+    expect(team.prestige).toBe(7);
   });
 
-  it('uses current prestige when the program has no pre-start history', () => {
-    const team = buildTestTeam({ prestige: 5 });
-
-    expect(buildBootstrapPrestigesByClass(
-      [team],
-      buildHistory({ [team.name]: [historyRow(2027, 1)] }),
-      2026,
-    )[team.id]).toEqual({ fr: 5, so: 5, jr: 5, sr: 5 });
-  });
-
-  it('is deterministic with four exact 20-player classes', () => {
+  it('reconstructs prior redshirts deterministically and fills every roster slot', () => {
     const first = prepareInitialRostersFromData(buildInput());
     const second = prepareInitialRostersFromData(buildInput());
 
     expect(first).toEqual(second);
     expect(first).toHaveLength(FINAL_ROSTER_SIZE);
     expect(new Set(first.map(player => player.id)).size).toBe(first.length);
-    expect(new Set(first.map(player => player.year))).toEqual(
-      new Set(['fr', 'so', 'jr', 'sr']),
-    );
+    expect(first.some(player => player.year === 'sr' && player.redshirtSeason !== null)).toBe(true);
+    expect(first.some(player => player.year === 'fr' && player.redshirtSeason === 2025)).toBe(true);
+    expect(first.every(player => player.redshirtSeason === null || player.redshirtSeason < 2026)).toBe(true);
     POSITION_ORDER.forEach(position => {
-      expect(
-        first.filter(player => player.pos === position),
-      ).toHaveLength(ROSTER[position].total);
-    });
-    (['fr', 'so', 'jr', 'sr'] as const).forEach(year => {
-      expect(first.filter(player => player.year === year)).toHaveLength(20);
+      expect(first.filter(player => player.pos === position)).toHaveLength(ROSTER[position].total);
     });
   });
 
@@ -159,37 +119,6 @@ describe('seeded initial-roster preparation', () => {
       expect(
         first.reduce((sum, targets) => sum + targets[position], 0),
       ).toBe(ROSTER[position].total);
-    });
-  });
-
-  it('stagger positional class patterns across programs', () => {
-    const teams = Array.from({ length: 4 }, (_, index) =>
-      buildTestTeam({ id: index + 1, name: `Team ${index + 1}` }),
-    );
-    const input = buildInput();
-    input.league.teams = teams;
-    const players = prepareInitialRostersFromData(input);
-
-    expect(
-      teams.map(team =>
-        players.filter(
-          player =>
-            player.teamId === team.id &&
-            player.year === 'sr' &&
-            player.pos === 'k',
-        ).length,
-      ),
-    ).toEqual([1, 0, 0, 1]);
-    teams.forEach(team => {
-      const roster = players.filter(player => player.teamId === team.id);
-      (['fr', 'so', 'jr', 'sr'] as const).forEach(year => {
-        expect(roster.filter(player => player.year === year)).toHaveLength(20);
-      });
-      POSITION_ORDER.forEach(position => {
-        expect(roster.filter(player => player.pos === position)).toHaveLength(
-          ROSTER[position].total,
-        );
-      });
     });
   });
 
@@ -237,9 +166,7 @@ describe('seeded initial-roster preparation', () => {
       expect(Number.isFinite(team.offense)).toBe(true);
       expect(Number.isFinite(team.defense)).toBe(true);
       expect(Number.isFinite(team.rating)).toBe(true);
-      (['fr', 'so', 'jr', 'sr'] as const).forEach(year => {
-        expect(roster.filter(player => player.year === year)).toHaveLength(20);
-      });
+      expect(roster.some(player => player.redshirtSeason !== null)).toBe(true);
       POSITION_ORDER.forEach(position => {
         expect(roster.filter(player => player.pos === position)).toHaveLength(
           ROSTER[position].total,

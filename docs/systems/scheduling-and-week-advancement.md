@@ -9,12 +9,12 @@ creation. Postseason selection rules belong in
 
 ## Preseason Scheduling
 
-New-league creation and annual reset enter `preseason` with the schedule and
-simulation flags unset. `initializeNonConScheduling()` resolves rivalry
+New-league creation and annual reset enter `set_starters` with the schedule
+and simulation flags unset. `initializeNonConScheduling()` resolves rivalry
 constraints, persists fixed-week rivalry games, and projects the user's open
 non-conference slots.
 
-The player may add or remove games only during `preseason` before the full
+The player may add or remove games during `non_conference` before the full
 schedule exists. Candidate selection rejects:
 
 - occupied or invalid weeks;
@@ -30,19 +30,20 @@ Other selected opponents are scheduled at the user's home field.
 ## Season Initialization
 
 The explicit **Start Season** action calls `initializeSeason()`. It validates
-the persisted `preseason` stage and year, then delegates to
+the persisted preseason stage and year, then delegates to
 `initializeSeasonSchedule()`.
 
 `buildFullScheduleFromExisting()` treats preseason games and accepted
 rivalries as fixed constraints, fills every team's 12-game schedule across 14
-regular-season weeks, and assigns home and away teams. Custom alignments must
-produce a complete schedule. The resulting `GameRecord`s, nested-detail reset,
-and league state commit together; the command sets `scheduleBuilt` and
-`simInitialized` and enters `season`.
+regular-season weeks, and assigns home and away teams. Custom alignments must produce a complete
+schedule. The command recalculates team ratings and game odds from the final
+lineup. Game records, the detail reset, league state, and automatic redshirts
+commit together after revalidating the preseason schedule and lineup. The
+commit sets `scheduleBuilt` and `simInitialized` and enters `season`.
 
-Page loaders never initialize a season. `advanceWeeks()` retains a guarded
-initialization path for callers that reach it without initialized simulation
-data, but normal navigation uses the explicit command.
+`advanceWeeks()` requires an initialized season. The stage graph and
+preseason navigation are defined in the
+[Season State Machine](../architecture/season-state-machine.md).
 
 ## Week Advancement
 

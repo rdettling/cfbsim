@@ -9,7 +9,7 @@ describe('player progression projection', () => {
   it('projects active seniors as departing', () => {
     const player = buildTestPlayer({ year: 'sr' });
 
-    expect(projectPlayerProgression(player)).toEqual({
+    expect(projectPlayerProgression(player, 2025)).toEqual({
       status: 'departing',
     });
   });
@@ -26,7 +26,7 @@ describe('player progression projection', () => {
         [ratingField]: projectedRating,
       });
 
-      expect(projectPlayerProgression(player)).toEqual({
+      expect(projectPlayerProgression(player, 2025)).toEqual({
         status: 'returning',
         projectedClass,
         projectedRating,
@@ -66,7 +66,7 @@ describe('player progression projection', () => {
     ];
     const projections = players.map(projectPlayerProgression);
 
-    applyProgression(players);
+    applyProgression(players, 2025);
 
     expect(players[0]).toMatchObject({
       year: projections[0]?.status === 'returning'

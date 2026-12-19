@@ -34,6 +34,9 @@ import { loadRecruitingState } from '../../../db/recruitingRepo';
 import type { GameRecord } from '../../../types/db';
 import { buildCompletedSeasonArtifacts } from '../memory';
 import { advanceOffseasonToStage } from './offseasonFlow';
+import { changePreseasonStep } from './changePreseasonStep';
+import { initializeSeason } from './season';
+import { loadCurrentStageRoute } from '../loaders/currentStageRoute';
 import type { OffseasonFlowTarget } from '../../../constants/stages';
 
 const resetDatabase = async () => {
@@ -308,8 +311,7 @@ describe('offseason lifecycle integration', () => {
     'recruiting',
     'recruiting_summary',
     'roster_cuts',
-    'preseason',
-    'season',
+    'set_starters',
   ] satisfies OffseasonFlowTarget[])(
     'advances directly from summary to %s and stops there',
     async target => {
@@ -323,9 +325,10 @@ describe('offseason lifecycle integration', () => {
         currentStage: target,
       });
       expect(league.info.stage).toBe(target);
-      if (target === 'season') {
-        expect(league.scheduleBuilt).toBe(true);
-        expect(league.simInitialized).toBe(true);
+      if (target === 'set_starters') {
+        expect(league.info.currentYear).toBe(2026);
+        expect(league.scheduleBuilt).toBe(false);
+        expect(league.simInitialized).toBe(false);
       }
     },
   );
@@ -338,7 +341,7 @@ describe('offseason lifecycle integration', () => {
     await db.delete('baseData', 'betting_odds');
 
     await expect(
-      advanceOffseasonToStage('preseason'),
+      advanceOffseasonToStage('set_starters'),
     ).rejects.toThrow('Season reset data is unavailable');
     expect((await loadPersistedLeague()).info.stage).toBe(
       'roster_cuts',
@@ -346,9 +349,9 @@ describe('offseason lifecycle integration', () => {
 
     await db.put('baseData', odds);
     await expect(
-      advanceOffseasonToStage('preseason'),
-    ).resolves.toMatchObject({ currentStage: 'preseason' });
-    expect((await loadPersistedLeague()).info.stage).toBe('preseason');
+      advanceOffseasonToStage('set_starters'),
+    ).resolves.toMatchObject({ currentStage: 'set_starters' });
+    expect((await loadPersistedLeague()).info.stage).toBe('set_starters');
   });
 
   it('honors visible current-round allocations before AI completes recruiting', async () => {
@@ -465,10 +468,10 @@ describe('offseason lifecycle integration', () => {
       rating: 85,
     });
     expect(
-      (await db.getAllFromIndex('players', 'teamId', entryTeam.id)).filter(
-        player => player.year !== 'fr',
-      ),
-    ).toHaveLength(60);
+      (await db.getAllFromIndex('players', 'teamId', entryTeam.id)).map(player => player.id),
+    ).toEqual(entryPlayers.filter(player =>
+      player.year !== 'sr' || player.redshirtSeason === 2025,
+    ).map(player => player.id));
     await expect(
       advanceOffseasonStage('progression'),
     ).rejects.toMatchObject({
@@ -499,7 +502,7 @@ describe('offseason lifecycle integration', () => {
     const finalizedRecruiting = (await loadRecruitingState())!;
     const recruitingSummary = await loadRecruitingSummary();
     const persistedFreshmen = recruitedPlayers
-      .filter(player => player.year === 'fr')
+      .filter(player => player.year === 'fr' && player.redshirtSeason === null)
       .length;
     const committedProspects = finalizedRecruiting.prospects
       .filter(prospect => prospect.committedTeamId !== null)
@@ -581,15 +584,22 @@ describe('offseason lifecycle integration', () => {
         ),
       ).toHaveLength(FINAL_ROSTER_SIZE);
     });
-    expect(league.info.stage).toBe('preseason');
+    expect(league.info.stage).toBe('set_starters');
     expect(await loadRecruitingState()).toBeNull();
     expect(league.scheduleBuilt).toBe(false);
     expect(league.simInitialized).toBe(false);
     await expect(
       finalizeRoster(finalizationGuard),
     ).rejects.toBeDefined();
-    const preseason = await loadNonCon();
-    await expect(loadNonCon()).resolves.toEqual(preseason);
+    await expect(loadCurrentStageRoute()).resolves.toBe('/preseason/lineup');
+    await changePreseasonStep('set_starters', 2026);
+    await expect(loadCurrentStageRoute()).resolves.toBe('/noncon');
+    const scheduling = await loadNonCon();
+    expect(scheduling.info).toMatchObject({ stage: 'non_conference', currentYear: 2026 });
+    await expect(loadNonCon()).resolves.toEqual(scheduling);
+    await expect(initializeSeason(2026)).resolves.toMatchObject({
+      stage: 'season', year: 2026, route: '/dashboard',
+    });
   });
 
   it('never combines a stale configuration with realignment advancement', async () => {

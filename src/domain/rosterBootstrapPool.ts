@@ -128,8 +128,8 @@ const matchPosition = (
     return true;
   });
 
-  while (queue.length) {
-    const candidate = queue.shift()!;
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const candidate = queue[cursor];
     const index = nextPreference.get(candidate.rid!)!;
     const teamId = preferences.get(candidate.rid!)?.[index];
     if (teamId === undefined) continue;

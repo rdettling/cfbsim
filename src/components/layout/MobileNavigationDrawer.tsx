@@ -25,7 +25,7 @@ import {
   type NavigationItem,
   type NavigationModel,
 } from './navigation';
-import type { LeagueCalendarModel } from './leagueCalendar';
+import { getCalendarLabel, type LeagueCalendarModel } from './leagueCalendar';
 
 interface MobileNavigationDrawerProps {
   id: string;
@@ -125,7 +125,7 @@ const MobileNavigationDrawer = ({
               color: 'text.secondary',
             }}
           >
-            {calendar.year} · {calendar.kind === 'season' ? 'Season' : 'Offseason'}
+            {calendar.year} · {getCalendarLabel(calendar)}
           </Typography>
         </Box>
         <IconButton aria-label="Close navigation" onClick={onClose}>

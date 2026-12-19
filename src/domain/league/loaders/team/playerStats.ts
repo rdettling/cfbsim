@@ -45,6 +45,7 @@ export const getPlayerStatCategory = (position: string): PlayerStatCategory => {
 };
 
 type CareerSeasonValues = PlayerSeasonStats & {
+  hasRedshirted: boolean;
   completion_percentage: number;
   rush_ypa: number;
   receiving_ypr: number;
@@ -99,6 +100,7 @@ export const getPositionStats = (
 
   return {
     classYear: values.classYear,
+    hasRedshirted: values.hasRedshirted,
     rating: values.rating,
     games: values.games,
     stats,

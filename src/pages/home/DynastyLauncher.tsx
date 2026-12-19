@@ -2,7 +2,7 @@ import { Box, Button, Divider, Paper, Stack, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
 import { TeamLogo } from '../../components/team/TeamLogo';
 import { ROUTES } from '../../constants/routes';
-import { getStageDefinition, getStageRoute } from '../../constants/stages';
+import { getOffseasonYear, getStageDefinition, getStageRoute, isPreseasonStage } from '../../constants/stages';
 import type { LeagueStage } from '../../types/domain';
 import type { HomeData } from '../../types/league';
 import { HomeContext } from './HomeContext';
@@ -12,11 +12,10 @@ export const getHomeStatusLabel = (
   stage: LeagueStage,
   currentWeek: number,
 ) => {
-  const progress = stage === 'season'
-    ? `Week ${currentWeek}`
-    : getStageDefinition(stage).label;
-
-  return `${currentYear} Season · ${progress}`;
+  if (stage === 'season') return `${currentYear} Season · Week ${currentWeek}`;
+  const label = getStageDefinition(stage).label;
+  if (isPreseasonStage(stage)) return `${currentYear} Preseason · ${label}`;
+  return `${getOffseasonYear(stage, currentYear)} Offseason · ${label}`;
 };
 
 export const formatHomeRank = (ranking: number) =>

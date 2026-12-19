@@ -43,6 +43,7 @@ export const buildCommittedFreshmen = ({
         year: 'fr',
         pos: prospect.position,
         rating: prospect.ratingFr,
+        redshirtSeason: null,
         rating_fr: prospect.ratingFr,
         rating_so: prospect.ratingSo,
         rating_jr: prospect.ratingJr,

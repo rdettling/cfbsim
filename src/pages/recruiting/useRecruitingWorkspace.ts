@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getStageRoute, STAGES } from '../../constants/stages';
+import { getStageRoute, isLeagueStage } from '../../constants/stages';
 import {
   advanceRecruitingRound,
   finalizeRecruiting,
@@ -170,14 +170,9 @@ export const useRecruitingWorkspace = (
         await refetch();
         if (
           commandError.code === 'STAGE_MISMATCH' &&
-          typeof commandError.actual === 'string' &&
-          STAGES.some(stage => stage.id === commandError.actual)
+          isLeagueStage(commandError.actual)
         ) {
-          navigate(
-            getStageRoute(
-              commandError.actual as (typeof STAGES)[number]['id'],
-            ),
-          );
+          navigate(getStageRoute(commandError.actual));
         }
       }
     } finally {

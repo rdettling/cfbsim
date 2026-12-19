@@ -1,93 +1,83 @@
 import type {
   LeagueStage,
   OffseasonStage,
+  PreseasonStage,
 } from '../types/domain';
 import { ROUTES } from './routes';
 
-export interface StageDefinition {
+interface StageDefinition {
   id: LeagueStage;
-  banner_label: string;
   flowLabel: string;
   label: string;
   path: string;
   next: LeagueStage;
-  season: boolean;
 }
 
-export const STAGES = [
-  {
-    id: 'preseason',
-    banner_label: 'Preseason',
-    flowLabel: 'Scheduling',
-    label: 'Non-Conference scheduling',
+export const STAGES = {
+  set_starters: {
+    id: 'set_starters',
+    flowLabel: 'Set Starters',
+    label: 'Set Starters',
+    path: ROUTES.SET_STARTERS,
+    next: 'non_conference',
+  },
+  non_conference: {
+    id: 'non_conference',
+    flowLabel: 'Non-Conference',
+    label: 'Non-Conference Scheduling',
     path: ROUTES.NONCON,
     next: 'season',
-    season: false,
   },
-  {
+  season: {
     id: 'season',
-    banner_label: 'Season',
     flowLabel: 'Season',
     label: 'Season',
     path: ROUTES.DASHBOARD,
     next: 'summary',
-    season: true,
   },
-  {
+  summary: {
     id: 'summary',
-    banner_label: 'Season Summary',
     flowLabel: 'Summary',
     label: 'Season Summary',
     path: ROUTES.SEASON_SUMMARY,
     next: 'realignment',
-    season: false,
   },
-  {
+  realignment: {
     id: 'realignment',
-    banner_label: 'Offseason',
     flowLabel: 'Setup',
     label: 'Next Season Setup',
     path: ROUTES.REALIGNMENT,
     next: 'progression',
-    season: false,
   },
-  {
+  progression: {
     id: 'progression',
-    banner_label: 'Offseason',
     flowLabel: 'Progression',
     label: 'Roster Progression',
     path: ROUTES.ROSTER_PROGRESSION,
     next: 'recruiting',
-    season: false,
   },
-  {
+  recruiting: {
     id: 'recruiting',
-    banner_label: 'Offseason',
     flowLabel: 'Recruiting',
     label: 'Recruiting',
     path: ROUTES.RECRUITING,
     next: 'recruiting_summary',
-    season: false,
   },
-  {
+  recruiting_summary: {
     id: 'recruiting_summary',
-    banner_label: 'Offseason',
     flowLabel: 'Results',
     label: 'Recruiting Summary',
     path: ROUTES.RECRUITING_SUMMARY,
     next: 'roster_cuts',
-    season: false,
   },
-  {
+  roster_cuts: {
     id: 'roster_cuts',
-    banner_label: 'Offseason',
     flowLabel: 'Roster Cuts',
     label: 'Roster Cuts',
     path: ROUTES.ROSTER_CUTS,
-    next: 'preseason',
-    season: false,
+    next: 'set_starters',
   },
-] as const satisfies readonly StageDefinition[];
+} as const satisfies { [Stage in LeagueStage]: StageDefinition & { id: Stage } };
 
 export const OFFSEASON_FLOW_STAGE_IDS = [
   'summary',
@@ -96,47 +86,29 @@ export const OFFSEASON_FLOW_STAGE_IDS = [
   'recruiting',
   'recruiting_summary',
   'roster_cuts',
-  'preseason',
-] as const satisfies readonly LeagueStage[];
+] as const satisfies readonly OffseasonStage[];
 
-export type OffseasonFlowStage =
-  (typeof OFFSEASON_FLOW_STAGE_IDS)[number];
+export const PRESEASON_STAGE_IDS = [
+  'set_starters',
+  'non_conference',
+] as const satisfies readonly PreseasonStage[];
 
-export type OffseasonFlowTarget = Exclude<
-  OffseasonFlowStage,
-  'summary'
-> | 'season';
+export type OffseasonFlowTarget = Exclude<OffseasonStage, 'summary'> | 'set_starters';
 
-const STAGES_BY_ID = Object.fromEntries(
-  STAGES.map(stage => [stage.id, stage]),
-) as Record<LeagueStage, (typeof STAGES)[number]>;
-
-export const getStageDefinition = (stage: LeagueStage) =>
-  STAGES_BY_ID[stage];
+export const getStageDefinition = <Stage extends LeagueStage>(stage: Stage) =>
+  STAGES[stage];
 
 export const getStageRoute = (stage: LeagueStage) =>
   getStageDefinition(stage).path;
 
-export const isOffseasonFlowStage = (
-  stage: LeagueStage,
-): stage is OffseasonFlowStage =>
-  OFFSEASON_FLOW_STAGE_IDS.some(flowStage => flowStage === stage);
+export const isLeagueStage = (stage: unknown): stage is LeagueStage =>
+  typeof stage === 'string' && Object.prototype.hasOwnProperty.call(STAGES, stage);
 
-export const getOffseasonTargetYear = (
-  stage: OffseasonFlowStage,
-  currentYear: number,
-) => stage === 'summary' || stage === 'realignment'
-  ? currentYear + 1
-  : currentYear;
+export const isPreseasonStage = (stage: LeagueStage): stage is PreseasonStage =>
+  PRESEASON_STAGE_IDS.some(step => step === stage);
 
-export function getNextStageDefinition(
-  stage: OffseasonStage,
-): (typeof STAGES)[number] & {
-  id: Exclude<LeagueStage, 'season' | 'summary'>;
-};
-export function getNextStageDefinition(
-  stage: LeagueStage,
-): (typeof STAGES)[number];
-export function getNextStageDefinition(stage: LeagueStage) {
-  return getStageDefinition(getStageDefinition(stage).next);
-}
+export const isOffseasonStage = (stage: LeagueStage): stage is OffseasonStage =>
+  OFFSEASON_FLOW_STAGE_IDS.some(step => step === stage);
+
+export const getOffseasonYear = (stage: OffseasonStage, currentYear: number) =>
+  stage === 'summary' || stage === 'realignment' ? currentYear : currentYear - 1;

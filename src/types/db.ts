@@ -235,6 +235,7 @@ export interface PlayerRecord {
   rating_sr: number;
   stars: number;
   starter: boolean;
+  redshirtSeason: number | null;
 }
 
 export type PlayerSeasonStats = Omit<GameLogRecord, 'gameId'> & {

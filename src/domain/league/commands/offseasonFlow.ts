@@ -1,17 +1,16 @@
 import { loadRecruitingState } from '../../../db/recruitingRepo';
 import {
   getStageRoute,
+  isOffseasonStage,
   OFFSEASON_FLOW_STAGE_IDS,
-  type OffseasonFlowStage,
   type OffseasonFlowTarget,
 } from '../../../constants/stages';
-import type { LeagueStage } from '../../../types/domain';
+import type { LeagueStage, OffseasonStage } from '../../../types/domain';
 import {
   completeRecruitingWithAi,
   finalizeRecruiting,
 } from './recruiting';
 import { finalizeRoster } from './rosterFinalization';
-import { initializeSeason } from './season';
 import { advanceOffseasonStage } from './stages';
 import { loadLeagueOrThrow } from '../leagueStore';
 
@@ -20,15 +19,15 @@ export interface AdvanceOffseasonToStageOptions {
 }
 
 export interface OffseasonFlowAdvanceResult {
-  previousStage: OffseasonFlowStage;
+  previousStage: OffseasonStage;
   currentStage: OffseasonFlowTarget;
   route: string;
 }
 
-const FLOW_WITH_SEASON = [...OFFSEASON_FLOW_STAGE_IDS, 'season'] as const;
+const OFFSEASON_DESTINATIONS = [...OFFSEASON_FLOW_STAGE_IDS, 'set_starters'] as const;
 
 const stageIndex = (stage: LeagueStage) =>
-  FLOW_WITH_SEASON.findIndex(flowStage => flowStage === stage);
+  OFFSEASON_DESTINATIONS.findIndex(flowStage => flowStage === stage);
 
 export const advanceOffseasonToStage = async (
   target: OffseasonFlowTarget,
@@ -39,7 +38,7 @@ export const advanceOffseasonToStage = async (
   const initialIndex = stageIndex(previousStage);
   const targetIndex = stageIndex(target);
 
-  if (initialIndex < 0 || previousStage === 'season') {
+  if (!isOffseasonStage(previousStage)) {
     throw new Error(`Cannot advance the offseason from ${previousStage}.`);
   }
   if (targetIndex <= initialIndex) {
@@ -51,7 +50,7 @@ export const advanceOffseasonToStage = async (
   while (true) {
     const league = await loadLeagueOrThrow();
     if (league.info.stage === target) break;
-    if (stageIndex(league.info.stage) > targetIndex) {
+    if (stageIndex(league.info.stage) < initialIndex || stageIndex(league.info.stage) > targetIndex) {
       throw new Error(
         `The offseason advanced beyond the requested ${target} stage.`,
       );
@@ -109,16 +108,15 @@ export const advanceOffseasonToStage = async (
         });
         break;
       }
-      case 'preseason':
-        await initializeSeason(league.info.currentYear);
-        break;
+      case 'set_starters':
+      case 'non_conference':
       case 'season':
-        throw new Error('The offseason has already reached the active season.');
+        throw new Error('The league has already left the offseason.');
     }
   }
 
   return {
-    previousStage: previousStage as OffseasonFlowStage,
+    previousStage,
     currentStage: target,
     route: getStageRoute(target),
   };

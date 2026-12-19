@@ -14,7 +14,7 @@ export const loadNonCon = async (): Promise<NonConData> => {
   const league = await loadLeagueOrThrow();
 
   const envelope = buildLeagueNavigationEnvelope(league);
-  if (league.info.stage !== 'preseason') {
+  if (league.info.stage !== 'non_conference') {
     return {
       ...envelope,
       schedule: [],

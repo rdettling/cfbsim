@@ -51,8 +51,8 @@ const buildLeagueForGame = () => {
     abbreviation: 'OTH',
     ranking: 2,
   });
-  const base = buildTestLeague('preseason');
-  return buildTestLeague('preseason', {
+  const base = buildTestLeague('set_starters');
+  return buildTestLeague('set_starters', {
     teams: [teamA, teamB],
     conferences: [{ ...base.conferences[0], teams: [teamA, teamB] }],
   });
@@ -154,7 +154,7 @@ describe('commitNewLeague', () => {
 
     await expect(
       commitNewLeague({
-        league: buildTestLeague('preseason'),
+        league: buildTestLeague('set_starters'),
         players: [{} as PlayerRecord],
         games: [],
         playerOrigins: [],
@@ -176,7 +176,7 @@ describe('commitNewLeague', () => {
     await db.put('league', { key: 'current', value: oldLeague });
     await db.put('players', oldPlayer);
 
-    const invalidLeague = buildTestLeague('preseason');
+    const invalidLeague = buildTestLeague('set_starters');
     Object.assign(invalidLeague, { obsoleteLeagueField: true });
     await expect(commitNewLeague({
       league: invalidLeague,

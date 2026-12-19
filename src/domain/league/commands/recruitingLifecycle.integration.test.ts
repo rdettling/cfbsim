@@ -71,6 +71,7 @@ const buildRoster = (teamId: number, startId: number) => {
         pos: position,
         year,
         rating: 60 + index,
+        redshirtSeason: null,
         rating_fr: 55 + index,
         rating_so: 60 + index,
         rating_jr: 65 + index,
@@ -301,7 +302,7 @@ describe('complete persisted recruiting lifecycle', () => {
     const finalLeague = (await db.get('league', 'current'))!
       .value as LeagueState;
     const finalPlayers = await db.getAll('players');
-    expect(finalLeague.info.stage).toBe('preseason');
+    expect(finalLeague.info.stage).toBe('set_starters');
     expect(await loadRecruitingState()).toBeNull();
     expect(new Set(finalPlayers.map(player => player.id)).size).toBe(
       finalPlayers.length,

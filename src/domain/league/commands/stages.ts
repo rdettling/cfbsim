@@ -15,7 +15,7 @@ import { resolveHistoricalData } from '../historicalData';
 import { loadLeagueOrThrow } from '../leagueStore';
 import { updateHistoryForSeason } from '../history';
 import { applyPrestigeChanges, calculatePrestigeChanges } from '../prestige';
-import { getNextStageDefinition } from '../../../constants/stages';
+import { getStageDefinition } from '../../../constants/stages';
 import { initializeRecruiting } from './recruiting';
 import { initializeRosterFinalization } from './rosterFinalization';
 import { getGamesByYear } from '../../../db/simRepo';
@@ -40,7 +40,7 @@ export const advanceOffseasonStage = async (
   if (league.info.stage !== expectedStage) {
     throw new OffseasonStageMismatchError(expectedStage, league.info.stage);
   }
-  const destination = getNextStageDefinition(expectedStage);
+  const destination = getStageDefinition(getStageDefinition(expectedStage).next);
 
   let history: HistoryData | undefined;
   switch (expectedStage) {
@@ -75,6 +75,7 @@ export const advanceOffseasonStage = async (
         memory,
       );
       applyPrestigeChanges(league, prestigeChanges);
+      league.lineupOrder = {};
       league.info.stage = destination.id;
       await commitOffseasonTransition({
         expectedStage,

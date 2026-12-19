@@ -5,6 +5,7 @@ import {
   TableRow,
 } from '@mui/material';
 import { DataTable } from '../../components/ui/DataTable';
+import { formatPlayerClass } from '../../domain/utils/playerClassLabel';
 import type { PlayerCareerSeason, PlayerStatCategory } from '../../types/player';
 import { formatPlayerStat, getCareerColumns } from './config';
 
@@ -65,7 +66,7 @@ export const PlayerCareerDesktopTable = ({
         {seasons.map(({ year, season }) => (
           <TableRow key={year} hover>
             <TableCell sx={{ ...yearCellSx, fontWeight: 600 }}>{year}</TableCell>
-            <TableCell sx={{ ...classCellSx, textTransform: 'uppercase' }}>{season.classYear}</TableCell>
+            <TableCell sx={classCellSx}>{formatPlayerClass(season.classYear, season.hasRedshirted, 'short')}</TableCell>
             <TableCell align="right" sx={{ ...ratingCellSx, fontWeight: 600 }}>{season.rating}</TableCell>
             <TableCell align="right">{season.games}</TableCell>
             {columns.map(column => (

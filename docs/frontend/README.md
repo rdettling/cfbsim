@@ -119,12 +119,16 @@ Inspect affected routes at approximately:
 ### Public Entry Workspace
 
 `AppHeaderIdentity` places the app or program identity on the left.
-`AppUtilityLinks` groups the Home icon and Help menu on the right on public
-and dynasty screens. Help contains About and how to play, and Feedback.
+`AppUtilityLinks` groups the Home icon and Info menu on the right on public
+and dynasty screens. Info contains What’s New, About and how to play, and
+Feedback. What’s New uses a dated release index and a separate notes panel on
+desktop, with a release selector on smaller screens.
 The top row is 48px. Desktop dynasty screens
 add calendar controls to the top row and a 36px league navigation row below.
 On mobile, the second row holds the calendar controls and the drawer holds
-league navigation and Live Sim.
+league navigation and Live Sim. Preseason and Offseason show every stage
+inline, with a highlighted current stage and a check for completed stages.
+The mobile offseason rail wraps into two rows.
 
 Home opens with an introduction, a first-season outline, and a primary Create
 action when there is no save. Returning players see their program, schedule or

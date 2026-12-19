@@ -2,10 +2,10 @@ import { Fragment } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Chip, Link, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { DataTable } from '../../components/ui/DataTable';
-import { PLAYER_YEAR_LABELS } from '../../constants/player';
+import { formatPlayerClass } from '../../domain/utils/playerClassLabel';
 import type { RosterViewProps } from './types';
 
-export const RosterDesktopTable = ({ groups }: RosterViewProps) => (
+export const RosterDesktopTable = ({ groups, year }: RosterViewProps) => (
   <DataTable ariaLabel="Team roster" minWidth={720}>
     <TableHead>
       <TableRow sx={{ bgcolor: 'background.default' }}>
@@ -50,7 +50,7 @@ export const RosterDesktopTable = ({ groups }: RosterViewProps) => (
               <TableCell align="right" sx={{ fontWeight: 600 }}>
                 {player.rating}
               </TableCell>
-              <TableCell>{PLAYER_YEAR_LABELS[player.year]}</TableCell>
+              <TableCell>{formatPlayerClass(player.year, player.redshirtSeason !== null)}</TableCell>
               <TableCell>
                 {player.starter ? (
                   <Chip label="Starter" size="small" color="success" variant="outlined" />
@@ -61,7 +61,7 @@ export const RosterDesktopTable = ({ groups }: RosterViewProps) => (
                       color: 'text.secondary',
                     }}
                   >
-                    Backup
+                    {player.redshirtSeason === year ? 'Redshirt' : 'Backup'}
                   </Typography>
                 )}
               </TableCell>

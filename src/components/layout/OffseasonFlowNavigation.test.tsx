@@ -1,50 +1,67 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  OffseasonFlowDesktop,
-  OffseasonFlowMobile,
-} from './OffseasonFlowNavigation';
-import type { OffseasonCalendarModel } from './leagueCalendar';
-import { buildOffseasonFlowModel } from './leagueCalendar';
-
-const calendar: OffseasonCalendarModel = {
-  kind: 'offseason',
-  year: 2027,
-  currentStage: 'recruiting',
-  currentPosition: 3,
-  steps: buildOffseasonFlowModel('recruiting'),
-};
-
-const baseProps = {
-  calendar,
-  advancing: false,
-  disabled: false,
-  onSelectStage: vi.fn(),
-  onStartSeason: vi.fn(),
-};
+import { OffseasonFlowNavigation } from './OffseasonFlowNavigation';
+import { buildLeagueCalendarModel, buildOffseasonFlowModel } from './leagueCalendar';
+import { PreseasonNavigation } from './PreseasonNavigation';
+import { buildTestLeague } from '../../test/fixtures';
+import type { PreseasonStage } from '../../types/domain';
 
 describe('OffseasonFlowNavigation', () => {
-  it('renders every desktop stage and the destination-season action', () => {
+  it('renders the full offseason sequence and distinguishes completed, current, and upcoming stages', () => {
     const markup = renderToStaticMarkup(
-      <OffseasonFlowDesktop {...baseProps} />,
+      <OffseasonFlowNavigation
+        calendar={{
+          kind: 'offseason', year: 2026, currentStage: 'recruiting',
+          steps: buildOffseasonFlowModel('recruiting'),
+        }}
+        advancing={false}
+        disabled={false}
+        onSelectStage={vi.fn()}
+        onEnterPreseason={vi.fn()}
+      />,
     );
 
+    expect(markup).toContain('2026 Offseason');
     expect(markup).toContain('aria-label="Offseason stages"');
-    expect(markup).toContain('aria-label="Recruiting"');
-    expect(markup).toContain('aria-current="step"');
+    expect(markup).toContain('aria-label="Summary, complete"');
+    expect(markup).toContain('aria-label="Setup, complete"');
+    expect(markup).toContain('aria-label="Progression, complete"');
+    expect(markup).toContain('aria-current="step" aria-label="Recruiting"');
     expect(markup).toContain('aria-label="Sim to Results"');
-    expect(markup).toContain('aria-label="Sim to Scheduling"');
-    expect(markup).toContain('Start 2027 Season');
+    expect(markup).toContain('aria-label="Sim to Roster Cuts"');
+    expect(markup).toContain('Begin 2027 Preseason');
+    expect(markup).not.toContain('View stages');
   });
+});
 
-  it('renders the compact mobile summary and stage-drawer trigger', () => {
-    const markup = renderToStaticMarkup(
-      <OffseasonFlowMobile {...baseProps} />,
+describe('PreseasonNavigation', () => {
+  const render = (stage: PreseasonStage, disabled = false) => {
+    const league = buildTestLeague(stage);
+    const calendar = buildLeagueCalendarModel({
+      team: league.teams[0],
+      info: league.info,
+      conferences: league.conferences,
+      playoffTeams: league.settings.playoffTeams,
+    });
+    if (calendar.kind !== 'preseason') throw new Error('Expected a preseason calendar.');
+    return renderToStaticMarkup(
+      <PreseasonNavigation calendar={calendar} disabled={disabled} onSelectStep={vi.fn()} onStartSeason={vi.fn()} />,
     );
+  };
 
-    expect(markup).toContain('2027 Offseason · 4 of 7');
-    expect(markup).toContain('Recruiting');
-    expect(markup).toContain('View stages');
-    expect(markup).toContain('Start 2027 Season');
+  it('shows the full preseason flow and enables Start Season on both steps', () => {
+    const lineup = render('set_starters');
+    expect(lineup).toContain('aria-label="Preseason stages"');
+    expect(lineup).toContain('aria-current="step" aria-label="Set Starters"');
+    expect(lineup).toContain('aria-label="Non-Conference Scheduling"');
+    expect(lineup).not.toMatch(/<button[^>]*disabled=""[^>]*>Start Season<\/button>/);
+    expect(render('set_starters', true)).toMatch(/<button[^>]*disabled=""[^>]*>Start Season<\/button>/);
+
+    const scheduling = render('non_conference');
+    expect(scheduling).toContain('aria-current="step" aria-label="Non-Conference Scheduling"');
+    const completedButton = scheduling.match(/<button[^>]*aria-label="Set Starters, complete"[^>]*>/)?.[0];
+    expect(completedButton).toBeDefined();
+    expect(completedButton).not.toContain('disabled=');
+    expect(scheduling).not.toMatch(/<button[^>]*disabled=""[^>]*>Start Season<\/button>/);
   });
 });

@@ -3,7 +3,11 @@ import type { PlayerProgressionProjection } from '../types/roster';
 
 export const projectPlayerProgression = (
   player: PlayerRecord,
+  completedYear: number,
 ): PlayerProgressionProjection | null => {
+  if (player.redshirtSeason === completedYear) {
+    return { status: 'returning', projectedClass: player.year, projectedRating: player.rating };
+  }
   if (player.year === 'sr') return { status: 'departing' };
   if (player.year === 'fr') {
     return {
@@ -26,10 +30,16 @@ export const projectPlayerProgression = (
   };
 };
 
-export const applyProgression = (players: PlayerRecord[]) => {
+export const assignSeasonRedshirts = (players: PlayerRecord[], year: number) => {
+  for (const player of players) {
+    if (!player.starter && player.redshirtSeason === null) player.redshirtSeason = year;
+  }
+};
+
+export const applyProgression = (players: PlayerRecord[], completedYear: number) => {
   for (let index = players.length - 1; index >= 0; index -= 1) {
     const player = players[index];
-    const projection = projectPlayerProgression(player);
+    const projection = projectPlayerProgression(player, completedYear);
     if (!projection) continue;
     if (projection.status === 'departing') {
       players.splice(index, 1);
