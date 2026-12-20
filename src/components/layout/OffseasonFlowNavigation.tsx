@@ -14,23 +14,27 @@ export const OffseasonFlowNavigation = ({
   disabled: boolean;
   onSelectStage: (stage: OffseasonStage) => void;
   onEnterPreseason: () => void;
-}) => (
-  <PhaseProgressNavigation
-    title={`${calendar.year} Offseason`}
-    stagesLabel="Offseason stages"
-    steps={calendar.steps.map(step => ({
-      id: step.id,
-      label: step.label,
-      state: step.state,
-      actionLabel: step.state === 'future' ? `Sim to ${step.label}` : undefined,
-      onSelect: advancing || step.state === 'completed' || (step.state === 'future' && disabled)
-        ? undefined
-        : () => onSelectStage(step.id),
-    }))}
-    action={{
-      label: `Begin ${calendar.year + 1} Preseason`,
-      disabled: advancing || disabled,
-      onClick: onEnterPreseason,
-    }}
-  />
-);
+}) => {
+  const reviewingSetup = calendar.currentStage === 'realignment';
+
+  return (
+    <PhaseProgressNavigation
+      title={`${calendar.year} Offseason`}
+      stagesLabel="Offseason stages"
+      steps={calendar.steps.map(step => ({
+        id: step.id,
+        label: step.label,
+        state: step.state,
+        actionLabel: step.state === 'future' ? `Sim to ${step.label}` : undefined,
+        onSelect: advancing || step.state === 'completed' || (step.state === 'future' && disabled)
+          ? undefined
+          : () => onSelectStage(step.id),
+      }))}
+      action={{
+        label: reviewingSetup ? 'Continue to Progression' : `Begin ${calendar.year + 1} Preseason`,
+        disabled: advancing || disabled,
+        onClick: reviewingSetup ? () => onSelectStage('progression') : onEnterPreseason,
+      }}
+    />
+  );
+};

@@ -5,6 +5,7 @@ export const ROUTES = {
   WHATS_NEW: '/whats-new',
   DYNASTY_WHATS_NEW: '/dynasty/whats-new',
   FEEDBACK: '/feedback',
+  DYNASTY_FEEDBACK: '/dynasty/feedback',
   NEW_LEAGUE: '/new',
   NONCON: '/noncon',
   SET_STARTERS: '/preseason/lineup',
@@ -39,6 +40,12 @@ export const ROUTES = {
   REALIGNMENT: '/realignment',
   AWARDS: '/awards',
 } as const;
+
+export const INFO_PAGES = [
+  { id: 'whatsNew', label: 'What’s New', publicPath: ROUTES.WHATS_NEW, dynastyPath: ROUTES.DYNASTY_WHATS_NEW },
+  { id: 'about', label: 'About and how to play', publicPath: ROUTES.ABOUT, dynastyPath: ROUTES.DYNASTY_ABOUT },
+  { id: 'feedback', label: 'Feedback', publicPath: ROUTES.FEEDBACK, dynastyPath: ROUTES.DYNASTY_FEEDBACK },
+] as const;
 
 export const getLeagueHistoryPath = (year: number) => `/league/history/${year}`;
 

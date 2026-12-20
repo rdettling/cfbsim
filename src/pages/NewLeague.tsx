@@ -4,6 +4,11 @@ import {
   Box,
   Button,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
   Divider,
   Drawer,
   Paper,
@@ -23,18 +28,20 @@ import { loadHomeData } from '../domain/league/loaders/season/loadHomeData';
 import { loadNewLeagueData } from '../domain/league/loaders/season/loadNewLeagueData';
 import { startNewLeague } from '../domain/league/commands/startNewLeague';
 import type {
+  ConferenceChange,
   CustomConferencePlan,
-  Info,
   PlayoffTeamCount,
 } from '../types/domain';
 import type { NewLeagueData, StartNewLeagueInput } from '../types/league';
 import { AlignmentSection } from './new-league/AlignmentSection';
+import { ConferenceGamesSection, conferenceGameFieldId } from './new-league/ConferenceGamesSection';
 import { NewLeagueSummary } from './new-league/NewLeagueSummary';
 import { NewLeagueActions } from './new-league/NewLeagueActions';
 import { PostseasonSection } from './new-league/PostseasonSection';
 import { ProgramSection } from './new-league/ProgramSection';
 import {
   CREATION_SECTIONS,
+  RULES_TABS,
   canAccessCreationSection,
   type AlignmentMode,
   type CreationProgress,
@@ -71,11 +78,14 @@ const buildInput = (
 const NewLeague = () => {
   const navigate = useNavigate();
   const previewRequestId = useRef(0);
+  const reviewFocusId = useRef<string | null>(null);
   const [data, setData] = useState<NewLeagueData | null>(null);
-  const [savedLeagueInfo, setSavedLeagueInfo] = useState<Info | null>(null);
+  const [hasSavedLeague, setHasSavedLeague] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [pendingYear, setPendingYear] = useState<string | null>(null);
+  const [yearError, setYearError] = useState<string | null>(null);
   const [section, setSection] = useState<CreationSection>('program');
   const [rulesTab, setRulesTab] = useState<RulesTab>('alignment');
   const [summaryOpen, setSummaryOpen] = useState(false);
@@ -88,7 +98,6 @@ const NewLeague = () => {
     conferenceGames: {},
   });
   const [planHistory, setPlanHistory] = useState<CustomConferencePlan[]>([]);
-  const [advancedGames, setAdvancedGames] = useState(false);
   const [conferenceScheduleIssues, setConferenceScheduleIssues] = useState<string[]>([]);
   const [playoffTeams, setPlayoffTeams] = useState<PlayoffTeamCount>(12);
   const [playoffAutobids, setPlayoffAutobids] = useState(5);
@@ -105,7 +114,6 @@ const NewLeague = () => {
     setAlignmentMode('historical');
     setConferencePlan(buildPreviewConferencePlan(preview));
     setPlanHistory([]);
-    setAdvancedGames(false);
     setConferenceScheduleIssues([]);
     setPlayoffTeams(preview.playoff.teams);
     setPlayoffAutobids(preview.playoff.conf_champ_autobids);
@@ -125,7 +133,7 @@ const NewLeague = () => {
         loadHomeData(),
       ]);
       setData(response);
-      setSavedLeagueInfo(home.info);
+      setHasSavedLeague(Boolean(home.info));
       initializeFromPreview(response);
     } catch (error) {
       setLoadError(getErrorMessage(error, 'New dynasty data could not be loaded.'));
@@ -140,42 +148,31 @@ const NewLeague = () => {
 
   useEffect(() => {
     if (loading) return;
-    const headingId = section === 'program'
-      ? 'new-league-program-heading'
-      : rulesTab === 'alignment'
-        ? 'new-league-alignment-heading'
-        : 'new-league-postseason-heading';
+    const focusId = section === 'program' ? 'new-league-panel-program' : 'new-league-rules-content';
     const frame = window.requestAnimationFrame(() => {
-      document.getElementById(headingId)?.focus();
+      const field = reviewFocusId.current && document.getElementById(reviewFocusId.current);
+      reviewFocusId.current = null;
+      (field || document.getElementById(focusId))?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
   }, [loading, rulesTab, section]);
 
   const preview = data?.preview ?? null;
+  const baselinePlan = useMemo(() => preview ? buildPreviewConferencePlan(preview) : null, [preview]);
+  const effectivePlan = alignmentMode === 'custom' ? conferencePlan : baselinePlan;
   const resolvedPlan = useMemo(
-    () => preview ? resolvePreviewConferencePlan(preview, conferencePlan) : null,
-    [conferencePlan, preview],
+    () => preview && effectivePlan ? resolvePreviewConferencePlan(preview, effectivePlan) : null,
+    [effectivePlan, preview],
   );
-  const eligibleConferences = alignmentMode === 'custom'
-    ? resolvedPlan?.activeConferences.length ?? 0
-    : preview?.conferences.length ?? 0;
-
-  useEffect(() => {
-    if (playoffTeams !== 12) return;
-    const maximum = Math.min(10, eligibleConferences);
-    if (playoffAutobids > maximum) setPlayoffAutobids(maximum);
-    if (conferenceChampionsReceiveTopSeeds && maximum < 4) setTopSeeds(false);
-  }, [
-    conferenceChampionsReceiveTopSeeds,
-    eligibleConferences,
-    playoffAutobids,
-    playoffTeams,
-  ]);
+  const eligibleConferences = resolvedPlan?.activeConferences.length ?? 0;
+  const effectiveAutobids = Math.min(playoffAutobids, 10, eligibleConferences);
+  const effectiveTopSeeds = conferenceChampionsReceiveTopSeeds && eligibleConferences >= 4;
 
   const changeYear = async (year: string) => {
     const requestId = ++previewRequestId.current;
     setPreviewLoading(true);
-    setCreationError(null);
+    setPendingYear(null);
+    setYearError(null);
     try {
       const response = await loadNewLeagueData(year);
       if (requestId !== previewRequestId.current) return;
@@ -183,10 +180,16 @@ const NewLeague = () => {
       initializeFromPreview(response);
     } catch (error) {
       if (requestId !== previewRequestId.current) return;
-      setLoadError(getErrorMessage(error, `The ${year} season could not be loaded.`));
+      setYearError(getErrorMessage(error, `The ${year} season could not be loaded.`));
     } finally {
       if (requestId === previewRequestId.current) setPreviewLoading(false);
     }
+  };
+
+  const requestYearChange = (year: string) => {
+    if (year === selectedYear) return;
+    if (selectedTeam) setPendingYear(year);
+    else void changeYear(year);
   };
 
   const invalidateAlignment = () => {
@@ -195,32 +198,42 @@ const NewLeague = () => {
   };
 
   const updatePlan = (next: CustomConferencePlan) => {
-    setPlanHistory(history => [...history, structuredClone(conferencePlan)].slice(-30));
+    setPlanHistory(history => [...history, conferencePlan].slice(-30));
     setConferencePlan(next);
     invalidateAlignment();
   };
 
   const undoPlan = () => {
-    setPlanHistory(history => {
-      const previous = history[history.length - 1];
-      if (previous) setConferencePlan(previous);
-      return history.slice(0, -1);
-    });
+    const previous = planHistory[planHistory.length - 1];
+    if (!previous) return;
+    setConferencePlan(previous);
+    setPlanHistory(planHistory.slice(0, -1));
     invalidateAlignment();
   };
 
-  const resetPlan = () => {
-    if (preview) updatePlan(buildPreviewConferencePlan(preview));
+  const changeAlignmentMode = (mode: AlignmentMode) => {
+    setAlignmentMode(mode);
+    invalidateAlignment();
   };
 
-  const structuralIssues = alignmentMode === 'custom'
-    ? resolvedPlan?.issues.map(entry => entry.message) ?? []
-    : [];
-  const canValidateAlignment =
-    alignmentMode === 'historical' || structuralIssues.length === 0;
+  const structuralIssue = resolvedPlan?.issues[0];
+  const issueTab: RulesTab = structuralIssue?.code === 'invalid_game_target' ? 'games' : 'alignment';
+  const issueField = issueTab === 'games' && structuralIssue?.conferenceName
+    ? conferenceGameFieldId(structuralIssue.conferenceName)
+    : null;
+  const alignmentIssue = structuralIssue?.message ?? conferenceScheduleIssues[0];
+  const actionIssue = section === 'program' ? yearError : alignmentIssue ?? creationError;
   const busy = progress !== 'idle';
-  const createReady =
-    section === 'rules' && Boolean(selectedTeam) && canValidateAlignment && !previewLoading;
+  const createReady = section === 'rules' && Boolean(selectedTeam) && !structuralIssue && !previewLoading;
+
+  const showIssue = () => {
+    if (rulesTab === issueTab && issueField) {
+      document.getElementById(issueField)?.focus();
+      return;
+    }
+    reviewFocusId.current = issueField;
+    setRulesTab(issueTab);
+  };
 
   const goToSection = (next: CreationSection) => {
     if (busy || previewLoading) return;
@@ -235,24 +248,21 @@ const NewLeague = () => {
   };
 
   const createLeague = async () => {
-    if (!selectedTeam || !preview || !createReady || busy) return;
+    if (!selectedTeam || !effectivePlan || !createReady || busy) return;
     setProgress('checking');
     setCreationError(null);
     setConferenceScheduleIssues([]);
     try {
       const validation = await validateNewLeagueConferencePlan(
         selectedYear,
-        alignmentMode === 'historical'
-          ? buildPreviewConferencePlan(preview)
-          : conferencePlan,
+        effectivePlan,
       );
       if (validation.issues.length) {
         setConferenceScheduleIssues(
           validation.issues.map(entry => entry.message),
         );
-        setRulesTab('alignment');
         window.requestAnimationFrame(() => {
-          document.getElementById('new-league-alignment-errors')?.focus();
+          document.getElementById('new-league-action-issue')?.focus();
         });
         return;
       }
@@ -264,14 +274,14 @@ const NewLeague = () => {
         alignmentMode,
         conferencePlan,
         playoffTeams,
-        playoffAutobids,
-        conferenceChampionsReceiveTopSeeds,
+        effectiveAutobids,
+        effectiveTopSeeds,
       ));
       navigate(ROUTES.SET_STARTERS);
     } catch (error) {
       setCreationError(getErrorMessage(error, 'The dynasty could not be created.'));
       window.requestAnimationFrame(() => {
-        document.getElementById('new-league-creation-error')?.focus();
+        document.getElementById('new-league-action-issue')?.focus();
       });
     } finally {
       setProgress('idle');
@@ -279,15 +289,15 @@ const NewLeague = () => {
   };
 
   if (loading) return (
-    <PublicPageLayout title="Create a dynasty" mobileViewportConstrained>
+    <PublicPageLayout mobileViewportConstrained>
       <Box role="status" sx={{ flex: 1, display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 2 }}>
         <CircularProgress /><Typography>Loading setup…</Typography>
       </Box>
     </PublicPageLayout>
   );
-  if (loadError || !data || !preview) {
+  if (loadError || !data || !preview || !baselinePlan || !effectivePlan || !resolvedPlan) {
     return (
-      <PublicPageLayout title="Create a dynasty">
+      <PublicPageLayout>
         <Box sx={{ py: 8, textAlign: 'center' }}>
           <Typography variant="h4">New dynasty could not be loaded</Typography>
           <Alert severity="error" sx={{ mt: 2, textAlign: 'left' }}>
@@ -299,24 +309,50 @@ const NewLeague = () => {
     );
   }
 
+  const moves: ConferenceChange[] = preview.teams.flatMap(team => {
+    const assignment = resolvedPlan.assignments[team.name];
+    return assignment === team.conferenceName ? [] : [{
+      teamName: team.name,
+      fromConference: team.conferenceName ?? 'Independent',
+      toConference: assignment ?? 'Independent',
+    }];
+  });
+  moves.sort((left, right) =>
+    Number(right.teamName === selectedTeam) - Number(left.teamName === selectedTeam) ||
+    left.teamName.localeCompare(right.teamName),
+  );
+  const selectedConference = selectedTeam ? resolvedPlan.assignments[selectedTeam] : null;
+  const manualTargets = Object.entries(effectivePlan.conferenceGames).flatMap(([name, setting]) =>
+    setting.mode === 'manual' && name !== selectedConference && resolvedPlan.conferenceGames[name] !== undefined
+      ? [{ name, games: setting.target }]
+      : [],
+  );
+
   const summary = (
     <NewLeagueSummary
       selectedYear={selectedYear}
       selectedTeam={selectedTeam}
+      selectedConference={selectedConference}
+      games={selectedConference ? resolvedPlan.conferenceGames[selectedConference] : undefined}
       alignmentMode={alignmentMode}
+      moves={moves}
+      manualTargets={manualTargets}
       playoffTeams={playoffTeams}
-      playoffAutobids={playoffAutobids}
-      topSeeds={conferenceChampionsReceiveTopSeeds}
+      playoffAutobids={effectiveAutobids}
+      topSeeds={effectiveTopSeeds}
     />
   );
 
   return (
     <PublicPageLayout
-      title="Create a dynasty"
       navigationDisabled={busy}
       mobileViewportConstrained
     >
-      <Box sx={{ width: '100%', flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 320px' }, gap: 2 }}>
+      <Box sx={{
+        width: '100%', flex: 1, minHeight: 0, display: 'grid',
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 320px' },
+        gridTemplateRows: 'minmax(0, 1fr)', gap: 2,
+      }}>
         <Paper variant="outlined" sx={{ minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           <Tabs value={section} onChange={(_, next: CreationSection) => goToSection(next)} aria-label="Setup sections">
             {CREATION_SECTIONS.map(item => (
@@ -329,16 +365,25 @@ const NewLeague = () => {
             <>
               <Divider />
               <Tabs value={rulesTab} onChange={(_, value: RulesTab) => setRulesTab(value)} aria-label="League rule sections">
-                <Tab value="alignment" label="Alignment" disabled={busy}
-                  id="new-league-rules-tab-alignment" aria-controls="new-league-rules-content" />
-                <Tab value="postseason" label="Postseason" disabled={busy}
-                  id="new-league-rules-tab-postseason" aria-controls="new-league-rules-content" />
+                {RULES_TABS.map(tab => (
+                  <Tab key={tab.id} value={tab.id} label={tab.label} disabled={busy}
+                    id={`new-league-rules-tab-${tab.id}`} aria-controls="new-league-rules-content"
+                    sx={{
+                      minWidth: 0, px: { xs: 0.75, sm: 2 }, whiteSpace: 'normal',
+                      flex: { xs: '1 1 0', sm: '0 0 auto' },
+                    }} />
+                ))}
               </Tabs>
             </>
           )}
-          <Divider />
+          {section === 'program' && <Divider />}
           <Box role="tabpanel" id={`new-league-panel-${section}`} aria-labelledby={`new-league-tab-${section}`}
-            sx={{ flex: 1, minHeight: 0, overflowY: section === 'program' ? 'hidden' : 'auto', p: { xs: 2, sm: 2.5 } }}>
+            tabIndex={section === 'program' ? -1 : undefined}
+            sx={{
+              flex: 1, minHeight: 0, outline: 'none',
+              overflowY: section === 'program' || rulesTab === 'alignment' ? 'hidden' : 'auto',
+              p: { xs: 1.5, sm: 2 },
+            }}>
             {section === 'program' && (
               <ProgramSection
                 years={data.years}
@@ -347,7 +392,7 @@ const NewLeague = () => {
                 selectedTeam={selectedTeam}
                 search={teamSearch}
                 loading={previewLoading}
-                onYearChange={year => void changeYear(year)}
+                onYearChange={requestYearChange}
                 onSearchChange={setTeamSearch}
                 onSelect={team => {
                   setSelectedTeam(team);
@@ -356,37 +401,43 @@ const NewLeague = () => {
               />
             )}
             {section === 'rules' && (
-              <Box role="tabpanel" id="new-league-rules-content" aria-labelledby={`new-league-rules-tab-${rulesTab}`}>
+              <Box role="tabpanel" id="new-league-rules-content" aria-labelledby={`new-league-rules-tab-${rulesTab}`}
+                tabIndex={-1} sx={{ height: '100%', outline: 'none' }}>
                 {rulesTab === 'alignment' && (
                   <AlignmentSection
                     preview={preview}
                     mode={alignmentMode}
-                    plan={conferencePlan}
-                    issues={[...structuralIssues, ...conferenceScheduleIssues]}
-                    resolvedGames={resolvedPlan?.conferenceGames ?? {}}
-                    advanced={advancedGames}
+                    plan={effectivePlan}
                     canUndo={planHistory.length > 0}
                     selectedTeam={selectedTeam}
                     disabled={busy}
-                    onModeChange={value => { setAlignmentMode(value); invalidateAlignment(); }}
+                    onModeChange={changeAlignmentMode}
                     onPlanChange={updatePlan}
                     onUndo={undoPlan}
-                    onReset={resetPlan}
-                    onAdvancedChange={setAdvancedGames}
+                    onReset={() => updatePlan(baselinePlan)}
+                  />
+                )}
+                {rulesTab === 'games' && (
+                  <ConferenceGamesSection
+                    preview={preview}
+                    plan={effectivePlan}
+                    resolved={resolvedPlan}
+                    disabled={busy}
+                    custom={alignmentMode === 'custom'}
+                    onCustomize={() => changeAlignmentMode('custom')}
+                    onPlanChange={updatePlan}
                   />
                 )}
                 {rulesTab === 'postseason' && (
                   <PostseasonSection
-                    preview={preview}
                     teams={playoffTeams}
-                    autobids={playoffAutobids}
-                    topSeeds={conferenceChampionsReceiveTopSeeds}
+                    autobids={effectiveAutobids}
+                    topSeeds={effectiveTopSeeds}
                     eligibleConferences={eligibleConferences}
                     disabled={busy}
                     onTeamsChange={value => {
                       setCreationError(null);
                       setPlayoffTeams(value);
-                      if (value !== 12) { setPlayoffAutobids(0); setTopSeeds(false); }
                     }}
                     onAutobidsChange={value => {
                       setCreationError(null);
@@ -398,17 +449,6 @@ const NewLeague = () => {
                     }}
                   />
                 )}
-                {creationError && (
-                  <Alert
-                    id="new-league-creation-error"
-                    severity="error"
-                    sx={{ mt: 1.5 }}
-                    aria-live="assertive"
-                    tabIndex={-1}
-                  >
-                    {creationError}
-                  </Alert>
-                )}
               </Box>
             )}
           </Box>
@@ -418,8 +458,10 @@ const NewLeague = () => {
         </Paper>
       </Box>
       <NewLeagueActions
-        section={section} selectedTeam={selectedTeam} selectedYear={selectedYear}
-        ready={createReady} previewLoading={previewLoading} progress={progress} savedLeagueInfo={savedLeagueInfo}
+        section={section} selectedTeam={selectedTeam}
+        ready={createReady} previewLoading={previewLoading} progress={progress} hasSavedLeague={hasSavedLeague}
+        issue={actionIssue ?? null}
+        onReviewIssue={section === 'rules' && alignmentIssue && (rulesTab !== issueTab || issueField) ? showIssue : undefined}
         onBack={handleBack} onSummary={() => setSummaryOpen(true)}
         onContinue={() => goToSection('rules')} onCreate={() => void createLeague()}
       />
@@ -436,6 +478,25 @@ const NewLeague = () => {
           {summary}
         </Box>
       </Drawer>
+      <Dialog
+        open={pendingYear !== null}
+        onClose={() => setPendingYear(null)}
+        aria-labelledby="change-starting-year-heading"
+        aria-describedby="change-starting-year-description"
+      >
+        <DialogTitle id="change-starting-year-heading">Start in {pendingYear}?</DialogTitle>
+        <DialogContent>
+          <DialogContentText id="change-starting-year-description">
+            Changing the starting season clears your program selection and loads that season’s conference and playoff defaults.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPendingYear(null)} autoFocus>Keep {selectedYear}</Button>
+          <Button variant="contained" onClick={() => { if (pendingYear) void changeYear(pendingYear); }}>
+            Change season
+          </Button>
+        </DialogActions>
+      </Dialog>
     </PublicPageLayout>
   );
 };

@@ -2,12 +2,15 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import AppErrorBoundary from './components/layout/AppErrorBoundary';
 import FullPageLoading from './components/layout/FullPageLoading';
-import { ROUTES } from './constants/routes';
+import { INFO_PAGES, ROUTES } from './constants/routes';
 
 const Home = lazy(() => import('./pages/Home'));
-const About = lazy(() => import('./pages/About'));
-const WhatsNew = lazy(() => import('./pages/WhatsNew'));
-const Feedback = lazy(() => import('./pages/Feedback'));
+const InfoPageLayout = lazy(() => import('./components/layout/InfoPageLayout'));
+const infoWorkspaces = {
+  about: lazy(() => import('./pages/about/GuideWorkspace')),
+  whatsNew: lazy(() => import('./pages/WhatsNew')),
+  feedback: lazy(() => import('./pages/Feedback')),
+};
 const NewLeague = lazy(() => import('./pages/NewLeague'));
 const NonCon = lazy(() => import('./pages/Noncon'));
 const SetStarters = lazy(() => import('./pages/SetStarters'));
@@ -47,11 +50,15 @@ const App = () => {
         <Suspense fallback={<FullPageLoading message="Loading page…" />}>
           <Routes>
             <Route path={ROUTES.HOME} element={<Home />} />
-            <Route path={ROUTES.ABOUT} element={<About />} />
-            <Route path={ROUTES.DYNASTY_ABOUT} element={<About inDynasty />} />
-            <Route path={ROUTES.WHATS_NEW} element={<WhatsNew />} />
-            <Route path={ROUTES.DYNASTY_WHATS_NEW} element={<WhatsNew inDynasty />} />
-            <Route path={ROUTES.FEEDBACK} element={<Feedback />} />
+            {INFO_PAGES.flatMap(({ id, label, publicPath, dynastyPath }) => {
+              const Workspace = infoWorkspaces[id];
+              return [
+                <Route key={publicPath} path={publicPath}
+                  element={<InfoPageLayout title={label}><Workspace /></InfoPageLayout>} />,
+                <Route key={dynastyPath} path={dynastyPath}
+                  element={<InfoPageLayout title={label} dynastyFallbackPath={publicPath}><Workspace /></InfoPageLayout>} />,
+              ];
+            })}
             <Route path={ROUTES.NEW_LEAGUE} element={<NewLeague />} />
             <Route path={ROUTES.NONCON} element={<NonCon />} />
             <Route path={ROUTES.SET_STARTERS} element={<SetStarters />} />

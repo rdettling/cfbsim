@@ -45,10 +45,7 @@ export const ProgramSection = ({
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <Box sx={{ flexShrink: 0 }}>
-        <Typography id="new-league-program-heading" component="h2" variant="h6" tabIndex={-1} sx={{ outline: 'none' }}>
-          Choose your program
-        </Typography>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 1.25 }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
           <FormControl size="small" sx={{ minWidth: { sm: 190 } }}>
             <InputLabel id="starting-season-label">Starting season</InputLabel>
             <Select

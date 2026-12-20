@@ -26,6 +26,7 @@ import { loadRecruiting } from './loadRecruiting';
 import { loadRealignment } from './loadRealignment';
 import { loadRosterProgression } from './loadRosterProgression';
 import { loadNonCon } from './season/loadNonCon';
+import { getLastWeekByPlayoffTeams } from '../postseason';
 import {
   FINAL_ROSTER_SIZE,
   POSITION_ORDER,
@@ -337,6 +338,7 @@ describe('lifecycle loaders', () => {
     });
     expect(realignment).toMatchObject({
       configuration: null,
+      previousPlayoffTeams: null,
       preview: null,
       previewError: null,
     });
@@ -442,6 +444,7 @@ describe('lifecycle loaders', () => {
 
     expect(result).toMatchObject({
       configuration: null,
+      previousPlayoffTeams: null,
       preview: null,
       previewError: null,
     });
@@ -463,6 +466,20 @@ describe('lifecycle loaders', () => {
     expect(result.preview).toBeNull();
     expect(result.previewError).toContain('malformed');
     expect(result.info.stage).toBe('realignment');
+  });
+
+  it('reports the completed playoff field independently of saved setup edits', async () => {
+    await seedScenario('realignment');
+    const db = await getDb();
+    const league = buildTestLeague('realignment');
+    league.info.lastWeek = getLastWeekByPlayoffTeams(4);
+    league.settings.postseasonPolicy = 'custom';
+    await db.put('league', { key: 'current', value: league });
+
+    await expect(loadRealignment()).resolves.toMatchObject({
+      previousPlayoffTeams: 4,
+      configuration: { postseasonPolicy: 'custom', playoffTeams: 12 },
+    });
   });
 
   it('rejects missing rosters without writing a replacement', async () => {

@@ -1,10 +1,6 @@
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import { Box, Button, FormControl, InputLabel, ListItemButton, NativeSelect, Paper, Stack, Typography } from '@mui/material';
-import { useEffect } from 'react';
+import { Box, FormControl, InputLabel, ListItemButton, NativeSelect, Paper, Typography } from '@mui/material';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
-import { DynastyInfoLayout } from '../components/layout/DynastyInfoLayout';
-import { PublicPageLayout } from '../components/layout/PublicPageLayout';
-import { ROUTES } from '../constants/routes';
 
 const releases = [
   { date: '2026-12-18', notes: 'Added the ability to redshirt players.' },
@@ -12,19 +8,12 @@ const releases = [
 
 const releaseDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 
-const WhatsNewWorkspace = ({ returnPath }: { returnPath?: string }) => {
+const WhatsNew = () => {
   const [params, setParams] = useSearchParams();
   const release = releases.find(entry => entry.date === params.get('release')) ?? releases[0];
 
   return (
     <Box sx={{ flex: { lg: 1 }, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Stack direction="row" spacing={1.5} useFlexGap sx={{
-        alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', flexShrink: 0,
-      }}>
-        <Typography component="h1" variant="h5">What’s New</Typography>
-        {returnPath && <Button component={RouterLink} to={returnPath} variant="outlined" size="small">Back to dynasty</Button>}
-      </Stack>
-
       <FormControl variant="standard" fullWidth sx={{ display: { lg: 'none' } }}>
         <InputLabel htmlFor="release-date">Release date</InputLabel>
         <NativeSelect value={release.date} inputProps={{ id: 'release-date' }}
@@ -64,23 +53,6 @@ const WhatsNewWorkspace = ({ returnPath }: { returnPath?: string }) => {
         </Paper>
       </Box>
     </Box>
-  );
-};
-
-const WhatsNew = ({ inDynasty = false }: { inDynasty?: boolean }) => {
-  useEffect(() => {
-    document.title = 'What’s New | CFB Sim';
-    return () => { document.title = 'CFBSim'; };
-  }, []);
-
-  return inDynasty ? (
-    <DynastyInfoLayout publicPath={ROUTES.WHATS_NEW}>
-      {returnPath => <WhatsNewWorkspace returnPath={returnPath} />}
-    </DynastyInfoLayout>
-  ) : (
-    <PublicPageLayout>
-      <WhatsNewWorkspace />
-    </PublicPageLayout>
   );
 };
 

@@ -14,6 +14,6 @@ services:
       - key: FEEDBACK_FROM_EMAIL
         sync: false
       - key: FEEDBACK_TO_EMAIL
-        value: ryandettling1@gmail.com
+        sync: false
       - key: FEEDBACK_ALLOWED_ORIGINS
         value: https://cfbsim.com,https://www.cfbsim.com

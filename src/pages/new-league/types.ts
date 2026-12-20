@@ -1,5 +1,11 @@
 export type CreationSection = 'program' | 'rules';
-export type RulesTab = 'alignment' | 'postseason';
+export const RULES_TABS = [
+  { id: 'alignment', label: 'Alignment' },
+  { id: 'games', label: 'Conference Games' },
+  { id: 'postseason', label: 'Postseason' },
+] as const;
+
+export type RulesTab = typeof RULES_TABS[number]['id'];
 export type AlignmentMode = 'historical' | 'custom';
 export type CreationProgress = 'idle' | 'checking' | 'creating';
 

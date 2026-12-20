@@ -1,8 +1,9 @@
 # Feedback
 
-The public `/feedback` route accepts bug reports and suggestions. It is
-available from the [public and game navigation](../frontend/README.md#public-entry-workspace)
-and operates independently of the dynasty save.
+The Feedback form accepts bug reports and suggestions at `/feedback` and
+`/dynasty/feedback`. The [Info menu](../frontend/README.md#public-entry-workspace)
+chooses the route for the current context. Delivery is independent of the
+dynasty save.
 
 ## Delivery
 
@@ -13,11 +14,11 @@ database or additional runtime package is needed.
 
 Opening Feedback starts a best-effort `/healthz` request to wake the service.
 Submission waits up to about 90 seconds for readiness before sending. The form
-keeps user input on errors, provides a direct email link, and only shows success
+keeps user input on errors and only shows success
 after the API confirms Resend accepted the email. Acceptance does not guarantee
 inbox delivery. The form does not queue messages after the visitor leaves.
 
-Feedback goes to the configured owner inbox as HTML and plain text. Both
+Feedback goes to the inbox configured on the server as HTML and plain text. The recipient address is kept out of the frontend. Both
 versions include the category, message, and reply contact. Visitor-provided
 content is escaped before insertion into HTML. An optional visitor email
 becomes `Reply-To`; visitors cannot choose the sender or recipient.
@@ -36,9 +37,9 @@ are not feedback records.
 3. Set `FEEDBACK_FROM_EMAIL` to an address on a domain verified in Resend, such
    as `feedback@cfbsim.com` after verifying that domain. It need not be a mailbox.
    An already verified sending domain can also be used.
-4. The Blueprint sets `FEEDBACK_TO_EMAIL=ryandettling1@gmail.com` and
-   `FEEDBACK_ALLOWED_ORIGINS=https://cfbsim.com,https://www.cfbsim.com`. Change
-   the explicit allowed origins if the public site uses another hostname.
+4. Set `FEEDBACK_TO_EMAIL` to the recipient address in the feedback service's
+   environment. The Blueprint supplies the allowed production origins. Update
+   `FEEDBACK_ALLOWED_ORIGINS` if the public site uses another hostname.
 5. On the existing static site, set `VITE_FEEDBACK_API_URL` to the backend's
    actual HTTPS origin (no path), then rebuild the frontend. Confirm
    `/feedback` loads directly through the existing SPA fallback.
@@ -46,8 +47,7 @@ are not feedback records.
    again after the backend has slept. Browser QA with a mocked provider does
    not replace this deployment check.
 
-Without `VITE_FEEDBACK_API_URL`, Feedback remains accessible and offers the direct
-email link; the unavailable form cannot submit. The backend fails startup if
+Without `VITE_FEEDBACK_API_URL`, Feedback displays an unavailable notice. The backend fails startup if
 any required email or origin setting is missing or invalid.
 
 ## Abuse and retries

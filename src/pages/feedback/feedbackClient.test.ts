@@ -82,7 +82,7 @@ describe('feedback connection and submission', () => {
     vi.stubGlobal('fetch', fetch);
     const { feedbackConfigured, connectFeedback } = await import('./feedbackClient');
     expect(feedbackConfigured).toBe(false);
-    await expect(connectFeedback(new AbortController().signal)).rejects.toThrow('email link');
+    await expect(connectFeedback(new AbortController().signal)).rejects.toThrow('currently unavailable');
     expect(fetch).not.toHaveBeenCalled();
   });
 });

@@ -6,7 +6,7 @@ import {
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { GUIDE_GROUPS, GUIDE_TOPICS, getGuideTopic, getGuideTopicSearch } from './guideTopics';
 
-export const GuideWorkspace = ({ returnPath }: { returnPath?: string }) => {
+const GuideWorkspace = () => {
   const [params, setParams] = useSearchParams();
   const topic = getGuideTopic(params.get('topic'));
   const next = GUIDE_TOPICS[GUIDE_TOPICS.indexOf(topic) + 1];
@@ -21,13 +21,6 @@ export const GuideWorkspace = ({ returnPath }: { returnPath?: string }) => {
 
   return (
     <Box sx={{ flex: { lg: 1 }, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Stack direction="row" spacing={1.5} useFlexGap sx={{
-        alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', flexShrink: 0,
-      }}>
-        <Typography component="h1" variant="h5">About and how to play</Typography>
-        {returnPath && <Button component={RouterLink} to={returnPath} variant="outlined" size="small">Back to dynasty</Button>}
-      </Stack>
-
       <FormControl variant="standard" fullWidth sx={{ display: { lg: 'none' } }}>
         <InputLabel htmlFor="guide-topic">Guide topic</InputLabel>
         <NativeSelect
@@ -119,3 +112,5 @@ export const GuideWorkspace = ({ returnPath }: { returnPath?: string }) => {
     </Box>
   );
 };
+
+export default GuideWorkspace;

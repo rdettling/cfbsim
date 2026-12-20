@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, Paper, Tab, Tabs, Typography } from '@mui/material';
+import { Alert, Box, Button, Stack } from '@mui/material';
 import { PageLayout } from '../components/layout/PageLayout';
 import StageUnavailableState from '../components/layout/StageUnavailableState';
 import { useDomainData } from '../domain/hooks';
@@ -11,19 +11,13 @@ import { loadRealignment } from '../domain/league/loaders/loadRealignment';
 import type { NextSeasonConfiguration } from '../types/domain';
 import { OffseasonStageMismatchError } from '../types/league';
 import type { RealignmentPageData } from '../types/pages';
-import { ConferencePreviewPanel } from './next-season-setup/ConferencePreviewPanel';
-import { NextSeasonConfigurationPanel } from './next-season-setup/NextSeasonConfigurationPanel';
-import { NextSeasonHeader } from './next-season-setup/NextSeasonHeader';
-import { PostseasonPreviewPanel } from './next-season-setup/PostseasonPreviewPanel';
-
-type SetupTab = 'setup' | 'conferences' | 'postseason';
-type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+import { ConferenceSetupPanel } from './next-season-setup/ConferenceSetupPanel';
+import { PostseasonSetupPanel } from './next-season-setup/PostseasonSetupPanel';
 
 const Realignment = () => {
   const [configuration, setConfiguration] = useState<NextSeasonConfiguration | null>(null);
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<SetupTab>('setup');
   const configurationSaveLock = useRef(false);
 
   const { data, loading, error, refetch } = useDomainData<RealignmentPageData>({
@@ -46,7 +40,6 @@ const Realignment = () => {
         ...patch,
       });
     } catch (configurationError) {
-      setSaveStatus('error');
       setSaveError(
         configurationError instanceof Error
           ? configurationError.message
@@ -57,15 +50,13 @@ const Realignment = () => {
     }
 
     setConfiguration(optimistic);
-    setSaveStatus('saving');
+    setSaving(true);
     setSaveError(null);
     try {
       const authoritative = await updateNextSeasonConfiguration(patch);
       setConfiguration(authoritative);
-      setSaveStatus('saved');
     } catch (configurationError) {
       setConfiguration(previous);
-      setSaveStatus('error');
       setSaveError(
         configurationError instanceof Error
           ? configurationError.message
@@ -76,6 +67,7 @@ const Realignment = () => {
       }
     } finally {
       configurationSaveLock.current = false;
+      setSaving(false);
     }
   };
 
@@ -97,7 +89,7 @@ const Realignment = () => {
 
   const navigationData = {
     ...data,
-    advanceDisabled: saveStatus === 'saving' || Boolean(data.previewError),
+    advanceDisabled: saving || !data.preview,
   };
 
   if (data.info.stage !== 'realignment') {
@@ -124,48 +116,7 @@ const Realignment = () => {
     );
   }
 
-  const configurationPanel = (
-    <NextSeasonConfigurationPanel
-      configuration={configuration}
-      saving={saveStatus === 'saving'}
-      status={saveStatus}
-      error={saveError}
-      onChange={handleConfigurationChange}
-    />
-  );
-
-  const previewUnavailable = (
-    <Paper variant="outlined" sx={{ p: 3, textAlign: 'center' }}>
-      <Typography variant="h6">Historical preview unavailable</Typography>
-      <Typography
-        variant="body2"
-        sx={{
-          color: 'text.secondary',
-          mt: 0.5,
-        }}
-      >
-        {data.previewError ?? 'Historical data could not be prepared for this season.'}
-      </Typography>
-      <Button variant="outlined" onClick={refetch} sx={{ mt: 2 }}>
-        Retry
-      </Button>
-    </Paper>
-  );
-
-  const conferencePanel = data.preview ? (
-    <ConferencePreviewPanel
-      changes={data.preview.conferenceChanges}
-      policy={configuration.conferencePolicy}
-    />
-  ) : (
-    previewUnavailable
-  );
-
-  const postseasonPanel = data.preview ? (
-    <PostseasonPreviewPanel configuration={configuration} preview={data.preview} />
-  ) : (
-    previewUnavailable
-  );
+  const preview = data.preview;
 
   return (
     <PageLayout
@@ -175,58 +126,49 @@ const Realignment = () => {
       containerMaxWidth="xl"
       desktopViewportConstrained
     >
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          flex: { lg: 1 },
-          minHeight: { lg: 0 },
-        }}
-      >
-        <NextSeasonHeader
-          targetYear={data.info.currentYear + 1}
-          dataSource={data.preview?.dataSource}
-          previewError={data.previewError}
-        />
-
-        <Box
-          sx={{
-            display: { xs: 'none', lg: 'grid' },
-            gridTemplateColumns:
-              'minmax(310px, 0.72fr) minmax(400px, 1.15fr) minmax(300px, 0.82fr)',
-            gap: 1.25,
-            flex: 1,
-            minHeight: 0,
-          }}
-        >
-          {configurationPanel}
-          {conferencePanel}
-          {postseasonPanel}
-        </Box>
-
-        <Box sx={{ display: { xs: 'block', lg: 'none' } }}>
-          <Tabs
-            value={activeTab}
-            onChange={(_, value: SetupTab) => setActiveTab(value)}
-            variant="fullWidth"
-            aria-label="Next season setup sections"
-            sx={{ mb: 1.25 }}
-          >
-            <Tab value="setup" label="Setup" />
-            <Tab value="conferences" label="Conferences" />
-            <Tab value="postseason" label="Postseason" />
-          </Tabs>
-          {activeTab === 'setup' && configurationPanel}
-          {activeTab === 'conferences' && conferencePanel}
-          {activeTab === 'postseason' && postseasonPanel}
-        </Box>
-
-        {saveStatus === 'error' && saveError && activeTab !== 'setup' && (
-          <Alert severity="error" sx={{ display: { lg: 'none' }, mt: 1 }}>
+      <Stack spacing={2} sx={{ flex: { lg: 1 }, minHeight: { lg: 0 } }}>
+        {saveError && (
+          <Alert severity="error" sx={{ flexShrink: 0 }}>
             {saveError}
           </Alert>
         )}
-      </Box>
+
+        {preview ? (
+          <Box
+            aria-busy={saving}
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.2fr) minmax(0, 1fr)' },
+              gridTemplateRows: { lg: 'minmax(0, 1fr)' },
+              alignItems: 'start',
+              gap: 2,
+              flex: { lg: 1 },
+              minHeight: 0,
+            }}
+          >
+            <ConferenceSetupPanel
+              team={data.team}
+              changes={preview.conferenceChanges}
+              sourceYear={preview.dataSource.sourceYear}
+              policy={configuration.conferencePolicy}
+              saving={saving}
+              onChange={conferencePolicy => void handleConfigurationChange({ conferencePolicy })}
+            />
+            <PostseasonSetupPanel
+              historical={preview.historicalPostseason}
+              sourceYear={preview.dataSource.sourceYear}
+              previousPlayoffTeams={data.previousPlayoffTeams}
+              configuration={configuration}
+              saving={saving}
+              onChange={handleConfigurationChange}
+            />
+          </Box>
+        ) : (
+          <Alert severity="error" action={<Button color="inherit" onClick={refetch}>Retry</Button>}>
+            {data.previewError ?? 'Historical data could not be loaded.'} Setup can continue once the data is available.
+          </Alert>
+        )}
+      </Stack>
     </PageLayout>
   );
 };

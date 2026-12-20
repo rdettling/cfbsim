@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Alert, Box, Button, CircularProgress, Link, MenuItem, Stack, TextField, Typography } from '@mui/material';
-import { connectFeedback, FEEDBACK_EMAIL_URL, sendFeedback } from './feedbackClient';
+import { Alert, Box, Button, CircularProgress, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { connectFeedback, sendFeedback } from './feedbackClient';
 
 export const FeedbackForm = () => {
   const [category, setCategory] = useState('bug');
@@ -65,24 +65,26 @@ export const FeedbackForm = () => {
     <Box component="form" onSubmit={handleSubmit} aria-label="Send feedback" aria-busy={busy}
       sx={{ minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <Stack spacing={2} sx={{ minHeight: 0, overflowY: { lg: 'auto' }, p: { xs: 2, sm: 2.5 } }}>
-        <TextField
-          select label="Feedback type" value={category}
-          onChange={event => setCategory(event.target.value)} disabled={busy} fullWidth
-        >
-          <MenuItem value="bug">Bug report</MenuItem>
-          <MenuItem value="suggestion">Suggestion</MenuItem>
-          <MenuItem value="other">Other</MenuItem>
-        </TextField>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
+          <TextField
+            select label="Feedback type" value={category}
+            onChange={event => setCategory(event.target.value)} disabled={busy} fullWidth
+          >
+            <MenuItem value="bug">Bug report</MenuItem>
+            <MenuItem value="suggestion">Suggestion</MenuItem>
+            <MenuItem value="other">Other</MenuItem>
+          </TextField>
+          <TextField
+            label="Your email (optional)" type="email" autoComplete="email"
+            value={email} onChange={event => setEmail(event.target.value)} fullWidth disabled={busy}
+            slotProps={{ htmlInput: { maxLength: 254 } }} helperText="Only needed if you’d like a reply."
+          />
+        </Box>
         <TextField
           label="Message" value={message} onChange={event => setMessage(event.target.value)}
           required multiline minRows={4} fullWidth disabled={busy}
           slotProps={{ htmlInput: { minLength: 10, maxLength: 5000 } }}
-          helperText="10–5,000 characters. Include enough detail for me to understand your feedback."
-        />
-        <TextField
-          label="Your email (optional)" type="email" autoComplete="email"
-          value={email} onChange={event => setEmail(event.target.value)} fullWidth disabled={busy}
-          slotProps={{ htmlInput: { maxLength: 254 } }} helperText="Only needed if you’d like a reply."
+          helperText="10–5,000 characters"
         />
         <Box
           aria-hidden="true"
@@ -93,9 +95,6 @@ export const FeedbackForm = () => {
             <input name="website" value={website} onChange={event => setWebsite(event.target.value)} tabIndex={-1} autoComplete="off" />
           </label>
         </Box>
-        <Typography variant="body2" color="text.secondary">
-          Your message and optional email are sent to Ryan by email. Please don’t include passwords or sensitive information.
-        </Typography>
         <Box ref={status} tabIndex={-1}>
           {error && <Alert severity="error">{error}</Alert>}
           {sent && <Alert severity="success" role="status">Thanks! Your feedback has been sent.</Alert>}
@@ -105,8 +104,8 @@ export const FeedbackForm = () => {
           </Typography>}
         </Box>
       </Stack>
-      <Stack direction="row" useFlexGap spacing={1.5} sx={{
-        alignItems: 'center', flexWrap: 'wrap', flexShrink: 0, px: { xs: 2, sm: 2.5 }, py: 1.5,
+      <Box sx={{
+        flexShrink: 0, px: { xs: 2, sm: 2.5 }, py: 1.5,
         borderTop: '1px solid', borderColor: 'divider',
       }}>
         <Button
@@ -115,8 +114,7 @@ export const FeedbackForm = () => {
         >
           {busy ? 'Sending…' : 'Send feedback'}
         </Button>
-        <Link href={FEEDBACK_EMAIL_URL}>Prefer email? Contact me directly</Link>
-      </Stack>
+      </Box>
     </Box>
   );
 };

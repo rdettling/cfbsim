@@ -1,41 +1,24 @@
 import { useState } from 'react';
 import {
-  Alert,
   Box,
   Button,
-  Chip,
   FormControl,
-  FormControlLabel,
-  FormLabel,
   InputLabel,
   MenuItem,
-  Paper,
-  Radio,
-  RadioGroup,
   Select,
   Stack,
-  Switch,
   TextField,
   Typography,
 } from '@mui/material';
-import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import UndoIcon from '@mui/icons-material/Undo';
 import { TeamLogo } from '../../components/team/TeamLogo';
-import type {
-  CustomConferencePlan,
-  PreviewData,
-} from '../../types/domain';
+import type { CustomConferencePlan, PreviewData } from '../../types/domain';
 import type { AlignmentMode } from './types';
-
-const conferenceName = (value: string | null) => value ?? 'Independent';
 
 export const AlignmentSection = ({
   preview,
   mode,
   plan,
-  issues,
-  resolvedGames,
-  advanced,
   canUndo,
   selectedTeam,
   disabled,
@@ -43,14 +26,10 @@ export const AlignmentSection = ({
   onPlanChange,
   onUndo,
   onReset,
-  onAdvancedChange,
 }: {
   preview: PreviewData;
   mode: AlignmentMode;
   plan: CustomConferencePlan;
-  issues: string[];
-  resolvedGames: Record<string, number>;
-  advanced: boolean;
   canUndo: boolean;
   selectedTeam: string | null;
   disabled: boolean;
@@ -58,246 +37,129 @@ export const AlignmentSection = ({
   onPlanChange: (plan: CustomConferencePlan) => void;
   onUndo: () => void;
   onReset: () => void;
-  onAdvancedChange: (value: boolean) => void;
 }) => {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('ALL');
+  const custom = mode === 'custom';
   const normalized = search.trim().toLocaleLowerCase();
-  const filteredTeams = preview.teams.filter(team => {
-    const assignment = plan.assignments[team.name] ?? null;
-    return (
-      (!normalized ||
-        `${team.name} ${team.mascot}`.toLocaleLowerCase().includes(normalized)) &&
-      (filter === 'ALL' || conferenceName(assignment) === filter)
-    );
-  });
-  const memberCount = (name: string) =>
-    Object.values(plan.assignments).filter(
-      value => conferenceName(value) === name,
-    ).length;
+  const filteredTeams = preview.teams.filter(team =>
+    (!normalized || `${team.name} ${team.mascot}`.toLocaleLowerCase().includes(normalized)) &&
+    (filter === 'ALL' || (plan.assignments[team.name] ?? 'Independent') === filter),
+  );
+  const counts = new Map<string, number>();
+  for (const value of Object.values(plan.assignments)) {
+    const name = value ?? 'Independent';
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const groups = [...preview.conferences.map(conference => conference.name), 'Independent'];
 
   return (
-    <Box>
-      <Typography id="new-league-alignment-heading" component="h2" variant="h5" tabIndex={-1} sx={{ outline: 'none' }}>
-        Conference alignment
-      </Typography>
-      <FormControl sx={{ mt: 1 }}>
-        <FormLabel>Alignment</FormLabel>
-        <RadioGroup
-          row
-          value={mode}
-          onChange={event => onModeChange(event.target.value as AlignmentMode)}
-        >
-          <FormControlLabel value="historical" control={<Radio />} label="Era-accurate" disabled={disabled} />
-          <FormControlLabel value="custom" control={<Radio />} label="Custom" disabled={disabled} />
-        </RadioGroup>
-      </FormControl>
-      {mode === 'historical' ? (
-        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
-          Uses conference membership and scheduling defaults from the starting season.
-        </Typography>
-      ) : (
-        <>
-          <Stack
-            direction={{ xs: 'column', md: 'row' }}
-            spacing={1}
-            sx={{ mt: 1.5, alignItems: { md: 'center' } }}
-          >
-            <TextField
-              size="small"
-              label="Search teams"
-              value={search}
+    <Stack sx={{ height: '100%', minHeight: 0 }}>
+      <Box sx={{ flexShrink: 0 }}>
+        <Box sx={{
+          display: 'grid',
+          gridTemplateColumns: {
+            xs: 'repeat(2, minmax(0, 1fr))',
+            sm: '140px minmax(0, 1fr) 150px',
+            md: `140px minmax(0, 1fr) 150px${custom ? ' auto' : ''}`,
+          },
+          alignItems: 'center', gap: 1, mb: 1.25,
+        }}>
+          <FormControl size="small" sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
+            <InputLabel id="alignment-mode-label">Alignment</InputLabel>
+            <Select
+              labelId="alignment-mode-label"
+              label="Alignment"
+              value={mode}
               disabled={disabled}
-              onChange={event => setSearch(event.target.value)}
-              sx={{ flex: 1 }}
-            />
-            <FormControl size="small" sx={{ minWidth: 190 }}>
-              <InputLabel id="alignment-filter-label">Current group</InputLabel>
-              <Select
-                labelId="alignment-filter-label"
-                value={filter}
-                disabled={disabled}
-                label="Current group"
-                onChange={event => setFilter(event.target.value)}
-              >
-                <MenuItem value="ALL">All teams</MenuItem>
-                {preview.conferences.map(conference => (
-                  <MenuItem key={conference.name} value={conference.name}>
-                    {conference.name}
-                  </MenuItem>
-                ))}
-                <MenuItem value="Independent">Independent</MenuItem>
-              </Select>
-            </FormControl>
-            <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
-              <Button startIcon={<UndoIcon />} disabled={disabled || !canUndo} onClick={onUndo}>
-                Undo
-              </Button>
-              <Button startIcon={<RestartAltIcon />} disabled={disabled} onClick={onReset}>Reset</Button>
-            </Stack>
-          </Stack>
-          <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 0.75, mt: 1.25 }}>
-            {preview.conferences.map(conference => (
-              <Chip
-                key={conference.name}
-                label={`${conference.name}: ${memberCount(conference.name)}`}
-                color={memberCount(conference.name) === 1 ? 'error' : 'default'}
-              />
-            ))}
-            <Chip label={`Independent: ${memberCount('Independent')}`} />
-          </Stack>
-          <Box sx={{ maxHeight: { xs: 300, md: 340 }, overflowY: 'auto', mt: 1.25, pr: 0.5 }}>
-            <Stack spacing={0.75}>
-              {filteredTeams.map(team => {
-                const assignment = plan.assignments[team.name] ?? null;
-                return (
-                  <Box
-                    key={team.name}
-                    sx={{
-                      display: 'grid',
-                      gridTemplateColumns: {
-                        xs: '36px minmax(0, 1fr)',
-                        sm: '36px minmax(130px, 1fr) minmax(150px, 220px)',
-                      },
-                      gap: 1,
-                      alignItems: 'center',
-                      p: 1,
-                      border: '1px solid',
-                      borderColor: team.name === selectedTeam ? 'primary.main' : 'divider',
-                      borderRadius: 1,
-                    }}
-                  >
-                    <TeamLogo name={team.name} size={32} />
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography noWrap sx={{ fontWeight: 600 }}>{team.name}</Typography>
-                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                        {conferenceName(assignment)}
-                      </Typography>
-                    </Box>
-                    <FormControl size="small" sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
-                      <InputLabel id={`move-${team.name}`}>Move to</InputLabel>
-                      <Select
-                        labelId={`move-${team.name}`}
-                        value={assignment ?? 'Independent'}
-                        label="Move to"
-                        disabled={disabled}
-                        onChange={event => {
-                          const value = event.target.value;
-                          onPlanChange({
-                            ...plan,
-                            assignments: {
-                              ...plan.assignments,
-                              [team.name]: value === 'Independent' ? null : value,
-                            },
-                          });
-                        }}
-                      >
-                        {preview.conferences.map(conference => (
-                          <MenuItem key={conference.name} value={conference.name}>
-                            {conference.name}
-                          </MenuItem>
-                        ))}
-                        <MenuItem value="Independent">Independent</MenuItem>
-                      </Select>
-                    </FormControl>
-                  </Box>
-                );
-              })}
-            </Stack>
-          </Box>
-          <FormControlLabel
-            sx={{ mt: 1 }}
-            control={
-              <Switch
-                checked={advanced}
-                disabled={disabled}
-                onChange={event => onAdvancedChange(event.target.checked)}
-              />
-            }
-            label="Advanced conference-game targets"
-          />
-          {advanced && (
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' },
-                gap: 1,
-                mt: 1,
-              }}
+              onChange={event => onModeChange(event.target.value as AlignmentMode)}
             >
-              {preview.conferences.map(conference => {
-                const count = memberCount(conference.name);
-                const setting = plan.conferenceGames[conference.name] ?? { mode: 'automatic' };
-                return (
-                  <Paper key={conference.name} variant="outlined" sx={{ p: 1.25, opacity: count ? 1 : 0.55 }}>
-                    <Typography sx={{ fontWeight: 600 }}>
-                      {conference.name} · {count} teams
-                    </Typography>
-                    <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-                      <Select
-                        size="small"
-                        value={setting.mode}
-                        disabled={disabled || count === 0}
-                        onChange={event => onPlanChange({
-                          ...plan,
-                          conferenceGames: {
-                            ...plan.conferenceGames,
-                            [conference.name]: event.target.value === 'automatic'
-                              ? { mode: 'automatic' }
-                              : {
-                                  mode: 'manual',
-                                  target: resolvedGames[conference.name] ?? conference.games,
-                                },
-                          },
-                        })}
-                      >
-                        <MenuItem value="automatic">Automatic</MenuItem>
-                        <MenuItem value="manual">Manual</MenuItem>
-                      </Select>
-                      {setting.mode === 'manual' ? (
-                        <Select
-                          size="small"
-                          value={setting.target}
-                          disabled={disabled}
-                          onChange={event => onPlanChange({
-                            ...plan,
-                            conferenceGames: {
-                              ...plan.conferenceGames,
-                              [conference.name]: {
-                                mode: 'manual',
-                                target: Number(event.target.value),
-                              },
-                            },
-                          })}
-                        >
-                          {Array.from({ length: 12 }, (_, index) => index + 1).map(value => (
-                            <MenuItem key={value} value={value}>{value}</MenuItem>
-                          ))}
-                        </Select>
-                      ) : (
-                        <Chip size="small" label={`${resolvedGames[conference.name] ?? '—'} games`} />
-                      )}
-                    </Stack>
-                  </Paper>
-                );
-              })}
-            </Box>
+              <MenuItem value="historical">Era-accurate</MenuItem>
+              <MenuItem value="custom">Custom</MenuItem>
+            </Select>
+          </FormControl>
+          <TextField
+            size="small"
+            label="Search teams"
+            value={search}
+            disabled={disabled}
+            onChange={event => setSearch(event.target.value)}
+          />
+          <FormControl size="small">
+            <InputLabel id="alignment-filter-label">Conference</InputLabel>
+            <Select
+              labelId="alignment-filter-label"
+              value={filter}
+              disabled={disabled}
+              label="Conference"
+              onChange={event => setFilter(event.target.value)}
+            >
+              <MenuItem value="ALL">All teams</MenuItem>
+              {groups.map(name => (
+                <MenuItem key={name} value={name}>{name} ({counts.get(name) ?? 0})</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          {custom && (
+            <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end', gridColumn: { xs: '1 / -1', md: 'auto' } }}>
+              <Button size="small" startIcon={<UndoIcon />} disabled={disabled || !canUndo} onClick={onUndo}>Undo</Button>
+              <Button size="small" disabled={disabled || !canUndo} onClick={onReset}>Reset</Button>
+            </Stack>
           )}
-        </>
-      )}
-      {issues.length > 0 && (
-        <Alert
-          id="new-league-alignment-errors"
-          severity="error"
-          sx={{ mt: 1.5 }}
-          aria-live="assertive"
-          tabIndex={-1}
-        >
-          {issues.map(message => (
-            <Typography key={message} variant="body2">{message}</Typography>
-          ))}
-        </Alert>
-      )}
-    </Box>
+        </Box>
+      </Box>
+
+      <Box role="region" aria-label="Conference membership" tabIndex={0} sx={{
+        flex: 1, minHeight: 0, overflowY: 'auto', scrollbarGutter: 'stable',
+        borderTop: '1px solid', borderColor: 'divider',
+        '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 },
+      }}>
+        {filteredTeams.map(team => {
+          const assignment = plan.assignments[team.name] ?? 'Independent';
+          const previous = team.conferenceName ?? 'Independent';
+          return (
+            <Box key={team.name} sx={{
+              display: 'grid', gridTemplateColumns: '30px minmax(0, 1fr) minmax(92px, 0.65fr)',
+              columnGap: 1, alignItems: 'center', px: 1, py: 0.75,
+              minHeight: 44, borderBottom: '1px solid', borderColor: 'divider',
+              bgcolor: team.name === selectedTeam ? 'action.selected' : 'background.paper',
+              '& > img': { width: '100%', objectFit: 'contain' },
+            }}>
+              <TeamLogo name={team.name} size={24} />
+              <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>{team.name}</Typography>
+                {custom && previous !== assignment && (
+                  <Typography variant="caption" color="text.secondary">From {previous}</Typography>
+                )}
+              </Box>
+              {custom ? (
+                <Select
+                  size="small"
+                  value={assignment}
+                  SelectDisplayProps={{ 'aria-label': `Conference for ${team.name}` }}
+                  disabled={disabled}
+                  onChange={event => {
+                    const value = event.target.value;
+                    onPlanChange({
+                      ...plan,
+                      assignments: { ...plan.assignments, [team.name]: value === 'Independent' ? null : value },
+                    });
+                  }}
+                >
+                  {groups.map(name => <MenuItem key={name} value={name}>{name}</MenuItem>)}
+                </Select>
+              ) : (
+                <Typography variant="body2" color="text.secondary">{assignment}</Typography>
+              )}
+            </Box>
+          );
+        })}
+        {filteredTeams.length === 0 && (
+          <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
+            No teams match these filters.
+          </Typography>
+        )}
+      </Box>
+    </Stack>
   );
 };

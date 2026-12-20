@@ -133,25 +133,29 @@ The mobile offseason rail wraps into two rows.
 Home opens with an introduction, a first-season outline, and a primary Create
 action when there is no save. Returning players see their program, schedule or
 offseason progress, and Continue in the wider desktop panel. A separate
-Start New panel carries the save-replacement warning. The guide uses the public
-shell at `/about` and the dynasty shell at `/dynasty/help`. Its grouped topic
-index and article have independent desktop scroll regions. On narrower screens,
-a topic selector replaces the index and the article follows normal page scrolling.
-The topic is addressable by query parameter. Feedback keeps the send action
-visible when the fields
-scroll and shows the email link directly when the form is unavailable.
+Start New panel carries the save-replacement warning. The three Info pages share
+the public and dynasty layouts. In a dynasty they keep the league navigation.
+A dynasty Info URL opened without a save
+redirects to its public counterpart. The guide's grouped topic index and
+article have independent desktop scroll regions. On narrower screens a topic
+selector replaces the index and the article follows normal page scrolling.
+The topic is addressable by query parameter. Feedback fills the available
+content width and keeps the send action visible when the fields scroll.
 Narrow public pages scroll naturally. League creation uses an internally
 scrolling program list and a summary drawer on narrower screens.
 
-Creation has two explicit sections: Program and League Rules. Selecting a
+Creation has two sections, Program and League Rules. Selecting a
 program keeps the user in Program until Continue or the League Rules tab is
-chosen. Preview loading disables selection and progression. The desktop
-summary is read-only. The program list uses compact rows and keeps filters and
-column labels visible. One persistent action bar owns Back, Continue, and the
-final create action on every breakpoint. Existing-save replacement is labeled
-explicitly and accompanied by a warning. Canceling setup does not write to the
-save; successful creation enters Non-Conference Scheduling through the existing
-league command.
+chosen. Changing the season after picking a program requires confirming that
+the draft will reset. League Rules has separate views for membership,
+conference-game targets, and postseason. The membership panel keeps its
+filters visible, and conference-game menus use the plan resolver's legal targets.
+The read-only summary shows the effective conference and game count for the
+selected program, any custom changes, and the playoff format. The persistent
+action bar shows the first blocker and links to its rules tab when needed.
+The final action is labeled Replace dynasty when a save exists.
+Canceling setup preserves the saved dynasty. Successful creation enters Set
+Starters through the league command.
 
 ### Shared Patterns
 
@@ -172,6 +176,11 @@ league command.
 | Season actions | Compact week rail and a simple Advance menu with explicit future-week destinations |
 | Interactive recruiting | Board-first workspace at every breakpoint; prospect market and shared public prospect details in responsive dialogs |
 | Interactive roster cuts | Full active-roster selection with protected, recommended, selected, and blocked states |
+
+Next Season Setup pairs the effective conference and playoff outcomes with
+their controls. The user's program appears before the league membership list,
+which scrolls inside the conference panel on desktop. The calendar action
+continues to Roster Progression and locks the saved rules for the next season.
 
 Use tables when cross-row and cross-column comparison is primary and sufficient
 width exists. Use compact rows for narrow layouts and constrained dashboard

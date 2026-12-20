@@ -149,6 +149,7 @@ export const resolveConferencePlan = (
   }
 
   const conferenceGames: Record<string, number> = {};
+  const allowedGameTargets: Record<string, number[]> = {};
   const activeConferences: string[] = [];
   for (const conferenceName of conferenceNames) {
     const size = members.get(conferenceName)?.length ?? 0;
@@ -179,33 +180,25 @@ export const resolveConferencePlan = (
       continue;
     }
 
-    const setting = plan.conferenceGames[conferenceName];
-    if (!setting) continue;
-    const historical = historicalGames.get(conferenceName) ?? minimum;
-    let target =
-      setting.mode === 'automatic'
-        ? Math.min(maximum, Math.max(minimum, historical))
-        : setting.target;
     const reducedMinimum = Math.max(
       minimum,
       REGULAR_SEASON_GAMES + 1 - outsideOpponents,
     );
-    if (
-      setting.mode === 'automatic' &&
-      (size * target) % 2 === 1 &&
-      target < reducedMinimum &&
-      target < maximum
-    ) {
-      target += 1;
-    }
+    const needsMoreGames = (target: number) => (size * target) % 2 === 1 && target < reducedMinimum;
+    const targets = Array.from({ length: maximum - minimum + 1 }, (_, index) => minimum + index)
+      .filter(target => !needsMoreGames(target));
+    allowedGameTargets[conferenceName] = targets;
 
-    if (
-      Number.isInteger(target) &&
-      target >= minimum &&
-      target <= maximum &&
-      (size * target) % 2 === 1 &&
-      target < reducedMinimum
-    ) {
+    const setting = plan.conferenceGames[conferenceName];
+    if (!setting) continue;
+    const historical = historicalGames.get(conferenceName) ?? minimum;
+    const automaticTarget = Math.min(maximum, Math.max(minimum, historical));
+    const target = setting.mode === 'manual' ? setting.target
+      : needsMoreGames(automaticTarget) && automaticTarget < maximum
+        ? automaticTarget + 1
+        : automaticTarget;
+
+    if (Number.isInteger(target) && target >= minimum && target <= maximum && needsMoreGames(target)) {
       issues.push(
         issue(
           'invalid_game_target',
@@ -215,7 +208,7 @@ export const resolveConferencePlan = (
       );
       continue;
     }
-    if (!Number.isInteger(target) || target < minimum || target > maximum) {
+    if (!targets.includes(target)) {
       issues.push(
         issue(
           'invalid_game_target',
@@ -234,6 +227,7 @@ export const resolveConferencePlan = (
       teams.map(team => [team.name, plan.assignments[team.name] ?? null]),
     ),
     conferenceGames,
+    allowedGameTargets,
     activeConferences,
     issues,
   };

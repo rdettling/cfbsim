@@ -31,7 +31,7 @@ loaders and discards an invalid authoritative save as a whole.
 | Loader | On-stage projection | Off-stage projection | Snapshot |
 | --- | --- | --- | --- |
 | `loadSeasonSummary` | championship, persisted award winners, legacy, prestige summary | empty summary | league + finalized season memory + referenced award players |
-| `loadRealignment` | current configuration and next-season preview | gated empty setup | league |
+| `loadRealignment` | saved configuration, prior playoff field size from the completed season calendar, and historical options for next season | gated empty setup | league |
 | `loadPreseasonLineup` | Set Starters depth chart with persisted position order, starter counts, and redshirt history | empty lineup | league + players |
 | `loadRosterProgression` | returning/departing player preview | empty progression | league + players |
 | `loadRecruiting` | public prospect market, board, standings, capacity, budget, rules, cursor | empty recruiting workspace | league + recruiting + players |

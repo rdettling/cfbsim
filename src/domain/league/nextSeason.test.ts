@@ -139,7 +139,7 @@ describe('historical next-season resolution', () => {
     await expect(resolveHistoricalData(2026)).rejects.toThrow('malformed');
   });
 
-  it('returns empty change arrays for a valid zero-change preview', async () => {
+  it('returns the historical playoff format even when there are no conference moves', async () => {
     await seedHistoricalYears([2026]);
     const resolved = await resolveHistoricalData(2026, 2025);
     const league = buildTestLeague('realignment');
@@ -147,19 +147,11 @@ describe('historical next-season resolution', () => {
     expect(buildNextSeasonPreview(league, resolved)).toMatchObject({
       dataSource: { sourceYear: 2026 },
       conferenceChanges: [],
-      postseasonChanges: [
-        {
-          setting: 'playoffAutobids',
-          currentValue: 6,
-          nextValue: 5,
-        },
-      ],
-    });
-
-    resolved.yearData.playoff.conf_champ_autobids = 6;
-    expect(buildNextSeasonPreview(league, resolved)).toMatchObject({
-      conferenceChanges: [],
-      postseasonChanges: [],
+      historicalPostseason: {
+        playoffTeams: 12,
+        playoffAutobids: 5,
+        conferenceChampionsReceiveTopSeeds: true,
+      },
     });
   });
 });

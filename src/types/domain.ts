@@ -131,18 +131,6 @@ export interface ConferenceChange {
   toConference: string;
 }
 
-export type PostseasonChange =
-  | {
-      setting: 'playoffTeams' | 'playoffAutobids';
-      currentValue: number;
-      nextValue: number;
-    }
-  | {
-      setting: 'conferenceChampionsReceiveTopSeeds';
-      currentValue: boolean;
-      nextValue: boolean;
-    };
-
 export interface NextSeasonPreview {
   dataSource: HistoricalDataResolution;
   historicalPostseason: {
@@ -151,7 +139,6 @@ export interface NextSeasonPreview {
     conferenceChampionsReceiveTopSeeds: boolean;
   };
   conferenceChanges: ConferenceChange[];
-  postseasonChanges: PostseasonChange[];
 }
 
 export interface PreviewData {
@@ -251,6 +238,7 @@ export interface ConferencePlanValidationResult {
 export interface ResolvedConferenceAlignment {
   assignments: Record<string, string | null>;
   conferenceGames: Record<string, number>;
+  allowedGameTargets: Record<string, number[]>;
   activeConferences: string[];
   issues: ConferencePlanIssue[];
 }

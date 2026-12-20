@@ -3,7 +3,7 @@ import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
 import { Box, Button, IconButton, Menu, MenuItem, Stack, Tooltip, Typography } from '@mui/material';
 import { useId, useState } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
-import { ROUTES } from '../../constants/routes';
+import { INFO_PAGES, ROUTES } from '../../constants/routes';
 import { getVersionedStaticAssetUrl } from '../../constants/staticAssets';
 import { TeamLogo } from '../team/TeamLogo';
 
@@ -27,11 +27,10 @@ export const AppUtilityLinks = ({ disabled = false, inDynasty = false }: {
   disabled?: boolean;
   inDynasty?: boolean;
 }) => {
-  const infoLinks = [
-    { path: inDynasty ? ROUTES.DYNASTY_WHATS_NEW : ROUTES.WHATS_NEW, label: 'What’s New' },
-    { path: inDynasty ? ROUTES.DYNASTY_ABOUT : ROUTES.ABOUT, label: 'About and how to play' },
-    { path: ROUTES.FEEDBACK, label: 'Feedback' },
-  ];
+  const infoLinks = INFO_PAGES.map(({ label, publicPath, dynastyPath }) => ({
+    path: inDynasty ? dynastyPath : publicPath,
+    label,
+  }));
   const { pathname } = useLocation();
   const menuId = useId();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);

@@ -95,5 +95,19 @@ describe('conference plan resolution', () => {
       }),
     );
     expect(result.conferenceGames.East).toBeUndefined();
+    expect(result.allowedGameTargets).toEqual({ East: [5], West: [6] });
+  });
+
+  it('omits individually in-range targets that cannot balance an odd-sized conference', () => {
+    const leagueTeams = Array.from({ length: 16 }, (_, index) => ({
+      name: `Team ${index + 1}`,
+      conference: index < 7 ? 'East' : 'West',
+    }));
+    const leagueConferences = [{ confName: 'East', confGames: 3 }, { confName: 'West', confGames: 6 }];
+    const plan = buildHistoricalConferencePlan(leagueTeams, leagueConferences);
+    const result = resolveConferencePlan(leagueTeams, leagueConferences, plan);
+    expect(result.allowedGameTargets.East).toEqual([4, 5, 6]);
+    expect(result.conferenceGames.East).toBe(4);
+    expect(result.issues).toEqual([]);
   });
 });

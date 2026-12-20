@@ -6,12 +6,10 @@ import {
   MenuItem,
   Select,
   Switch,
-  Typography,
 } from '@mui/material';
-import type { PlayoffTeamCount, PreviewData } from '../../types/domain';
+import type { PlayoffTeamCount } from '../../types/domain';
 
 export const PostseasonSection = ({
-  preview,
   teams,
   autobids,
   topSeeds,
@@ -21,7 +19,6 @@ export const PostseasonSection = ({
   onAutobidsChange,
   onTopSeedsChange,
 }: {
-  preview: PreviewData;
   teams: PlayoffTeamCount;
   autobids: number;
   topSeeds: boolean;
@@ -31,23 +28,9 @@ export const PostseasonSection = ({
   onAutobidsChange: (value: number) => void;
   onTopSeedsChange: (value: boolean) => void;
 }) => {
-  const historicalWasClamped =
-    teams === 12 && preview.playoff.conf_champ_autobids > eligibleConferences;
-
   return (
-    <Box sx={{ maxWidth: 700, mx: 'auto' }}>
-      <Typography id="new-league-postseason-heading" component="h2" variant="h5" tabIndex={-1} sx={{ outline: 'none' }}>
-        Postseason format
-      </Typography>
-      <Typography sx={{ color: 'text.secondary', mt: 0.5 }}>
-        Your alignment has {eligibleConferences} championship-eligible conferences.
-      </Typography>
-      {historicalWasClamped && (
-        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
-          The historical automatic-bid default was reduced to match the available conferences.
-        </Typography>
-      )}
-      <FormControl fullWidth sx={{ mt: 2.5 }}>
+    <Box sx={{ maxWidth: 480 }}>
+      <FormControl fullWidth size="small">
         <InputLabel id="playoff-teams-label">Playoff teams</InputLabel>
         <Select
           labelId="playoff-teams-label"
@@ -63,7 +46,7 @@ export const PostseasonSection = ({
       </FormControl>
       {teams === 12 && (
         <>
-          <FormControl fullWidth sx={{ mt: 2 }}>
+          <FormControl fullWidth size="small" sx={{ mt: 1.5 }}>
             <InputLabel id="autobids-label">Conference champion automatic bids</InputLabel>
             <Select
               labelId="autobids-label"

@@ -7,6 +7,24 @@ import { buildTestLeague } from '../../test/fixtures';
 import type { PreseasonStage } from '../../types/domain';
 
 describe('OffseasonFlowNavigation', () => {
+  it('offers to continue to progression from setup and respects the advance guard', () => {
+    const markup = renderToStaticMarkup(
+      <OffseasonFlowNavigation
+        calendar={{
+          kind: 'offseason', year: 2023, currentStage: 'realignment',
+          steps: buildOffseasonFlowModel('realignment'),
+        }}
+        advancing={false}
+        disabled
+        onSelectStage={vi.fn()}
+        onEnterPreseason={vi.fn()}
+      />,
+    );
+
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Continue to Progression<\/button>/);
+    expect(markup).not.toContain('Begin 2024 Preseason');
+  });
+
   it('renders the full offseason sequence and distinguishes completed, current, and upcoming stages', () => {
     const markup = renderToStaticMarkup(
       <OffseasonFlowNavigation
