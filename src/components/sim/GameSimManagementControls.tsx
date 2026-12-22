@@ -1,4 +1,4 @@
-import { Box, Button, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Box, Button, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import type { ClockTempo } from '../../types/db';
 import type { GameSimUserSide, SimulationDecision } from './gameSimTypes';
 
@@ -34,130 +34,69 @@ const GameSimManagementControls = ({
   onTempoChange,
   onTimeoutChange,
 }: GameSimManagementControlsProps) => (
-  <Box
-    component="section"
-    aria-label="Game management"
-    sx={{
-      p: { xs: 1.25, sm: 1.5, lg: 1 },
-      borderBottom: { xs: '1px solid', lg: 0 },
-      borderColor: 'divider',
-      minWidth: 0,
-    }}
-  >
-    <Stack
-      spacing={{ xs: 1.1, lg: 0 }}
-      sx={{
-        display: { lg: 'grid' },
-        gridTemplateColumns: { lg: 'minmax(180px, 1fr) auto auto' },
-        alignItems: { lg: 'flex-end' },
-        gap: { lg: 0.75 },
-        minWidth: 0,
-      }}
-    >
-      {managementSide === 'offense' && (
-        <Stack
-          spacing={{ xs: 0.5, lg: 0.25 }}
-          sx={{ minWidth: { lg: 180 } }}
+  <Box component="section" aria-label="Game management" sx={{
+    p: 1.25,
+    display: 'grid',
+    gridTemplateColumns: managementSide === 'offense' ? 'minmax(0, 1fr) auto' : 'minmax(0, 1fr)',
+    alignItems: 'end',
+    gap: 0.75,
+    minWidth: 0,
+  }}>
+    {managementSide === 'offense' && (
+      <Box sx={{ display: 'grid', minWidth: 0, gap: 0.5 }}>
+        <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>Tempo</Typography>
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          fullWidth
+          value={selectedTempo}
+          onChange={(_, tempo: ClockTempo | 'auto' | null) => {
+            if (tempo) onTempoChange(tempo);
+          }}
+          aria-label="Offensive tempo"
+          disabled={disabled}
+          sx={{
+            '& .MuiToggleButton-root': {
+              flex: 1,
+              minWidth: 0,
+              minHeight: { xs: 40, lg: 34 },
+              px: 0.4,
+              py: 0.25,
+              fontSize: '0.75rem',
+              textTransform: 'none',
+            },
+          }}
         >
-          <Typography
-            variant="subtitle2"
-            sx={{ fontSize: { lg: '0.75rem' }, whiteSpace: { lg: 'nowrap' } }}
-          >
-            Tempo
-          </Typography>
-          <ToggleButtonGroup
-            size="small"
-            exclusive
-            fullWidth
-            value={selectedTempo}
-            onChange={(_, tempo: ClockTempo | 'auto' | null) => {
-              if (tempo) onTempoChange(tempo);
-            }}
-            aria-label="Offensive tempo"
-            disabled={disabled}
-            sx={{
-              '& .MuiToggleButton-root': {
-                minHeight: { lg: 30 },
-                py: { lg: 0.25 },
-                px: { lg: 0.75 },
-                fontSize: { lg: '0.75rem' },
-                lineHeight: { lg: 1.35 },
-              },
-            }}
-          >
-            {TEMPO_OPTIONS.map(option => (
-              <ToggleButton key={option.value} value={option.value}>
-                {option.label}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-        </Stack>
-      )}
-      {(canShowSpike || canShowKneel) && (
-        <Stack spacing={{ xs: 0.6, lg: 0.25 }} role="group" aria-label="Clock action calls">
-          <Typography
-            variant="caption"
-            sx={{ display: 'flex', alignItems: 'center', color: 'text.secondary', fontWeight: 700 }}
-          >
-            Clock action
-          </Typography>
-          <Stack
-            direction="row"
-            spacing={0.75}
-            useFlexGap
-            sx={{
-              flexWrap: { xs: 'wrap', lg: 'nowrap' },
-              '& .MuiButton-root': {
-                minHeight: { lg: 30 },
-                py: { lg: 0.25 },
-                lineHeight: { lg: 1.35 },
-              },
-            }}
-          >
-            {canShowSpike && (
-              <Button
-                variant="outlined"
-                size="small"
-                disabled={disabled}
-                onClick={() => onDecision({ kind: 'clock_management', action: 'spike' })}
-              >
-                Spike
-              </Button>
-            )}
-            {canShowKneel && (
-              <Button
-                variant="outlined"
-                size="small"
-                disabled={disabled}
-                onClick={() => onDecision({ kind: 'clock_management', action: 'kneel' })}
-              >
-                Kneel
-              </Button>
-            )}
-          </Stack>
-        </Stack>
-      )}
-      <Button
-        size="small"
-        variant={timeoutAfterPlay ? 'contained' : 'outlined'}
-        color={timeoutAfterPlay ? 'warning' : 'primary'}
-        disabled={disabled || !canUseTimeout}
-        onClick={() => onTimeoutChange(!timeoutAfterPlay)}
-        sx={{
-          minHeight: { lg: 30 },
-          py: { lg: 0.25 },
-          px: { lg: 0.75 },
-          lineHeight: { lg: 1.35 },
-          whiteSpace: { lg: 'nowrap' },
-        }}
-      >
-        {!canUseTimeout
-          ? 'Timeout unavailable'
-          : timeoutAfterPlay
-            ? 'Timeout armed'
-            : 'Timeout after play'}
-      </Button>
-    </Stack>
+          {TEMPO_OPTIONS.map(option => (
+            <ToggleButton key={option.value} value={option.value}>{option.label}</ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+      </Box>
+    )}
+    <Button
+      size="small"
+      variant={timeoutAfterPlay ? 'contained' : 'outlined'}
+      color={timeoutAfterPlay ? 'warning' : 'primary'}
+      disabled={disabled || !canUseTimeout}
+      aria-label={!canUseTimeout ? 'Timeout unavailable' : timeoutAfterPlay ? 'Timeout armed' : 'Timeout after play'}
+      aria-pressed={timeoutAfterPlay}
+      onClick={() => onTimeoutChange(!timeoutAfterPlay)}
+      sx={{ justifySelf: 'start' }}
+    >
+      {!canUseTimeout ? 'Timeout unavailable' : timeoutAfterPlay ? 'Timeout armed' : 'Timeout'}
+    </Button>
+    {(canShowSpike || canShowKneel) && (
+      <Box role="group" aria-label="Clock action calls" sx={{ gridColumn: '1 / -1', display: 'flex', gap: 0.5 }}>
+        {canShowSpike && (
+          <Button variant="outlined" size="small" disabled={disabled}
+            onClick={() => onDecision({ kind: 'clock_management', action: 'spike' })}>Spike</Button>
+        )}
+        {canShowKneel && (
+          <Button variant="outlined" size="small" disabled={disabled}
+            onClick={() => onDecision({ kind: 'clock_management', action: 'kneel' })}>Kneel</Button>
+        )}
+      </Box>
+    )}
   </Box>
 );
 

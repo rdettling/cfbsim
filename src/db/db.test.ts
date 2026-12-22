@@ -16,7 +16,7 @@ const deleteTestDatabase = (name: string) =>
 
 describe('current database schema', () => {
   it('uses the resume-comparison schema epoch', () => {
-    expect(DB_VERSION).toBe(36);
+    expect(DB_VERSION).toBe(37);
   });
 
   it('creates every authoritative store in a fresh database', async () => {

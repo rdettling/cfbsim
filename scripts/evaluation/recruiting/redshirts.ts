@@ -1,13 +1,9 @@
-import { assignSeasonRedshirts } from '../../../src/domain/roster';
 import type { PlayerRecord } from '../../../src/types/db';
 
 export type RedshirtPolicy = 'all' | 'freshmen';
 
 export const canRedshirt = (player: PlayerRecord, policy: RedshirtPolicy) =>
   policy === 'all' || player.year === 'fr';
-
-export const assignEvaluationRedshirts = (players: PlayerRecord[], year: number, policy: RedshirtPolicy) =>
-  assignSeasonRedshirts(players.filter(player => canRedshirt(player, policy)), year);
 
 export const startSeniorQuarterback = (
   players: PlayerRecord[],

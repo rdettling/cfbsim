@@ -21,7 +21,8 @@ import { resolveHomeAway } from '../../domain/utils/gameDisplay';
 import { buildSimMatchup } from '../../domain/utils/simMatchup';
 import GameSimCoachPanel from './GameSimCoachPanel';
 import GameSimHeader from './GameSimHeader';
-import GameSimWorkspace, { type GameSimView } from './GameSimWorkspace';
+import GameSimWorkspace, { type GameSimDetail } from './GameSimWorkspace';
+import LiveWinProbabilityChart from './LiveWinProbabilityChart';
 import { useGameSim } from './useGameSim';
 
 export type GameSimCloseOutcome = 'cancelled' | 'discarded' | 'completed';
@@ -36,23 +37,19 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
   const theme = useTheme();
   const navigate = useNavigate();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
-  const [activeView, setActiveView] = useState<GameSimView>('field');
+  const [activeDetail, setActiveDetail] = useState<GameSimDetail>('probability');
   const [discardOpen, setDiscardOpen] = useState(false);
   const { state, actions } = useGameSim({ gameId });
 
   useEffect(() => {
     if (open && gameId) {
-      setActiveView('field');
+      setActiveDetail('probability');
       setDiscardOpen(false);
       void actions.start();
     }
     // The session intentionally restarts only when the selected modal/game changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId, open]);
-
-  useEffect(() => {
-    if (open && state.isGameComplete) setActiveView('drives');
-  }, [open, state.isGameComplete]);
 
   const finishClose = (outcome: GameSimCloseOutcome) => {
     actions.reset();
@@ -92,10 +89,7 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
   const matchup = game
     ? buildSimMatchup(
         game,
-        {
-          scoreA: state.displayPlay?.scoreA ?? game.scoreA,
-          scoreB: state.displayPlay?.scoreB ?? game.scoreB,
-        },
+        { scoreA: game.scoreA, scoreB: game.scoreB },
         state.isTeamAOnOffense,
         state.displayDrive?.driveNum ?? 0,
         {
@@ -108,6 +102,7 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
         },
       )
     : null;
+  const focusIsTeamA = game?.teamB.id !== state.userTeamId;
 
   const errorActions =
     state.error?.kind === 'preparation' ? (
@@ -131,19 +126,9 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
         embedded
       />
     ) : (
-      <Stack
-        sx={{
-          alignItems: 'center',
-          justifyContent: 'center',
-          minHeight: 180,
-          textAlign: 'center',
-        }}
-      >
-        <Typography variant="subtitle1">No drives yet</Typography>
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          Simulate the opening play to begin the drive log.
-        </Typography>
-      </Stack>
+      <Typography variant="body2" sx={{ color: 'text.secondary', py: 1, textAlign: 'center' }}>
+        No drives yet
+      </Typography>
     )
   ) : null;
 
@@ -259,11 +244,19 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
               }}
             >
               <GameSimWorkspace
-                activeView={activeView}
-                onViewChange={setActiveView}
+                activeDetail={activeDetail}
+                onDetailChange={setActiveDetail}
                 field={field}
+                probability={(
+                  <LiveWinProbabilityChart
+                    points={state.winProbability}
+                    team={focusIsTeamA ? game.teamA : game.teamB}
+                    opponent={focusIsTeamA ? game.teamB : game.teamA}
+                    focusIsTeamA={focusIsTeamA}
+                    complete={state.winProbabilityComplete}
+                  />
+                )}
                 drives={drivesPanel}
-                showCoachPanelOnDrives={state.isGameComplete}
                 situationLabel={state.displayPlay?.header
                   ?? buildNextHeader(state.fieldPosition, 1, 10)}
                 driveNumber={(state.displayDrive?.driveNum ?? 0) + 1}

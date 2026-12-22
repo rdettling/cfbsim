@@ -1,9 +1,6 @@
-import FastForwardIcon from '@mui/icons-material/FastForward';
-import SkipNextIcon from '@mui/icons-material/SkipNext';
 import {
   Box,
   Button,
-  CircularProgress,
   Paper,
   Stack,
   Typography,
@@ -89,7 +86,16 @@ const GameSimCoachPanel = ({
   }
 
   return (
-    <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+    <Paper variant="outlined" sx={{
+      overflow: 'hidden',
+      '& .MuiButton-root': {
+        minWidth: 0,
+        minHeight: { xs: 40, lg: 34 },
+        px: 0.75,
+        py: 0.4,
+        fontSize: '0.75rem',
+      },
+    }}>
       {coachingEnabled && (
         <GameSimDecisionControls
           decisionPrompt={decisionPrompt}
@@ -100,9 +106,10 @@ const GameSimCoachPanel = ({
 
       <Box
         sx={{
-          display: { xs: 'contents', lg: 'grid' },
+          display: 'grid',
+          borderTop: theme => coachingEnabled ? `1px solid ${theme.palette.divider}` : 0,
           gridTemplateColumns: {
-            lg: showManagement ? 'minmax(0, 1fr) minmax(320px, 0.65fr)' : 'minmax(0, 1fr)',
+            lg: showManagement ? 'minmax(0, 1fr) minmax(245px, 0.8fr)' : 'minmax(0, 1fr)',
           },
           alignItems: { lg: 'stretch' },
         }}
@@ -126,92 +133,37 @@ const GameSimCoachPanel = ({
           component="section"
           aria-label="Simulation shortcuts"
           sx={{
-            p: { xs: 1.25, sm: 1.5, lg: 1 },
-            borderLeft: { lg: showManagement ? '1px solid' : 0 },
-            borderColor: 'divider',
+            p: 1.25,
+            borderLeft: theme => ({ lg: showManagement ? `1px solid ${theme.palette.divider}` : 0 }),
+            borderTop: theme => ({ xs: showManagement ? `1px solid ${theme.palette.divider}` : 0, lg: 0 }),
             minWidth: 0,
           }}
         >
-          <Stack
-            spacing={{ xs: 1, lg: 0 }}
-            sx={{
-              display: { lg: 'grid' },
-              rowGap: { lg: 0.25 },
-              minWidth: 0,
-            }}
-          >
-            <Stack
-              direction="row"
-              spacing={0.75}
-              sx={{ alignItems: 'baseline', minWidth: 0 }}
-            >
-              <Typography
-                variant="subtitle2"
-                sx={{ fontSize: { lg: '0.75rem' }, whiteSpace: 'nowrap' }}
-              >
+          <Stack spacing={0.5}>
+            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'baseline', minWidth: 0 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>
                 {coachingEnabled ? 'Simulate' : 'Simulation controls'}
               </Typography>
-              <Typography
-                component="span"
-                variant="caption"
-                role="status"
-                aria-live="polite"
-                sx={{
-                  color: 'text.secondary',
-                  minWidth: 0,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
+              <Typography component="span" variant="caption" role="status" sx={{ color: 'text.secondary' }}>
                 {busy ? busyLabel : ''}
               </Typography>
             </Stack>
-            <Stack
-              direction="row"
-              spacing={0.75}
-              useFlexGap
-              aria-label="Simulation shortcut actions"
-              sx={{
-                flexWrap: { xs: 'wrap', lg: 'nowrap' },
-                flexShrink: { lg: 0 },
-                '& .MuiButton-root': {
-                  minHeight: { lg: 30 },
-                  py: { lg: 0.25 },
-                  px: { lg: 0.75 },
-                  lineHeight: { lg: 1.35 },
-                  whiteSpace: { lg: 'nowrap' },
-                },
-              }}
-            >
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<SkipNextIcon />}
-                onClick={() => onAdvance('play')}
-                disabled={disabled}
-              >
+            <Box aria-label="Simulation shortcut actions" sx={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+              gap: 0.5,
+              '& .MuiButton-root': { whiteSpace: 'nowrap' },
+            }}>
+              <Button variant="outlined" size="small" onClick={() => onAdvance('play')} disabled={disabled}>
                 Sim Play
               </Button>
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<SkipNextIcon />}
-                onClick={() => onAdvance('drive')}
-                disabled={disabled}
-              >
+              <Button variant="outlined" size="small" onClick={() => onAdvance('drive')} disabled={disabled}>
                 Sim Drive
               </Button>
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <FastForwardIcon />}
-                onClick={() => onAdvance('game')}
-                disabled={disabled}
-              >
+              <Button variant="outlined" size="small" onClick={() => onAdvance('game')} disabled={disabled}>
                 Sim to End
               </Button>
-            </Stack>
+            </Box>
           </Stack>
         </Box>
       </Box>

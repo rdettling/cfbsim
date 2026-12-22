@@ -6,8 +6,9 @@ import GameSimWorkspace from './GameSimWorkspace';
 vi.mock('@mui/material/useMediaQuery', () => ({ default: vi.fn() }));
 
 const baseProps = {
-  onViewChange: vi.fn(),
+  onDetailChange: vi.fn(),
   field: <div>Field graphic</div>,
+  probability: <div>Win probability graphic</div>,
   drives: <div>Drive history</div>,
   coachPanel: <div>Coach panel</div>,
   situationLabel: '1st & 10 at OWN 25',
@@ -20,14 +21,14 @@ describe('GameSimWorkspace', () => {
     vi.mocked(useMediaQuery).mockReturnValue(false);
   });
 
-  it('shows the mobile tabs and opening Field panel state', () => {
+  it('shows the field and coaching controls before the mobile details tabs', () => {
     const markup = renderToStaticMarkup(
-      <GameSimWorkspace {...baseProps} activeView="field" />,
+      <GameSimWorkspace {...baseProps} activeDetail="probability" />,
     );
 
-    expect(markup).toContain('aria-label="Live simulation views"');
+    expect(markup).toContain('role="tablist"');
     expect(markup).toContain(
-      'id="live-sim-field-panel" role="tabpanel" aria-labelledby="live-sim-field-tab"',
+      'id="live-sim-probability-panel" role="tabpanel" aria-labelledby="live-sim-probability-tab"',
     );
     expect(markup).toContain(
       'id="live-sim-drives-panel" role="tabpanel" aria-labelledby="live-sim-drives-tab" hidden=""',
@@ -39,13 +40,16 @@ describe('GameSimWorkspace', () => {
     expect(markup).toContain('No plays yet');
     expect(markup).toContain('Drive 1');
     expect(markup).toContain('Coach panel');
+    expect(markup).not.toContain('live-sim-field-tab');
+    expect(markup.indexOf('Coach panel')).toBeLessThan(markup.indexOf('Win probability graphic'));
+    expect(markup.indexOf('Win probability graphic')).toBeLessThan(markup.indexOf('id="live-sim-drives-panel"'));
   });
 
   it('shows the current situation and previous play in the compact field status box', () => {
     const markup = renderToStaticMarkup(
       <GameSimWorkspace
         {...baseProps}
-        activeView="field"
+        activeDetail="probability"
         situationLabel="3rd & 4 at OPP 36"
         driveNumber={3}
         lastPlayText="Seven-yard completion"
@@ -58,13 +62,13 @@ describe('GameSimWorkspace', () => {
     expect(markup).toContain('Drive 3');
   });
 
-  it('selects the mobile Drives panel without showing the Field panel', () => {
+  it('switches the mobile details to Drives and keeps the field and coaching controls visible', () => {
     const markup = renderToStaticMarkup(
-      <GameSimWorkspace {...baseProps} activeView="drives" lastPlayText="Four-yard run" />,
+      <GameSimWorkspace {...baseProps} activeDetail="drives" lastPlayText="Four-yard run" />,
     );
 
     expect(markup).toContain(
-      'id="live-sim-field-panel" role="tabpanel" aria-labelledby="live-sim-field-tab" hidden=""',
+      'id="live-sim-probability-panel" role="tabpanel" aria-labelledby="live-sim-probability-tab" hidden=""',
     );
     expect(markup).toContain(
       'id="live-sim-drives-panel" role="tabpanel" aria-labelledby="live-sim-drives-tab"',
@@ -72,17 +76,19 @@ describe('GameSimWorkspace', () => {
     expect(markup).toContain('aria-label="Drive history" tabindex="0"');
     expect(markup).toContain('Drive history');
     expect(markup).toContain('aria-label="Coaching controls"');
+    expect(markup).toContain('id="live-sim-field-panel" role="region" aria-label="Field"');
     expect(markup).toContain('display:none');
   });
 
-  it('shows Field, Drives, and controls together without desktop tabs', () => {
+  it('shows Field, win probability, Drives, and controls together without desktop tabs', () => {
     vi.mocked(useMediaQuery).mockReturnValue(true);
     const markup = renderToStaticMarkup(
-      <GameSimWorkspace {...baseProps} activeView="field" />,
+      <GameSimWorkspace {...baseProps} activeDetail="probability" />,
     );
 
-    expect(markup).not.toContain('aria-label="Live simulation views"');
+    expect(markup).not.toContain('role="tablist"');
     expect(markup).toContain('id="live-sim-field-panel" role="region" aria-label="Field"');
+    expect(markup).toContain('id="live-sim-probability-panel" role="region" aria-label="Win probability"');
     expect(markup).toContain('id="live-sim-drives-panel" role="region" aria-label="Drives"');
     expect(markup).toContain('Field graphic');
     expect(markup).toContain('Drive history');
@@ -97,29 +103,12 @@ describe('GameSimWorkspace', () => {
     const markup = renderToStaticMarkup(
       <GameSimWorkspace
         {...baseProps}
-        activeView="field"
+        activeDetail="probability"
         drives={<div>No drives yet</div>}
       />,
     );
 
     expect(markup).toContain('role="region" aria-label="Drives"');
     expect(markup).toContain('No drives yet');
-  });
-
-  it('shows narrow controls only with Field, except for completed-game actions', () => {
-    const fieldMarkup = renderToStaticMarkup(
-      <GameSimWorkspace {...baseProps} activeView="field" />,
-    );
-    expect(fieldMarkup).toContain('display:block');
-
-    const drivesMarkup = renderToStaticMarkup(
-      <GameSimWorkspace {...baseProps} activeView="drives" />,
-    );
-    expect(drivesMarkup).toContain('display:none');
-
-    const completedMarkup = renderToStaticMarkup(
-      <GameSimWorkspace {...baseProps} activeView="drives" showCoachPanelOnDrives />,
-    );
-    expect(completedMarkup).toContain('display:block');
   });
 });

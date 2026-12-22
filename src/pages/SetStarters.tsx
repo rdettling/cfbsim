@@ -65,7 +65,7 @@ export default function SetStarters() {
             </Tabs>
             {group && <DepthChart key={position} group={group} saving={saving} onMove={(from, to) => void movePlayer(from, to)} />}
             <Typography variant="caption" color="text.secondary" sx={{ px: { xs: 1, sm: 2 }, py: 1, flexShrink: 0 }}>
-              Backups who haven’t used a redshirt will redshirt when you start the season.
+              Backups who haven’t used a redshirt will receive one during offseason roster progression.
             </Typography>
           </Paper>
         </Stack>

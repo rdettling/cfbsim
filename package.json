@@ -21,6 +21,8 @@
     "generate:sim-benchmark": "tsx scripts/generate_sim_benchmark.ts",
     "eval:sim": "tsx scripts/eval_sim.ts",
     "eval:box-scores": "tsx scripts/eval_box_scores.ts",
+    "eval:win-probability": "tsx scripts/eval_win_probability.ts",
+    "fit:win-probability": "tsx scripts/fit_win_probability.ts",
     "eval:sim-stability": "tsx scripts/eval_sim_stability.ts",
     "eval:season-balance": "tsx scripts/eval_season_balance.ts",
     "eval:rankings": "tsx scripts/eval_rankings.ts",

@@ -212,7 +212,7 @@ export const initializeRecruiting = async ({
     assertCurrentRosterState(league, players);
     const completedYear = league.info.currentYear - 1;
     const departing = players.filter(player =>
-      projectPlayerProgression(player, completedYear)?.status === 'departing',
+      projectPlayerProgression(player, completedYear).status === 'departing',
     );
     applyProgression(players, completedYear);
     const context = buildRecruitingContext(league.teams, players);

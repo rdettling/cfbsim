@@ -129,6 +129,19 @@ sequenceDiagram
     reads regulation labels, overtime periods, durations, tempo, charged-timeout
     separators, clock-event separators, conversion results, and exact overtime
     periods directly from persisted artifacts.
+  - Win probability starts at the stored pregame estimate. Each following
+    stored snap describes the game after the preceding play and any resulting
+    possession or period transition. The current runtime state supplies the
+    latest point while the live game is waiting for another snap. The final
+    point uses the winner and completed games rebuild the chart from their
+    saved play detail. Play, drive, and game shortcuts supply the same points.
+    Hovering, touching, or using the chart's keyboard controls reveals the
+    resolved play, down and distance, game clock, and post-play score and
+    win probability for both teams.
+  - Desktop keeps score and controls alongside the field, with win probability
+    and drives in the other column. Drives and overflowing coaching controls
+    have local scroll regions. Narrow windows keep the field and
+    coaching controls above a details panel with Win Probability and Drives tabs.
 - **Persistence timing**:
   - The framework-free session buffers interactive artifacts in memory. The
     hook commits them on game completion, not after every play.

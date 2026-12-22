@@ -37,8 +37,8 @@ the persisted preseason stage and year, then delegates to
 rivalries as fixed constraints, fills every team's 12-game schedule across 14
 regular-season weeks, and assigns home and away teams. Custom alignments must produce a complete
 schedule. The command recalculates team ratings and game odds from the final
-lineup. Game records, the detail reset, league state, and automatic redshirts
-commit together after revalidating the preseason schedule and lineup. The
+lineup. Game records, the detail reset, and league state commit together after
+revalidating the preseason schedule and lineup. The
 commit sets `scheduleBuilt` and `simInitialized` and enters `season`.
 
 `advanceWeeks()` requires an initialized season. The stage graph and

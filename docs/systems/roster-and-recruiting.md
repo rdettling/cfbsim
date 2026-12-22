@@ -147,23 +147,24 @@ for two oversignings, while the authoritative capacity rule permits four.
 Roster finalization and new-league creation select the highest-rated starters
 at each position. During Set Starters, the user may reorder any position on
 the depth chart. The position's first slots are starters. The remaining slots
-determine backup order and show redshirt eligibility. The command validates
+determine backup order. The command validates
 the season, position, previous order, and every player ID before saving the
 order and starter changes in one transaction.
 
-Start Season locks the lineup and assigns a redshirt to every backup who has
-never used one, on both user and AI teams. A redshirt counts toward the same
-80-player roster and holds the player's eligibility class and rating for that
-year. Returning redshirt freshmen are eligible for cuts. Protection applies
-to new signees and walk-ons.
+Start Season locks the lineup. At offseason progression, backups in the
+locked lineup on user and AI teams who have never redshirted use their
+redshirt for the completed season and keep their class and rating. Players
+with a prior redshirt advance or graduate normally. A redshirt counts toward
+the same 80-player roster. Returning redshirt freshmen are eligible for
+cuts. Protection applies to new signees and walk-ons.
 
 ## Progression
 
 Roster Progression is a read-only preview of departing seniors and returning
-players' next class and rating. Advancing calls `initializeRecruiting()`, which
+players' next class, redshirt status, and rating. Advancing calls `initializeRecruiting()`, which
 uses one transaction to:
 
-1. progress returning players;
+1. progress returning players and record new redshirts;
 2. remove departing seniors from active rosters;
 3. retain the required player identity and season history;
 4. generate the seeded prospect pool and team recruiting state;

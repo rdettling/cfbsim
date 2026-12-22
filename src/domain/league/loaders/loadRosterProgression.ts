@@ -49,8 +49,6 @@ export const loadRosterProgression = async () => {
 
   teamPlayers.forEach(player => {
     const projection = projectPlayerProgression(player, league.info.currentYear - 1);
-    if (!projection) return;
-
     if (projection.status === 'departing') {
       departing.push({
         id: player.id,
@@ -72,6 +70,7 @@ export const loadRosterProgression = async () => {
       currentClass: player.year,
       hasRedshirted: player.redshirtSeason !== null,
       projectedClass: projection.projectedClass,
+      projectedHasRedshirted: projection.redshirtSeason !== null,
       currentRating: player.rating,
       projectedRating: projection.projectedRating,
       ratingChange: projection.projectedRating - player.rating,

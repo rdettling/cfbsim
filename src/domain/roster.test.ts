@@ -30,6 +30,7 @@ describe('player progression projection', () => {
         status: 'returning',
         projectedClass,
         projectedRating,
+        redshirtSeason: null,
       });
     },
   );
@@ -41,12 +42,15 @@ describe('player progression projection', () => {
         year: 'fr',
         rating: 70,
         rating_so: 76,
+        starter: false,
       }),
       buildTestPlayer({
         id: 2,
         year: 'so',
         rating: 76,
         rating_jr: 82,
+        starter: false,
+        redshirtSeason: 2024,
       }),
       buildTestPlayer({
         id: 3,
@@ -64,19 +68,14 @@ describe('player progression projection', () => {
         starter: true,
       }),
     ];
-    const projections = players.map(projectPlayerProgression);
-
     applyProgression(players, 2025);
 
     expect(players[0]).toMatchObject({
-      year: projections[0]?.status === 'returning'
-        ? projections[0].projectedClass
-        : undefined,
-      rating: projections[0]?.status === 'returning'
-        ? projections[0].projectedRating
-        : undefined,
+      year: 'fr',
+      rating: 70,
+      redshirtSeason: 2025,
     });
-    expect(players[1]).toMatchObject({ year: 'jr', rating: 82 });
+    expect(players[1]).toMatchObject({ year: 'jr', rating: 82, redshirtSeason: 2024 });
     expect(players[2]).toMatchObject({ year: 'sr', rating: 88 });
     expect(players.some(player => player.id === 4)).toBe(false);
     expect(players.find(player => player.id === 5)).toMatchObject({

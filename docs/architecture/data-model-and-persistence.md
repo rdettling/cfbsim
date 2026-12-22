@@ -13,7 +13,7 @@ epoch for every authoritative persisted shape. The current epoch is 33.
 | `baseData` | string | cached source dataset |
 | `league` | `current` | required `LeagueState` |
 | `recruiting` | `current` | optional versioned `RecruitingState` |
-| `players` | player ID | current-roster `PlayerRecord`, including the season the player used their redshirt or null |
+| `players` | player ID | current-roster `PlayerRecord`, including the completed season the player used their redshirt or null |
 | `games` | game ID | `GameRecord` |
 | `gameDetails` | game ID | nested `GameDetailRecord` |
 | `newsItems` | deterministic news ID | durable `NewsItem` |

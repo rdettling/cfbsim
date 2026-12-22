@@ -30,7 +30,6 @@ import {
 } from './gameDetailValidation';
 import { assertCurrentSeasonMemory, assertSeasonMemoryReferences } from './seasonMemoryRepo';
 import { assertHistoricalIntegrity } from './historyRepo';
-import { assignSeasonRedshirts } from '../domain/roster';
 
 const abortTransaction = async (tx: { abort: () => void; done: Promise<unknown> }) => {
   try { tx.abort(); } catch { /* The failed request may already have aborted. */ }
@@ -75,10 +74,6 @@ export const commitSeasonInitialization = async ({
       players.some(player => player.starter !== starterIds.has(player.id))
     ) {
       throw new Error('Preseason changed while starting the season. Review your lineup and schedule, then try again.');
-    }
-    assignSeasonRedshirts(players, year);
-    for (const player of players) {
-      if (player.redshirtSeason === year) await tx.objectStore('players').put(player);
     }
     const detailStore = tx.objectStore('gameDetails');
     const detailKeys = await detailStore.index('year').getAllKeys(year);

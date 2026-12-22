@@ -4,16 +4,24 @@ import type { PlayerProgressionProjection } from '../types/roster';
 export const projectPlayerProgression = (
   player: PlayerRecord,
   completedYear: number,
-): PlayerProgressionProjection | null => {
-  if (player.redshirtSeason === completedYear) {
-    return { status: 'returning', projectedClass: player.year, projectedRating: player.rating };
+  allowRedshirt = true,
+): PlayerProgressionProjection => {
+  if (allowRedshirt && !player.starter && player.redshirtSeason === null) {
+    return {
+      status: 'returning',
+      projectedClass: player.year,
+      projectedRating: player.rating,
+      redshirtSeason: completedYear,
+    };
   }
+  const { redshirtSeason } = player;
   if (player.year === 'sr') return { status: 'departing' };
   if (player.year === 'fr') {
     return {
       status: 'returning',
       projectedClass: 'so',
       projectedRating: player.rating_so,
+      redshirtSeason,
     };
   }
   if (player.year === 'so') {
@@ -21,26 +29,25 @@ export const projectPlayerProgression = (
       status: 'returning',
       projectedClass: 'jr',
       projectedRating: player.rating_jr,
+      redshirtSeason,
     };
   }
   return {
     status: 'returning',
     projectedClass: 'sr',
     projectedRating: player.rating_sr,
+    redshirtSeason,
   };
 };
 
-export const assignSeasonRedshirts = (players: PlayerRecord[], year: number) => {
-  for (const player of players) {
-    if (!player.starter && player.redshirtSeason === null) player.redshirtSeason = year;
-  }
-};
-
-export const applyProgression = (players: PlayerRecord[], completedYear: number) => {
+export const applyProgression = (
+  players: PlayerRecord[],
+  completedYear: number,
+  allowRedshirt: (player: PlayerRecord) => boolean = () => true,
+) => {
   for (let index = players.length - 1; index >= 0; index -= 1) {
     const player = players[index];
-    const projection = projectPlayerProgression(player, completedYear);
-    if (!projection) continue;
+    const projection = projectPlayerProgression(player, completedYear, allowRedshirt(player));
     if (projection.status === 'departing') {
       players.splice(index, 1);
       continue;
@@ -48,5 +55,6 @@ export const applyProgression = (players: PlayerRecord[], completedYear: number)
 
     player.year = projection.projectedClass;
     player.rating = projection.projectedRating;
+    player.redshirtSeason = projection.redshirtSeason;
   }
 };

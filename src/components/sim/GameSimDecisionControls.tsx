@@ -1,6 +1,4 @@
-import DirectionsRunIcon from '@mui/icons-material/DirectionsRun';
-import SportsFootballIcon from '@mui/icons-material/SportsFootball';
-import { Box, Button, Stack, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
 import {
   CONCEPT_LABELS,
@@ -22,69 +20,49 @@ type GameSimDecisionControlsProps = {
   onDecision: (decision: SimulationDecision) => void;
 };
 
-const ChoiceGroup = ({
-  label,
-  ariaLabel,
-  icon,
-  children,
-  singleLine = false,
-  secondary = false,
-}: {
+const ChoiceGroup = ({ label, ariaLabel, layout, children }: {
   label: string;
   ariaLabel: string;
-  icon?: ReactNode;
+  layout: 'run' | 'pass' | 'defense' | 'kick';
   children: ReactNode;
-  singleLine?: boolean;
-  secondary?: boolean;
 }) => (
-  <Stack
-    spacing={{ xs: 0.6, lg: 0.35 }}
+  <Box
     role="group"
     aria-label={ariaLabel}
     sx={{
-      gridColumn: { lg: secondary ? '1 / -1' : 'auto' },
-      flexDirection: { lg: 'row' },
-      alignItems: { lg: 'center' },
-      gap: { lg: 0.5 },
+      gridArea: layout,
       minWidth: 0,
+      display: 'grid',
+      alignContent: 'start',
+      gap: 0.5,
+      ...(layout === 'kick' && {
+        gridTemplateColumns: { xs: 'auto minmax(0, 1fr)', lg: 'minmax(0, 1fr)' },
+        alignItems: 'center',
+        columnGap: 1,
+      }),
     }}
   >
-    <Typography
-      variant="caption"
-      sx={{ display: 'flex', alignItems: 'center', fontWeight: 700, color: 'text.secondary' }}
-    >
-      {icon}{label}
+    <Typography component="span" variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>
+      {label}
     </Typography>
-    <Stack
-      direction="row"
-      spacing={singleLine ? 0.5 : 0.75}
-      useFlexGap
-      sx={{
-        flex: { lg: 1 },
-        minWidth: 0,
-        flexWrap: singleLine ? 'nowrap' : 'wrap',
-        '& .MuiButton-root': {
-          minHeight: { lg: 30 },
-          py: { lg: 0.25 },
-          px: { lg: 0.75 },
-          lineHeight: { lg: 1.35 },
-        },
-        ...(singleLine && {
-          '& .MuiButton-root': {
-            minWidth: 0,
-            flex: '1 1 auto',
-            px: { xs: 0.65, lg: 0.5 },
-            minHeight: { lg: 30 },
-            py: { lg: 0.25 },
-            lineHeight: { lg: 1.35 },
-            whiteSpace: 'nowrap',
-          },
-        }),
-      }}
-    >
+    <Box sx={{
+      display: 'grid',
+      gap: 0.5,
+      gridTemplateColumns: {
+        xs: layout === 'run' ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))',
+        lg: {
+          run: 'repeat(3, minmax(0, 1fr))',
+          pass: '1fr minmax(max-content, 1.45fr) 1fr 1fr minmax(max-content, 1.35fr)',
+          defense: 'repeat(4, minmax(0, 1fr))',
+          kick: 'repeat(auto-fit, minmax(68px, 1fr))',
+        }[layout],
+      },
+      ...(layout === 'pass' && { '& > :last-child': { gridColumn: { xs: '1 / -1', lg: 'auto' } } }),
+      ...(layout === 'kick' && { '& > :only-child': { gridColumn: '1 / -1' } }),
+    }}>
       {children}
-    </Stack>
-  </Stack>
+    </Box>
+  </Box>
 );
 
 const GameSimDecisionControls = ({
@@ -96,153 +74,122 @@ const GameSimDecisionControls = ({
   const showDecisionHeading = !decisionPrompt || (isTry && decisionPrompt.side === 'defense');
 
   return (
-    <Box
-      component="section"
-      aria-label="Current decision"
-      sx={{
-        p: { xs: 1.25, sm: 1.5, lg: 1 },
-        borderBottom: '1px solid',
-        borderColor: 'divider',
-        backgroundColor: 'action.hover',
-      }}
-    >
-      <Stack
-        spacing={{ xs: 1.25, lg: 0 }}
+    <Box component="section" aria-label="Current decision" sx={{ p: 1.25 }}>
+    {showDecisionHeading && (
+      <Box>
+        <Typography variant="subtitle2" sx={{ mb: decisionPrompt ? 0.75 : 0 }}>
+          {decisionPrompt?.side === 'defense'
+            ? 'Defend the two-point try'
+            : 'No call required'}
+        </Typography>
+      </Box>
+    )}
+
+    {decisionPrompt?.side === 'offense' && (
+      <Box
+        aria-label="Offensive play calls"
         sx={{
-          display: { lg: 'grid' },
-          gridTemplateColumns: {
-            lg: showDecisionHeading
-              ? 'minmax(175px, 0.55fr) minmax(0, 2fr)'
-              : 'minmax(0, 1fr)',
-          },
-          alignItems: { lg: 'center' },
-          columnGap: { lg: 1.25 },
-          rowGap: { lg: 0.75 },
+          display: 'grid',
+          gridTemplateColumns: { xs: 'minmax(0, 1fr) minmax(0, 2fr)', lg: 'minmax(145px, 3fr) minmax(0, 6.5fr) minmax(90px, 2fr)' },
+          gridTemplateAreas: { xs: '"run pass" "kick kick"', lg: '"run pass kick"' },
+          gap: 1,
+          alignItems: 'start',
         }}
       >
-        {showDecisionHeading && (
-          <Box>
-            <Typography
-              variant="h6"
-              sx={{ fontSize: { lg: '1rem' }, lineHeight: { lg: 1.25 } }}
+        <ChoiceGroup
+          label="Run"
+          ariaLabel="Run play calls" layout="run"
+        >
+          {RUN_CONCEPTS.map(concept => (
+            <Button
+              key={concept}
+              variant="outlined"
+              size="small"
+              disabled={disabled}
+              onClick={() => onDecision(isTry
+                ? { kind: 'try_offense', concept }
+                : { kind: 'offense', concept })}
             >
-              {decisionPrompt?.side === 'defense'
-                ? 'Defend the two-point try'
-                : 'No call required'}
-            </Typography>
-          </Box>
-        )}
-
-        {decisionPrompt?.side === 'offense' && (
-          <Stack
-            spacing={{ xs: 1.1, lg: 0 }}
-            aria-label="Offensive play calls"
-            sx={{
-              display: { lg: 'grid' },
-              gridTemplateColumns: { lg: 'minmax(205px, 0.65fr) minmax(0, 1.35fr)' },
-              alignItems: { lg: 'end' },
-              gap: { lg: 0.75 },
-              minWidth: 0,
-            }}
+              {CONCEPT_LABELS[concept]}
+            </Button>
+          ))}
+        </ChoiceGroup>
+        <ChoiceGroup
+          label="Pass"
+          ariaLabel="Pass play calls" layout="pass"
+        >
+          {PASS_CONCEPTS.map(concept => (
+            <Button
+              key={concept}
+              variant="outlined"
+              size="small"
+              disabled={disabled}
+              onClick={() => onDecision(isTry
+                ? { kind: 'try_offense', concept }
+                : { kind: 'offense', concept })}
+            >
+              {CONCEPT_LABELS[concept]}
+            </Button>
+          ))}
+        </ChoiceGroup>
+        {!isTry && (
+          <ChoiceGroup
+            label="Kicking"
+            ariaLabel="Special teams calls"
+            layout="kick"
           >
-            <ChoiceGroup
-              label="Run"
-              ariaLabel="Run play calls"
-              icon={<DirectionsRunIcon sx={{ mr: 0.5, fontSize: 17 }} />}
-            >
-              {RUN_CONCEPTS.map(concept => (
-                <Button
-                  key={concept}
-                  variant="outlined"
-                  size="small"
-                  disabled={disabled}
-                  onClick={() => onDecision(isTry
-                    ? { kind: 'try_offense', concept }
-                    : { kind: 'offense', concept })}
-                >
-                  {CONCEPT_LABELS[concept]}
-                </Button>
-              ))}
-            </ChoiceGroup>
-            <ChoiceGroup
-              label="Pass"
-              ariaLabel="Pass play calls"
-              icon={<SportsFootballIcon sx={{ mr: 0.5, fontSize: 17 }} />}
-              singleLine
-            >
-              {PASS_CONCEPTS.map(concept => (
-                <Button
-                  key={concept}
-                  variant="outlined"
-                  size="small"
-                  disabled={disabled}
-                  onClick={() => onDecision(isTry
-                    ? { kind: 'try_offense', concept }
-                    : { kind: 'offense', concept })}
-                >
-                  {CONCEPT_LABELS[concept]}
-                </Button>
-              ))}
-            </ChoiceGroup>
-            {!isTry && (
-              <ChoiceGroup
-                label="Special teams"
-                ariaLabel="Special teams calls"
-                secondary
-              >
-                {decisionPrompt.down === 4 && (
-                  <Button
-                    variant="outlined"
-                    size="small"
-                    disabled={disabled}
-                    onClick={() => onDecision({ kind: 'special_teams', concept: 'punt' })}
-                  >
-                    Punt
-                  </Button>
-                )}
-                <Button
-                  variant="outlined"
-                  size="small"
-                  disabled={disabled}
-                  onClick={() => onDecision({ kind: 'special_teams', concept: 'field_goal' })}
-                >
-                  Field Goal
-                </Button>
-              </ChoiceGroup>
-            )}
-            {isTry && decisionPrompt.allowExtraPoint && (
-              <ChoiceGroup label="Kick" ariaLabel="Kick calls" secondary>
-                <Button
-                  variant="outlined"
-                  size="small"
-                  disabled={disabled}
-                  onClick={() => onDecision({ kind: 'try', attempt: 'extra_point' })}
-                >
-                  Kick Extra Point
-                </Button>
-              </ChoiceGroup>
-            )}
-          </Stack>
-        )}
-
-        {decisionPrompt?.side === 'defense' && (
-          <ChoiceGroup label="Defensive intent" ariaLabel="Defensive intent calls">
-            {DEFENSIVE_INTENTS.map(intent => (
+            {decisionPrompt.down === 4 && (
               <Button
-                key={intent}
                 variant="outlined"
                 size="small"
                 disabled={disabled}
-                onClick={() => onDecision(isTry
-                  ? { kind: 'try_defense', intent }
-                  : { kind: 'defense', intent })}
+                onClick={() => onDecision({ kind: 'special_teams', concept: 'punt' })}
               >
-                {DEFENSIVE_INTENT_LABELS[intent]}
+                Punt
               </Button>
-            ))}
+            )}
+            <Button
+              variant="outlined"
+              size="small"
+              disabled={disabled}
+              onClick={() => onDecision({ kind: 'special_teams', concept: 'field_goal' })}
+            >
+              Field Goal
+            </Button>
           </ChoiceGroup>
         )}
-      </Stack>
+        {isTry && decisionPrompt.allowExtraPoint && (
+          <ChoiceGroup label="Kick" ariaLabel="Kick calls" layout="kick">
+            <Button
+              variant="outlined"
+              size="small"
+              disabled={disabled}
+              onClick={() => onDecision({ kind: 'try', attempt: 'extra_point' })}
+            >
+              Kick Extra Point
+            </Button>
+          </ChoiceGroup>
+        )}
+      </Box>
+    )}
+
+    {decisionPrompt?.side === 'defense' && (
+      <ChoiceGroup label="Defensive intent" ariaLabel="Defensive intent calls" layout="defense">
+        {DEFENSIVE_INTENTS.map(intent => (
+          <Button
+            key={intent}
+            variant="outlined"
+            size="small"
+            disabled={disabled}
+            onClick={() => onDecision(isTry
+              ? { kind: 'try_defense', intent }
+              : { kind: 'defense', intent })}
+          >
+            {DEFENSIVE_INTENT_LABELS[intent]}
+          </Button>
+        ))}
+      </ChoiceGroup>
+    )}
     </Box>
   );
 };

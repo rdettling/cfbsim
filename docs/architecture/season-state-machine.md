@@ -55,11 +55,11 @@ uses `advanceWeeks` once the season is active.
   unfinished, and its atomic commit revalidates that invariant.
 - Preseason step changes validate the persisted year and source stage. Starter
   edits are guarded by Set Starters, and schedule edits are guarded by
-  Non-Conference Scheduling. `initializeSeason` atomically locks the lineup,
-  assigns redshirts, and persists season simulation data.
+  Non-Conference Scheduling. `initializeSeason` atomically locks the lineup
+  and persists season simulation data.
 - Realignment commits guard the exact persisted next-season configuration.
 - Progression and recruiting initialization are one transaction: player
-  progression, recruiting generation, and the stage update commit together.
+  progression (including redshirts), recruiting generation, and the stage update commit together.
 - Recruiting Summary to Roster Cuts requires a finalized same-year round-six
   aggregate, creates walk-ons inside the transaction, increments its version,
   and retains it.

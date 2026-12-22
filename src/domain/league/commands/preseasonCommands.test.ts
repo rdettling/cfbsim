@@ -467,7 +467,7 @@ describe('startNewLeague', () => {
     expect(returned?.players.map(player => player.id)).toEqual(playerIds);
     await initializeSeason(2025);
     await expect(changePreseasonStep('non_conference', 2025)).rejects.toThrow('preseason changed');
-    expect(await db.get('players', starter.id)).toMatchObject({ starter: false, redshirtSeason: 2025 });
+    expect(await db.get('players', starter.id)).toMatchObject({ starter: false, redshirtSeason: null });
     expect(await db.get('players', replacement.id)).toMatchObject({ starter: true, redshirtSeason: null });
 
     const league = (await db.get('league', 'current'))!.value;
@@ -479,8 +479,10 @@ describe('startNewLeague', () => {
     await db.put('league', { key: 'current', value: league });
     const projection = await loadRosterProgression();
     expect(projection.returning).toContainEqual(expect.objectContaining({
-      id: starter.id, projectedClass: 'sr', projectedRating: starter.rating,
+      id: starter.id, hasRedshirted: false, projectedClass: 'sr', projectedHasRedshirted: true,
+      projectedRating: starter.rating,
     }));
+    expect(await db.get('players', starter.id)).toMatchObject({ redshirtSeason: null });
     await initializeRecruiting({ expectedStage: 'progression', expectedYear: 2026, seed: 1 });
     expect(await db.get('players', starter.id)).toMatchObject({ year: 'sr', rating: starter.rating, redshirtSeason: 2025 });
   });

@@ -547,6 +547,6 @@ describe('game repository boundary', () => {
     });
     expect(await db.getAll('gameDetails')).toEqual([]);
     expect(await db.getAll('games')).toEqual([game()]);
-    expect(await db.getAll('players')).toEqual([starter, { ...backup, redshirtSeason: 2026 }]);
+    expect(await db.getAll('players')).toEqual([starter, backup]);
   });
 });

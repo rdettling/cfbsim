@@ -1,4 +1,4 @@
-import { isLeagueStage, isPreseasonStage } from '../constants/stages';
+import { isLeagueStage } from '../constants/stages';
 import { POSITION_ORDER, ROSTER } from '../domain/rosterConfig';
 import type { PlayerRecord } from '../types/db';
 import type {
@@ -473,10 +473,7 @@ const isCurrentPlayerRecord = (value: unknown): value is PlayerRecord =>
   (value.redshirtSeason === null || isIntegerAtLeast(value.redshirtSeason, 1));
 
 const hasValidRedshirt = (player: PlayerRecord, league: LeagueState) =>
-  player.redshirtSeason === null || player.redshirtSeason < league.info.currentYear || (
-    player.redshirtSeason === league.info.currentYear &&
-    !player.starter && !isPreseasonStage(league.info.stage)
-  );
+  player.redshirtSeason === null || player.redshirtSeason < league.info.currentYear;
 
 export function assertCurrentLeagueState(
   value: unknown,

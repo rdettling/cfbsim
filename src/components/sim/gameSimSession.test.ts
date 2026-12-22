@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TRY_FIELD_POSITION } from '../../domain/sim/conversions';
-import { hydrateGame } from '../../domain/sim/engine';
+import { buildDriveResponse, hydrateGame } from '../../domain/sim/engine';
 import { buildStartersCacheFromPlayers } from '../../domain/sim/statistics';
 import {
   createSeededRandom,
@@ -17,6 +17,7 @@ import {
   createGameSimSession,
   type GameSimSession,
 } from './gameSimSession';
+import { buildLiveWinProbability, currentWinProbabilitySnap } from './liveWinProbability';
 
 const buildFixture = () => {
   const teamA = buildTestTeam({
@@ -120,6 +121,17 @@ const prepareFourthDown = (session: GameSimSession, fieldPosition: number) => {
   state.yardsLeft = 1;
 };
 
+const probabilityTimeline = (session: GameSimSession) => {
+  const { context, complete } = session;
+  return buildLiveWinProbability(
+    context.simGame,
+    buildDriveResponse([...session.driveRecords], session.playRecords, context.teamsById),
+    context.record.winProbA,
+    currentWinProbabilitySnap(context),
+    complete,
+  );
+};
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -184,6 +196,7 @@ describe('interactive game simulation session', () => {
         return {
           drives: structuredClone(session.driveRecords),
           plays: structuredClone(session.playRecords),
+          probability: probabilityTimeline(session),
         };
       });
 
@@ -191,6 +204,14 @@ describe('interactive game simulation session', () => {
     const stepped = runDrive('play');
     expect(stepped).toEqual(batched);
     expect(batched.drives).toHaveLength(1);
+    expect(batched.probability).toHaveLength(batched.plays.length + 1);
+    expect(batched.probability[0].probabilityA).toBe(0.5);
+    expect(batched.probability.map(point => point.playText)).toEqual([
+      null, ...batched.plays.map(play => play.text),
+    ]);
+    expect(batched.probability.map(point => point.playHeader)).toEqual([
+      null, ...batched.plays.map(play => play.header),
+    ]);
     expect(batched.plays.map(play => play.id)).toEqual(
       [...batched.plays]
         .sort((left, right) => left.id - right.id)
@@ -240,6 +261,14 @@ describe('interactive game simulation session', () => {
     });
     expect(session.complete).toBe(true);
     expect(session.context.simGame.winner?.id).toBe(1);
+    expect(probabilityTimeline(session)[1]).toEqual({
+      clock: { period: 'regulation', quarter: 4, secondsLeft: 0 },
+      probabilityA: 1,
+      scoreA: 7,
+      scoreB: 0,
+      playHeader: result.plays[0].header,
+      playText: result.plays[0].text,
+    });
     expect(session.driveRecords).toHaveLength(1);
     expect(session.playRecords).toHaveLength(1);
     expect(() => advance(session, 'play')).toThrow(
@@ -307,5 +336,9 @@ describe('interactive game simulation session', () => {
       fieldPosition: TRY_FIELD_POSITION,
       down: 1,
     });
+    const points = probabilityTimeline(session);
+    expect(points[points.length - 1]).toMatchObject({ clock: { period: 'overtime', round: 3 } });
+    expect(points[points.length - 1].probabilityA).toBeGreaterThan(0.5);
+    expect(points[points.length - 1].probabilityA).toBeLessThan(0.6);
   });
 });

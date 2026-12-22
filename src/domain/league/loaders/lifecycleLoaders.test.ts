@@ -584,6 +584,7 @@ describe('lifecycle loaders', () => {
         pos: 'qb',
         rating: 70,
         rating_so: 75,
+        starter: false,
       }),
       buildTestPlayer({
         id: 4,
@@ -633,7 +634,11 @@ describe('lifecycle loaders', () => {
       expect.objectContaining({
         id: 3,
         position: 'qb',
-        ratingChange: 5,
+        currentClass: 'fr',
+        hasRedshirted: false,
+        projectedClass: 'fr',
+        projectedHasRedshirted: true,
+        ratingChange: 0,
       }),
     ]);
     expect(result.departing).toEqual([
@@ -647,9 +652,10 @@ describe('lifecycle loaders', () => {
     expect(result.summary).toEqual({
       returningPlayers: 4,
       departingSeniors: 1,
-      averageRatingChange: 5,
+      averageRatingChange: 4,
       maximumRatingChange: 6,
     });
+    expect(await db.getAll('players')).toEqual(players);
   });
 
   it('returns complete typed recruiting results', async () => {

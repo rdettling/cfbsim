@@ -22,6 +22,7 @@ import type {
   SimulationPhase,
 } from './gameSimTypes';
 import { buildGameSimViewModel } from './gameSimViewModel';
+import { buildLiveWinProbability, currentWinProbabilitySnap } from './liveWinProbability';
 
 const messageFromError = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback;
@@ -32,6 +33,7 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
   const [plays, setPlays] = useState<Play[]>([]);
   const [drives, setDrives] = useState<Drive[]>([]);
   const [gameData, setGameData] = useState<GameData | null>(null);
+  const [pregameWinProbabilityA, setPregameWinProbabilityA] = useState<number | null>(null);
   const [currentPlayIndex, setCurrentPlayIndex] = useState(0);
   const [decisionPrompt, setDecisionPrompt] =
     useState<SimulationDecisionPrompt | null>(null);
@@ -74,6 +76,7 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
     setPlays([]);
     setDrives([]);
     setGameData(null);
+    setPregameWinProbabilityA(null);
     setCurrentPlayIndex(0);
     setDecisionPrompt(null);
     setCoachingEnabled(false);
@@ -300,6 +303,7 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
         setPlays(persistedPlays);
         playsRef.current = persistedPlays;
         setGameData(response.game);
+        setPregameWinProbabilityA(response.pregameWinProbabilityA);
         setCurrentPlayIndex(Math.max(0, persistedPlays.length - 1));
         setCoachingEnabled(response.is_user_game);
         updatePhase('complete');
@@ -319,6 +323,7 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
       });
       setCoachingEnabled(response.is_user_game);
       setGameData(buildGameData(response.record, response.teamsById));
+      setPregameWinProbabilityA(response.record.winProbA);
       updateDecisionPrompt();
       if (phaseRef.current === 'preparing') updatePhase('ready');
     } catch (preparationError) {
@@ -346,6 +351,16 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
     gameData,
     context,
   });
+  const winProbabilityComplete = phase === 'complete' || sessionRef.current?.complete === true;
+  const winProbability = gameData && pregameWinProbabilityA !== null
+    ? buildLiveWinProbability(
+        gameData,
+        drives,
+        pregameWinProbabilityA,
+        context ? currentWinProbabilitySnap(context) : null,
+        winProbabilityComplete,
+      )
+    : [];
 
   return {
     state: {
@@ -354,6 +369,9 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
       plays,
       drives,
       gameData,
+      winProbability,
+      winProbabilityComplete,
+      userTeamId: context?.userTeamId ?? null,
       currentPlayIndex,
       isGameComplete: phase === 'complete',
       isPlaybackComplete: phase === 'complete',

@@ -338,6 +338,10 @@ describe('current league persistence boundary', () => {
       name: 'assigned to an unknown team',
       players: [buildTestPlayer({ teamId: 999 })],
     },
+    {
+      name: 'with a redshirt for the active season',
+      players: [buildTestPlayer({ starter: false, redshirtSeason: buildTestLeague('season').info.currentYear })],
+    },
   ])('rejects a $name roster without repairing it', async ({ players }) => {
     const league = buildTestLeague('season');
     const db = await getDb();

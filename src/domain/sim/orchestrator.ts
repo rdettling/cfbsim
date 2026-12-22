@@ -143,6 +143,7 @@ export type PreparedInteractiveLiveGameComplete = {
   status: 'complete';
   drives: Drive[];
   game: GameData;
+  pregameWinProbabilityA: number;
   is_user_game: boolean;
 };
 
@@ -180,6 +181,7 @@ export const prepareInteractiveLiveGame = async (gameId: number): Promise<Prepar
       status: 'complete',
       drives: buildDriveResponse(drives, plays, teamsById),
       game: buildGameData(record, teamsById),
+      pregameWinProbabilityA: record.winProbA,
       is_user_game: isUserGame,
     };
   }

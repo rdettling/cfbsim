@@ -81,8 +81,8 @@ const Roster = () => {
 
           {groups.length > 0 ? (
             <>
-              <RosterDesktopTable groups={groups} year={data.info.currentYear} />
-              <RosterMobileList groups={groups} year={data.info.currentYear} />
+              <RosterDesktopTable groups={groups} />
+              <RosterMobileList groups={groups} />
             </>
           ) : (
             <Paper variant="outlined" sx={{ p: 3, textAlign: 'center' }}>

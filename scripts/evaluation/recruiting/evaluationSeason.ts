@@ -18,7 +18,7 @@ import { buildCommittedFreshmen } from '../../../src/domain/recruiting/freshmen'
 import { generateProspectPool } from '../../../src/domain/recruiting/generation';
 import { createSeededRandom } from '../../../src/domain/utils/random';
 import { createTeamRecruitingStates } from '../../../src/domain/recruiting/state';
-import { assignEvaluationRedshirts, startSeniorQuarterback, type RedshirtPolicy } from './redshirts';
+import { canRedshirt, startSeniorQuarterback, type RedshirtPolicy } from './redshirts';
 import {
   assertStarters,
   buildClassScoreDistribution,
@@ -84,9 +84,8 @@ export const runRecruitingEvaluation = ({
     league.info.currentYear = year;
     const previousQuarterbackOverride = quarterbackOverride;
     const completedYear = year - 1;
-    if (redshirtPolicy) assignEvaluationRedshirts(players, completedYear, redshirtPolicy);
+    applyProgression(players, completedYear, player => redshirtPolicy !== undefined && canRedshirt(player, redshirtPolicy));
     const redshirtsByClass = countBy(players.filter(player => player.redshirtSeason === completedYear), player => player.year);
-    applyProgression(players, completedYear);
     const yearSeed = createSeededRandom(seed)
       .fork(`recruiting-year:${year}`)
       .int(0, 0xffff_ffff);

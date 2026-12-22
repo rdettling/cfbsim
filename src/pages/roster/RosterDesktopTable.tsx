@@ -5,7 +5,7 @@ import { DataTable } from '../../components/ui/DataTable';
 import { formatPlayerClass } from '../../domain/utils/playerClassLabel';
 import type { RosterViewProps } from './types';
 
-export const RosterDesktopTable = ({ groups, year }: RosterViewProps) => (
+export const RosterDesktopTable = ({ groups }: RosterViewProps) => (
   <DataTable ariaLabel="Team roster" minWidth={720}>
     <TableHead>
       <TableRow sx={{ bgcolor: 'background.default' }}>
@@ -61,7 +61,7 @@ export const RosterDesktopTable = ({ groups, year }: RosterViewProps) => (
                       color: 'text.secondary',
                     }}
                   >
-                    {player.redshirtSeason === year ? 'Redshirt' : 'Backup'}
+                    Backup
                   </Typography>
                 )}
               </TableCell>

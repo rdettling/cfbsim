@@ -119,8 +119,8 @@ export const ReturningPlayersPanel = ({ players, filtered }: ReturningPlayersPan
                   </TableCell>
                   <TableCell>{player.position.toUpperCase()}</TableCell>
                   <TableCell>
-                    {formatPlayerClass(player.currentClass, player.hasRedshirted, 'short')} →{' '}
-                    {formatPlayerClass(player.projectedClass, player.hasRedshirted, 'short')}
+                    {formatPlayerClass(player.currentClass, player.hasRedshirted)} →{' '}
+                    {formatPlayerClass(player.projectedClass, player.projectedHasRedshirted)}
                   </TableCell>
                   <TableCell>
                     {player.currentRating} → {player.projectedRating}
@@ -180,8 +180,8 @@ export const ReturningPlayersPanel = ({ players, filtered }: ReturningPlayersPan
                       display: 'block',
                     }}
                   >
-                    {player.position.toUpperCase()} · {formatPlayerClass(player.currentClass, player.hasRedshirted, 'short')} →{' '}
-                    {formatPlayerClass(player.projectedClass, player.hasRedshirted, 'short')}
+                    {player.position.toUpperCase()} · {formatPlayerClass(player.currentClass, player.hasRedshirted)} →{' '}
+                    {formatPlayerClass(player.projectedClass, player.projectedHasRedshirted)}
                   </Typography>
                 </Box>
                 <Box sx={{ textAlign: 'right', flexShrink: 0 }}>

@@ -3,7 +3,7 @@ import { Box, Chip, Link, Paper, Stack, Typography } from '@mui/material';
 import { formatPlayerClass } from '../../domain/utils/playerClassLabel';
 import type { RosterViewProps } from './types';
 
-export const RosterMobileList = ({ groups, year }: RosterViewProps) => (
+export const RosterMobileList = ({ groups }: RosterViewProps) => (
   <Stack
     component="section"
     aria-label="Team roster"
@@ -86,7 +86,7 @@ export const RosterMobileList = ({ groups, year }: RosterViewProps) => (
                   width: 46,
                 }}
               >
-                {player.redshirtSeason === year ? 'Redshirt' : 'Backup'}
+                Backup
               </Typography>
             )}
           </Stack>

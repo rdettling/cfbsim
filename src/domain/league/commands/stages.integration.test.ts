@@ -470,7 +470,7 @@ describe('offseason lifecycle integration', () => {
     expect(
       (await db.getAllFromIndex('players', 'teamId', entryTeam.id)).map(player => player.id),
     ).toEqual(entryPlayers.filter(player =>
-      player.year !== 'sr' || player.redshirtSeason === 2025,
+      player.year !== 'sr' || (!player.starter && player.redshirtSeason === null),
     ).map(player => player.id));
     await expect(
       advanceOffseasonStage('progression'),

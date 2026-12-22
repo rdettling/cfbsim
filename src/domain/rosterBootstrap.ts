@@ -7,7 +7,7 @@ import {
   RECRUIT_STAR_COUNTS,
   type RecruitStarCounts,
 } from './recruiting/config';
-import { applyProgression, assignSeasonRedshirts } from './roster';
+import { applyProgression } from './roster';
 import { ROSTER } from './rosterConfig';
 import { assignBootstrapClass } from './rosterBootstrapPool';
 import {
@@ -223,8 +223,7 @@ const prepareBootstrapRosters = ({
     const activeTeams = teams.filter(team => entryYear >= firstFullSeason.get(team.id)!);
     const activeIds = new Set(activeTeams.map(team => team.id));
     setStarters(activeTeams, players);
-    assignSeasonRedshirts(players.filter(player => activeIds.has(player.teamId)), entryYear);
-    applyProgression(players, entryYear);
+    applyProgression(players, entryYear, player => activeIds.has(player.teamId));
   }
   setStarters(teams, players);
   // Only players alive in the finalized roster consume persistent IDs.
@@ -274,7 +273,6 @@ export const prepareProgramEntryRostersFromData = ({
     random,
     starCounts,
   });
-  assignSeasonRedshirts(players, league.info.currentYear - 1);
   recalculateTeamStrengths(teams, players);
   return players;
 };

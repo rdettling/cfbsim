@@ -5,6 +5,7 @@ export type PlayerProgressionProjection =
       status: 'returning';
       projectedClass: PlayerRecord['year'];
       projectedRating: number;
+      redshirtSeason: PlayerRecord['redshirtSeason'];
     }
   | {
       status: 'departing';
@@ -18,6 +19,7 @@ export interface ReturningPlayerPreview {
   currentClass: PlayerRecord['year'];
   hasRedshirted: boolean;
   projectedClass: PlayerRecord['year'];
+  projectedHasRedshirted: boolean;
   currentRating: number;
   projectedRating: number;
   ratingChange: number;

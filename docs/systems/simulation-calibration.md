@@ -98,6 +98,48 @@ explosiveness, turnovers, downs, finishing, kicking, and score distribution.
 Structural incompleteness or invalid field position fails the command;
 calibration gaps remain diagnostic and do not replace any accepted evaluator.
 
+`npm run eval:win-probability -- --profile smoke` exports a CPU-simulated
+season for training and one for validation. The `iterate` profile exports five
+training seasons and keeps the same validation season for a given `--seed`.
+The starting seed always belongs to validation. Subsequent seeds belong to
+training. Reuse an existing export to compare models on the same games.
+
+Each run writes `summary.json` and `games.jsonl` to a fresh directory under
+`.artifacts/win-probability`, or under the directory passed to `--output`.
+The summary records counts, split seeds, and the reproduction command.
+Each JSON line represents one game and includes its pregame probability for
+team A, eventual winner, and ordered states. The first state is the opening
+snap. Each subsequent snap state reflects the score, clock, and possession
+after the preceding play and any resulting drive or period transition. Field
+position is measured from the offense's own goal line. Try states capture the
+score before the attempt. The final state records the result for charting and
+is excluded from model fitting and in-game calibration.
+
+Run `npm run fit:win-probability -- --input <path-to-games.jsonl>` to fit and
+compare the score-and-clock baseline and the full game-state model using that
+export. The opening point uses the stored pregame probability. Each fit writes `coefficients.json` with
+candidate weights ordered by feature name, `report.json` with held-out Brier
+score, log loss, and calibration bins, and `examples.html` with sample game
+curves. Reports break out regulation, the final five minutes within eight
+points, and overtime. The export's split assignments are used as-is.
+
+For more overtime coverage, run `eval:win-probability` with `--profile overtime`
+and a separate seed range. This simulates 30 training and 12 validation seasons
+and saves the games that reached overtime naturally. Pass that corpus to
+`fit:win-probability` via `--overtime-input` alongside the regular `--input`.
+The first two overtime rounds fit separate possession and reply models. From
+the third round, the model estimates conversion rates for the opening attempt
+and for each reply situation, then accounts for a repeated round after
+matching results. The report
+compares these predictions with the single overtime regression on the same
+held-out states and breaks them out by first possession, reply, and shootout.
+
+The browser uses the accepted coefficients in
+`src/domain/sim/winProbabilityCoefficients.json`. They come from the
+`iterate` corpus starting at seed `20260901` and the `overtime` corpus
+starting at seed `20261001`. Offline reports and the browser call the same
+predictor. The coefficients estimate outcomes under typical CPU play calling.
+
 `npm run eval:season-balance` is the authoritative full-season competitive-
 balance audit. It runs production roster generation, scheduling, game
 simulation, record updates, and Week 14 rankings through the shared offline
