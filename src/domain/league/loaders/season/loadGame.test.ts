@@ -118,6 +118,24 @@ describe('loadGame historical matchups', () => {
     });
   });
 
+  it.each([
+    { week: 4, userTeam: 'Alpha', winnerId: null, mode: 'play' },
+    { week: 4, userTeam: 'User State', winnerId: null, mode: 'watch' },
+    { week: 3, userTeam: 'Alpha', winnerId: null, mode: null },
+    { week: 4, userTeam: 'Alpha', winnerId: 1, mode: null },
+  ])('projects live mode $mode for league week $week and winner $winnerId', async ({
+    week, userTeam, winnerId, mode,
+  }) => {
+    const { league, players } = await vi.mocked(loadLeaguePlayersSnapshot)();
+    vi.mocked(loadLeaguePlayersSnapshot).mockResolvedValue({
+      league: { ...league, info: { ...league.info, currentWeek: week, team: userTeam } },
+      players,
+    });
+    vi.mocked(getGameById).mockResolvedValue({ ...targetGame, winnerId });
+
+    expect((await loadGame(targetGame.id)).liveSimMode).toBe(mode);
+  });
+
   it('does not load a static lookup when no indexed year predates the dynasty', async () => {
     const snapshot = await vi.mocked(loadLeaguePlayersSnapshot)();
     vi.mocked(loadLeaguePlayersSnapshot).mockResolvedValue({

@@ -22,7 +22,7 @@ import { buildSimMatchup } from '../../domain/utils/simMatchup';
 import GameSimCoachPanel from './GameSimCoachPanel';
 import GameSimHeader from './GameSimHeader';
 import GameSimWorkspace, { type GameSimDetail } from './GameSimWorkspace';
-import LiveWinProbabilityChart from './LiveWinProbabilityChart';
+import WinProbabilityChart from '../game/WinProbabilityChart';
 import { useGameSim } from './useGameSim';
 
 export type GameSimCloseOutcome = 'cancelled' | 'discarded' | 'completed';
@@ -248,7 +248,7 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
                 onDetailChange={setActiveDetail}
                 field={field}
                 probability={(
-                  <LiveWinProbabilityChart
+                  <WinProbabilityChart
                     points={state.winProbability}
                     team={focusIsTeamA ? game.teamA : game.teamB}
                     opponent={focusIsTeamA ? game.teamB : game.teamA}

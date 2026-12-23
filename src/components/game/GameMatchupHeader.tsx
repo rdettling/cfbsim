@@ -1,4 +1,5 @@
 import { Box, Paper, Stack, Typography } from '@mui/material';
+import type { ReactNode } from 'react';
 import type { Team } from '../../types/domain';
 import { TeamLink } from '../team/TeamLink';
 import { TeamLogo } from '../team/TeamLogo';
@@ -28,6 +29,7 @@ type MatchupHeaderBaseProps = {
 
 type PreviewMatchupHeaderProps = MatchupHeaderBaseProps & {
   mode: 'preview';
+  action?: ReactNode;
 };
 
 type ResultMatchupHeaderProps = MatchupHeaderBaseProps & {
@@ -38,185 +40,188 @@ type ResultMatchupHeaderProps = MatchupHeaderBaseProps & {
 export type GameMatchupHeaderProps = PreviewMatchupHeaderProps | ResultMatchupHeaderProps;
 
 type TeamIdentityProps = MatchupTeam & {
-  align: 'left' | 'right';
+  side: 'away' | 'home';
   onTeamClick: (name: string) => void;
 };
 
-const TeamIdentity = ({ team, rank, score, winner, align, onTeamClick }: TeamIdentityProps) => (
-  <Box
-    sx={{
-      display: 'grid',
-      gridTemplateColumns: {
-        xs: '72px minmax(0, 1fr) 52px',
-        md: align === 'right'
-          ? '52px minmax(0, 1fr) 72px'
-          : '72px minmax(0, 1fr) 52px',
-      },
-      gridTemplateAreas: {
-        xs: '"logo info score"',
-        md: align === 'right' ? '"score info logo"' : '"logo info score"',
-      },
-      alignItems: 'center',
-      gap: 1,
-      width: '100%',
-      minWidth: 0,
-    }}
-  >
+const TeamIdentity = ({ team, rank, score, winner, side, onTeamClick }: TeamIdentityProps) => {
+  const isHome = side === 'home';
+  const hasScore = score !== undefined;
+  const identityColumns = hasScore ? '40px minmax(0, 1fr) auto' : '40px minmax(0, 1fr)';
+  const homeColumns = hasScore ? 'auto minmax(0, 1fr) 40px' : 'minmax(0, 1fr) 40px';
+
+  return (
     <Box
       sx={{
-        gridArea: 'logo',
-        lineHeight: 0,
-        display: 'flex',
-        justifyContent: { xs: 'flex-start', md: align === 'right' ? 'flex-end' : 'flex-start' },
-      }}
-    >
-      <TeamLogo name={team.name} size={36} />
-    </Box>
-    <Box
-      sx={{
+        display: 'grid',
+        gridTemplateColumns: {
+          xs: identityColumns,
+          sm: isHome ? homeColumns : identityColumns,
+        },
+        gridTemplateAreas: {
+          xs: hasScore ? '"logo info score"' : '"logo info"',
+          sm: isHome ? (hasScore ? '"score info logo"' : '"info logo"') : undefined,
+        },
+        alignItems: 'center',
+        columnGap: { xs: 1, md: 1.5 },
         minWidth: 0,
-        gridArea: 'info',
-        textAlign: { xs: 'left', md: align },
       }}
     >
-      <Stack
-        direction="row"
-        spacing={0.6}
+      <Box
         sx={{
-          alignItems: 'baseline',
-          justifyContent: { xs: 'flex-start', md: align === 'right' ? 'flex-end' : 'flex-start' },
-          minWidth: 0,
+          gridArea: 'logo',
+          display: 'grid',
+          placeItems: 'center',
+          width: 40,
+          height: 40,
+          bgcolor: 'background.default',
+          borderRadius: 1,
+          '& img': { maxWidth: '85%', maxHeight: '85%', objectFit: 'contain' },
         }}
       >
-        <Typography
-          variant="body2"
-          sx={{ color: 'text.secondary', fontWeight: 600, flexShrink: 0 }}
-        >
-          {rank > 0 ? `#${rank}` : 'NR'}
-        </Typography>
-        <Box
+        <TeamLogo name={team.name} size={34} />
+      </Box>
+      <Box sx={{ gridArea: 'info', minWidth: 0, textAlign: { xs: 'left', sm: isHome ? 'right' : 'left' } }}>
+        <Stack
+          direction="row"
+          spacing={0.5}
           sx={{
-            minWidth: 0,
-            flex: { xs: 1, md: 'initial' },
+            alignItems: 'baseline',
+            justifyContent: { xs: 'flex-start', sm: isHome ? 'flex-end' : 'flex-start' },
             '& .MuiLink-root': {
               color: 'text.primary',
-              fontSize: '1.15rem',
-              fontWeight: winner ? 800 : 700,
-              lineHeight: 1.1,
+              fontSize: { xs: '1rem', md: '1.125rem' },
+              fontWeight: winner ? 800 : 600,
+              lineHeight: 1.2,
+              minWidth: 0,
+              overflowWrap: 'anywhere',
+              textAlign: { xs: 'left', sm: isHome ? 'right' : 'left' },
               textDecoration: 'none',
-              display: 'block',
-              maxWidth: '100%',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
               '&:hover': { textDecoration: 'underline' },
             },
           }}
         >
+          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, flexShrink: 0 }}>
+            {rank > 0 ? `#${rank}` : 'NR'}
+          </Typography>
           <TeamLink name={team.name} onTeamClick={onTeamClick} />
-        </Box>
-      </Stack>
-      <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
-        {team.record} · OVR {team.rating}
-      </Typography>
+        </Stack>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+          {team.record} · OVR {team.rating}
+        </Typography>
+      </Box>
+      {hasScore && (
+        <Typography
+          component="div"
+          variant="h5"
+          aria-label={`${team.name} score ${score}`}
+          sx={{
+            gridArea: 'score',
+            minWidth: '2ch',
+            textAlign: { xs: 'right', sm: isHome ? 'left' : 'right' },
+            color: winner ? 'text.primary' : 'text.secondary',
+            fontSize: { xs: '1.5rem', md: '2rem' },
+            fontWeight: winner ? 800 : 600,
+            lineHeight: 1,
+          }}
+        >
+          {score}
+        </Typography>
+      )}
     </Box>
-    <Box
-      sx={{
-        gridArea: 'score',
-        minHeight: 34,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: {
-          xs: 'flex-end',
-          md: align === 'right' ? 'flex-start' : 'flex-end',
-        },
-      }}
-    >
-      <Typography
-        variant="h5"
-        aria-label={typeof score === 'number' ? `${team.name} score ${score}` : undefined}
-        aria-hidden={typeof score !== 'number'}
-        sx={{
-          visibility: typeof score === 'number' ? 'visible' : 'hidden',
-          fontSize: { md: '2.125rem' },
-          fontWeight: winner ? 800 : 600,
-          lineHeight: 1,
-        }}
-      >
-        {score ?? '\u00a0'}
-      </Typography>
-    </Box>
-  </Box>
-);
+  );
+};
 
 export default function GameMatchupHeader(props: GameMatchupHeaderProps) {
   const { game, away, home, neutral, mode, onTeamClick } = props;
-  const isResult = mode === 'result';
+  const action = mode === 'preview' ? props.action : null;
   const venue = neutral
     ? formatNeutralSite(game.venue)
     : `${home.team.stadium} • ${home.team.city}, ${home.team.state}`;
-  const status = isResult
-    ? props.overtime > 1
-      ? `Final · ${props.overtime}OT`
-      : props.overtime === 1
-        ? 'Final · OT'
-        : 'Final'
-    : 'Scheduled';
+  const status = mode === 'preview' ? 'Scheduled' : 'Final';
+  const overtime = mode === 'result' && props.overtime > 0
+    ? ` · ${props.overtime > 1 ? props.overtime : ''}OT`
+    : '';
+  const teamColumns = 'repeat(2, minmax(0, 1fr))';
 
   return (
-    <Paper
-      component="header"
-      variant="outlined"
-      sx={{
-        p: { xs: 1.25, md: 1.5 },
-      }}
-    >
+    <Paper component="header" variant="outlined" sx={{ overflow: 'hidden' }}>
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'baseline',
+          gap: { xs: 0.5, sm: 1 },
+          px: { xs: 1.5, sm: 1.75 },
+          py: 0.875,
+          bgcolor: 'background.default',
+          borderBottom: 1,
+          borderColor: 'divider',
+        }}
+      >
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', minWidth: 0 }}>
+          <Typography
+            variant="overline"
+            color="text.secondary"
+            sx={{ flexShrink: 0, fontWeight: 600, lineHeight: 1.2 }}
+          >
+            {status}{overtime}
+          </Typography>
+          {game.label && (
+            <Typography component="h1" variant="subtitle1" sx={{ lineHeight: 1.2, fontWeight: 600 }}>
+              {game.label}
+            </Typography>
+          )}
+        </Stack>
+        <Typography variant="caption" color="text.secondary">
+          Week {game.weekPlayed} · {game.year} · {venue}
+        </Typography>
+      </Box>
+
       <Box
         sx={{
           display: 'grid',
           gridTemplateColumns: {
             xs: 'minmax(0, 1fr)',
-            md: 'minmax(0, 1fr) minmax(280px, 0.9fr) minmax(0, 1fr)',
+            sm: action ? 'minmax(0, 1fr) 136px minmax(0, 1fr)' : teamColumns,
+            md: action ? 'minmax(0, 1fr) 160px minmax(0, 1fr)' : teamColumns,
           },
           gridTemplateAreas: {
-            xs: '"context" "away" "home"',
-            md: '"away context home"',
+            xs: action ? '"away" "home" "action"' : '"away" "home"',
+            sm: action ? '"away action home"' : '"away home"',
           },
-          alignItems: 'center',
-          gap: { xs: 0.9, md: 2 },
+          alignItems: 'stretch',
         }}
       >
-        <Box sx={{ gridArea: 'away', minWidth: 0 }}>
-          <TeamIdentity {...away} align="left" onTeamClick={onTeamClick} />
+        <Box sx={{ gridArea: 'away', display: 'grid', alignItems: 'center', px: { xs: 1.5, sm: 1.75 }, py: 1.25 }}>
+          <TeamIdentity {...away} side="away" onTeamClick={onTeamClick} />
         </Box>
-
-        <Box sx={{ gridArea: 'context', textAlign: 'center', minWidth: 0 }}>
-          <Typography variant="overline" sx={{ color: 'text.secondary' }}>
-            {status}
-          </Typography>
-          {game.label && (
-            <Typography
-              component="h1"
-              variant="h6"
-              sx={{ mt: 0.1, lineHeight: 1.15 }}
-            >
-              {game.label}
-            </Typography>
-          )}
-          <Typography
-            variant="body2"
+        <Box
+          sx={theme => ({
+            gridArea: 'home',
+            display: 'grid',
+            alignItems: 'center',
+            px: { xs: 1.5, sm: 1.75 },
+            py: 1.25,
+            borderTop: { xs: `1px solid ${theme.palette.divider}`, sm: 0 },
+            borderLeft: { sm: action ? 0 : `1px solid ${theme.palette.divider}` },
+          })}
+        >
+          <TeamIdentity {...home} side="home" onTeamClick={onTeamClick} />
+        </Box>
+        {action && (
+          <Box
             sx={{
-              color: 'text.secondary',
-              mt: 0.35,
+              gridArea: 'action',
+              alignSelf: 'center',
+              px: { xs: 1.5, sm: 0 },
+              pb: { xs: 1.25, sm: 0 },
             }}
           >
-            Week {game.weekPlayed} · {game.year} · {venue}
-          </Typography>
-        </Box>
-
-        <Box sx={{ gridArea: 'home', minWidth: 0 }}>
-          <TeamIdentity {...home} align="right" onTeamClick={onTeamClick} />
-        </Box>
+            {action}
+          </Box>
+        )}
       </Box>
     </Paper>
   );

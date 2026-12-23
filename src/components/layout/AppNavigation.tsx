@@ -1,5 +1,6 @@
 import { Alert, Box, Snackbar } from '@mui/material';
 import { useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import GameSelectionModal from '../sim/GameSelectionModal';
 import GameSimModal from '../sim/GameSimModal';
@@ -28,20 +29,22 @@ import {
   type OffseasonAdvanceContext,
 } from './navigation';
 import { buildLeagueCalendarModel } from './leagueCalendar';
+import { LiveSimContext } from './LiveSimButton';
 
 export interface AppNavigationProps {
   data: AppNavigationData;
   offseasonAdvanceContext?: OffseasonAdvanceContext;
+  children: ReactNode;
 }
 
 const AppNavigation = ({
   data,
   offseasonAdvanceContext,
+  children,
 }: AppNavigationProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [gameSelectionOpen, setGameSelectionOpen] = useState(false);
-  const [liveSimOpen, setLiveSimOpen] = useState(false);
   const [selectedGameId, setSelectedGameId] = useState<number | null>(null);
   const [advancingTarget, setAdvancingTarget] = useState<string | null>(null);
   const [advanceError, setAdvanceError] = useState<string | null>(null);
@@ -66,12 +69,13 @@ const AppNavigation = ({
   );
   const currentPath = normalizePath(location.pathname);
   const teamAccent = data.team.colorPrimary || 'primary.main';
-  const navigationBusy = Boolean(advancingTarget) || gameSelectionOpen || liveSimOpen;
+  const navigationBusy = Boolean(advancingTarget) || gameSelectionOpen || selectedGameId !== null;
 
-  const handleOpenLiveSim = () => {
+  const handleOpenLiveSim = (gameId?: number) => {
     if (navigationActionLock.current) return;
     navigationActionLock.current = true;
-    setGameSelectionOpen(true);
+    if (gameId === undefined) setGameSelectionOpen(true);
+    else setSelectedGameId(gameId);
   };
 
   const handleGameSelectionClose = () => {
@@ -82,11 +86,9 @@ const AppNavigation = ({
   const handleGameSelect = (gameId: number) => {
     setGameSelectionOpen(false);
     setSelectedGameId(gameId);
-    setLiveSimOpen(true);
   };
 
   const handleLiveSimClose = (outcome: GameSimCloseOutcome) => {
-    setLiveSimOpen(false);
     setSelectedGameId(null);
     navigationActionLock.current = false;
     if (outcome === 'completed') {
@@ -199,7 +201,7 @@ const AppNavigation = ({
           model={model}
           currentPath={currentPath}
           calendar={calendar}
-          onLiveSim={handleOpenLiveSim}
+          onLiveSim={() => handleOpenLiveSim()}
           advancing={navigationBusy}
           advanceDisabled={data.advanceDisabled ?? false}
           onSelectOffseasonStage={handleSelectOffseasonStage}
@@ -214,7 +216,7 @@ const AppNavigation = ({
           model={model}
           currentPath={currentPath}
           calendar={calendar}
-          onLiveSim={handleOpenLiveSim}
+          onLiveSim={() => handleOpenLiveSim()}
           advancing={navigationBusy}
           advanceDisabled={data.advanceDisabled ?? false}
           onSelectOffseasonStage={handleSelectOffseasonStage}
@@ -226,13 +228,17 @@ const AppNavigation = ({
         />
       </Box>
 
+      <LiveSimContext.Provider value={{ open: handleOpenLiveSim, busy: navigationBusy }}>
+        {children}
+      </LiveSimContext.Provider>
+
       <GameSelectionModal
         open={gameSelectionOpen}
         onClose={handleGameSelectionClose}
         onGameSelect={handleGameSelect}
       />
       <GameSimModal
-        open={liveSimOpen}
+        open={selectedGameId !== null}
         onClose={handleLiveSimClose}
         gameId={selectedGameId}
       />

@@ -19,8 +19,13 @@ This allows one game to run interactively while the broader league state remains
 1. **Game selection**
 - `GameSelectionModal` calls `getGamesToLiveSim()`.
 - Domain prioritizes user-team game first, then sorts others by watchability.
-- Selection passes only the chosen game ID. Prepared domain data determines
-  whether coaching decisions are available.
+- The dashboard and eligible game previews can open the same live session
+  directly. The dashboard opens the picker on a bye if other games are
+  available.
+- The picker and direct actions use the same eligibility rule: an unplayed
+  game in the current week of the active season. Both entry points pass
+  only the game ID. Prepared domain data determines whether coaching decisions
+  are available.
 
 2. **Session start**
 - `useGameSim.start()` calls `prepareInteractiveLiveGame(gameId)`.
@@ -137,7 +142,14 @@ sequenceDiagram
     saved play detail. Play, drive, and game shortcuts supply the same points.
     Hovering, touching, or using the chart's keyboard controls reveals the
     resolved play, down and distance, game clock, and post-play score and
-    win probability for both teams.
+    win probability for both teams. Nearby plays are spaced horizontally for
+    individual selection, including plays that share a game clock time.
+  - Game results pair the recap with the same timeline and chart in Overview
+    when the saved game includes play-by-play. Stats and Box Score have their
+    own tabs when available. Desktop keeps drives beside the tabbed detail
+    and gives previous matchups the remaining height below pregame odds.
+    Narrow layouts put drives in a tab when available and group pregame odds
+    and previous matchups in Matchup.
   - Desktop keeps score and controls alongside the field, with win probability
     and drives in the other column. Drives and overflowing coaching controls
     have local scroll regions. Narrow windows keep the field and

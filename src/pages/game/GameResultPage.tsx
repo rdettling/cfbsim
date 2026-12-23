@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Box, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Box, Divider, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import DriveSummary from '../../components/game/DriveSummary';
 import GameMatchupHeader from '../../components/game/GameMatchupHeader';
+import WinProbabilityChart from '../../components/game/WinProbabilityChart';
 import { TeamInfoModal } from '../../components/team/TeamInfoModal';
+import { buildWinProbabilityTimeline } from '../../domain/sim/winProbabilityTimeline';
 import { resolveHomeAway, resolveTeamSide } from '../../domain/utils/gameDisplay';
 import { buildSimMatchup } from '../../domain/utils/simMatchup';
 import type { GamePageData } from '../../types/pages';
@@ -13,8 +15,8 @@ import { PreviousMatchupsPanel } from './game-shared/PreviousMatchupsPanel';
 import { GameContextPanel } from './game-shared/GameContextPanel';
 import { GamePanel, GameTabbedPanel, type GameTab } from './game-shared/GamePanel';
 
-type ResultRailTab = 'recap' | 'team-stats' | 'box-score';
-type ResultMobileTab = ResultRailTab | 'drives';
+type ResultDetailTab = 'overview' | 'team-stats' | 'box-score';
+type ResultMobileTab = ResultDetailTab | 'drives' | 'matchup';
 
 type GameResultPageProps = {
   data: GamePageData;
@@ -24,13 +26,9 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('lg'));
   const { game, drives, resultSummary } = data;
-  const defaultTab: ResultRailTab = game.story
-    ? 'recap'
-    : resultSummary
-      ? 'team-stats'
-      : 'recap';
-  const [railTab, setRailTab] = useState<ResultRailTab>(defaultTab);
-  const [mobileTab, setMobileTab] = useState<ResultMobileTab>(defaultTab);
+  const hasWinProbability = drives.some(drive => drive.plays.length > 0);
+  const [railTab, setRailTab] = useState<ResultDetailTab>('overview');
+  const [mobileTab, setMobileTab] = useState<ResultMobileTab>('overview');
   const [selectedTeam, setSelectedTeam] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const { home, away, neutral } = resolveHomeAway(game);
@@ -63,22 +61,17 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
       : resultSummary.boxScore.teamB
     : null;
 
-  const resultTabs: Array<GameTab<ResultRailTab>> = resultSummary
-    ? [
-        { value: 'recap', label: 'Recap' },
-        { value: 'team-stats', label: 'Team Stats' },
-        { value: 'box-score', label: 'Box Score' },
-      ]
-    : [{ value: 'recap', label: 'Recap' }];
+  const overviewTab = { value: 'overview', label: 'Overview' } as const;
+  const statsTabs = resultSummary ? [
+    { value: 'team-stats', label: 'Stats' },
+    { value: 'box-score', label: 'Box Score' },
+  ] as const : [];
+  const resultTabs: Array<GameTab<ResultDetailTab>> = [overviewTab, ...statsTabs];
   const mobileTabs: Array<GameTab<ResultMobileTab>> = [
-    { value: 'recap', label: 'Recap' },
-    { value: 'drives', label: 'Drives' },
-    ...(resultSummary
-      ? [
-          { value: 'team-stats' as const, label: 'Team Stats' },
-          { value: 'box-score' as const, label: 'Box Score' },
-        ]
-      : []),
+    overviewTab,
+    ...(drives.length > 0 ? [{ value: 'drives', label: 'Drives' }] as const : []),
+    ...statsTabs,
+    { value: 'matchup', label: 'Matchup' },
   ];
 
   const handleTeamClick = (teamName: string) => {
@@ -125,8 +118,39 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
     return <DriveSummary drives={drives} variant="page" matchup={matchup} embedded={embedded} />;
   };
 
-  const renderDetail = (tab: ResultRailTab) => {
-    if (tab === 'recap') return <GameRecap story={game.story} />;
+  const renderWinProbability = () => {
+    const focusIsTeamA = data.team.id !== game.teamB.id;
+    return (
+      <WinProbabilityChart
+        points={buildWinProbabilityTimeline(game, drives, game.winProbA, null, true)}
+        team={focusIsTeamA ? game.teamA : game.teamB}
+        opponent={focusIsTeamA ? game.teamB : game.teamA}
+        focusIsTeamA={focusIsTeamA}
+        maxPlotHeight="160px"
+        floatingReadout={isDesktop}
+        complete
+      />
+    );
+  };
+
+  const renderDetail = (tab: ResultDetailTab) => {
+    if (tab === 'overview') {
+      return (
+        <Stack spacing={1.5}>
+          <GameRecap story={game.story} />
+          {hasWinProbability && (
+            <>
+              <Divider />
+              <Box component="section" aria-label="Win probability">
+                <Typography component="h2" variant="subtitle2">Win Probability</Typography>
+                {renderWinProbability()}
+              </Box>
+            </>
+          )}
+          {!isDesktop && data.detailUnavailable && unavailableCopy}
+        </Stack>
+      );
+    }
     if (tab === 'team-stats') {
       return (
         <GameTeamComparison
@@ -145,6 +169,19 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
         homeBoxScore={homeBoxScore}
       />
     );
+  };
+
+  const renderMobileDetail = (tab: ResultMobileTab) => {
+    if (tab === 'drives') return renderDrives(true);
+    if (tab === 'matchup') {
+      return (
+        <Stack spacing={1.25}>
+          {context}
+          {data.previousMatchups.rows.length > 0 && previousMatchups}
+        </Stack>
+      );
+    }
+    return renderDetail(tab);
   };
 
   return (
@@ -188,7 +225,7 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
             sx={{
               display: 'grid',
               gridTemplateColumns:
-                'minmax(0, 1.2fr) minmax(320px, 0.95fr) minmax(300px, 0.85fr)',
+                'minmax(0, 1.1fr) minmax(320px, 1fr) minmax(340px, 0.95fr)',
               gap: 1.25,
               flex: 1,
               minHeight: 0,
@@ -208,18 +245,45 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
             </Box>
             <Box
               component="aside"
-              sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, minHeight: 0 }}
+              aria-label="Matchup"
+              sx={{
+                display: 'grid',
+                gridTemplateRows: 'auto minmax(0, 1fr)',
+                gap: 1.25,
+                minHeight: 0,
+              }}
             >
-              <Box sx={{ flexShrink: 0 }}>{context}</Box>
-              {data.previousMatchups.rows.length > 0 && (
-                <Box sx={{ flex: 1, minHeight: 0 }}>{previousMatchups}</Box>
-              )}
+              {context}
+              {data.previousMatchups.rows.length > 0 && previousMatchups}
             </Box>
           </Box>
         ) : (
-          <>
-            {context}
-            {data.previousMatchups.rows.length > 0 && previousMatchups}
+          <Box
+            sx={{
+              '& > section': {
+                bgcolor: 'transparent',
+                border: 0,
+                gap: 1.25,
+                overflow: 'visible',
+              },
+              '& > section > .MuiTabs-root': {
+                bgcolor: 'background.paper',
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: 1,
+                '& .MuiTab-root': {
+                  flex: '1 1 auto',
+                  minWidth: 0,
+                  px: 0.5,
+                  whiteSpace: 'nowrap',
+                  typography: 'caption',
+                  textTransform: 'none',
+                  fontWeight: 600,
+                },
+              },
+              '& > section > [role="tabpanel"]': { p: 0 },
+            }}
+          >
             <GameTabbedPanel
               tabs={mobileTabs}
               value={mobileTab}
@@ -227,9 +291,11 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
               ariaLabel="Game result sections"
               scrollable={false}
             >
-              {mobileTab === 'drives' ? renderDrives(true) : renderDetail(mobileTab)}
+              {mobileTab === 'matchup'
+                ? renderMobileDetail(mobileTab)
+                : <GamePanel>{renderMobileDetail(mobileTab)}</GamePanel>}
             </GameTabbedPanel>
-          </>
+          </Box>
         )}
       </Box>
 

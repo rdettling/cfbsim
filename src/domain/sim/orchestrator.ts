@@ -25,6 +25,7 @@ import {
 } from '../../db/simRepo';
 import { loadOddsContext } from '../odds';
 import { buildWatchability } from './games';
+import { canStartLiveGame } from './liveGameEligibility';
 import {
   simGame,
   buildDriveResponse,
@@ -98,12 +99,11 @@ export const completeRankingsForWeek = (
 export const getGamesToLiveSim = async () => {
   const league = await loadLeague();
   if (!league) throw new Error('No league found. Start a new game.');
-  const games = (await getGamesByWeek(league.info.currentWeek)).filter(
-    game => game.year === league.info.currentYear
+  const unplayed = (await getGamesByWeek(league.info.currentWeek)).filter(
+    game => canStartLiveGame(league, game),
   );
   const teamsById = new Map(league.teams.map(team => [team.id, team]));
 
-  const unplayed = games.filter(game => game.winnerId === null);
   unplayed.sort((a, b) => b.watchability - a.watchability);
 
   const userTeam = league.teams.find(team => team.name === league.info.team);
@@ -186,8 +186,8 @@ export const prepareInteractiveLiveGame = async (gameId: number): Promise<Prepar
     };
   }
 
-  if (league.info.stage !== 'season' || !league.scheduleBuilt || !league.simInitialized) {
-    throw new Error('Start the season before playing games.');
+  if (!canStartLiveGame(league, record)) {
+    throw new Error('Live simulation is available for unplayed games in the current week.');
   }
 
   const preRecordA = teamsById.get(record.teamAId)?.record ?? '';

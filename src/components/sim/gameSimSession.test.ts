@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TRY_FIELD_POSITION } from '../../domain/sim/conversions';
 import { buildDriveResponse, hydrateGame } from '../../domain/sim/engine';
 import { buildStartersCacheFromPlayers } from '../../domain/sim/statistics';
+import { buildWinProbabilityTimeline } from '../../domain/sim/winProbabilityTimeline';
 import {
   createSeededRandom,
   withSeededMathRandom,
@@ -17,7 +18,7 @@ import {
   createGameSimSession,
   type GameSimSession,
 } from './gameSimSession';
-import { buildLiveWinProbability, currentWinProbabilitySnap } from './liveWinProbability';
+import { currentWinProbabilitySnap } from './liveWinProbability';
 
 const buildFixture = () => {
   const teamA = buildTestTeam({
@@ -123,7 +124,7 @@ const prepareFourthDown = (session: GameSimSession, fieldPosition: number) => {
 
 const probabilityTimeline = (session: GameSimSession) => {
   const { context, complete } = session;
-  return buildLiveWinProbability(
+  return buildWinProbabilityTimeline(
     context.simGame,
     buildDriveResponse([...session.driveRecords], session.playRecords, context.teamsById),
     context.record.winProbA,

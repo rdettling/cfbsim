@@ -78,6 +78,7 @@ type GameTabbedPanelProps<T extends string> = {
   ariaLabel: string;
   children: ReactNode;
   scrollable?: boolean;
+  scrollableTabs?: boolean;
 };
 
 export const GameTabbedPanel = <T extends string>({
@@ -87,6 +88,7 @@ export const GameTabbedPanel = <T extends string>({
   ariaLabel,
   children,
   scrollable = true,
+  scrollableTabs = false,
 }: GameTabbedPanelProps<T>) => {
   const idPrefix = ariaLabel.toLowerCase().split(' ').join('-');
 
@@ -106,7 +108,8 @@ export const GameTabbedPanel = <T extends string>({
     <Tabs
       value={value}
       onChange={(_, next: T) => onChange(next)}
-      variant="fullWidth"
+      variant={scrollableTabs ? 'scrollable' : 'fullWidth'}
+      allowScrollButtonsMobile={scrollableTabs}
       selectionFollowsFocus
       aria-label={ariaLabel}
       sx={{

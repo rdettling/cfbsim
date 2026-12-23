@@ -38,42 +38,43 @@ const AppShell = ({
     <AppNavigation
       data={navigationData}
       offseasonAdvanceContext={offseasonAdvanceContext}
-    />
-    {containerMaxWidth !== false ? (
-      <Container
-        component="main"
-        maxWidth={containerMaxWidth}
-        sx={{
-          py: { xs: 2, md: 3 },
-          ...(desktopViewportConstrained && {
-            flex: { lg: 1 },
-            display: { lg: 'flex' },
-            flexDirection: { lg: 'column' },
-            minHeight: { lg: 0 },
-            overflow: { lg: 'hidden' },
-          }),
-        }}
-      >
-        {children}
-      </Container>
-    ) : (
-      <Box
-        component="main"
-        sx={{
-          px: { xs: 2, md: 3 },
-          py: { xs: 2, md: 3 },
-          ...(desktopViewportConstrained && {
-            flex: { lg: 1 },
-            display: { lg: 'flex' },
-            flexDirection: { lg: 'column' },
-            minHeight: { lg: 0 },
-            overflow: { lg: 'hidden' },
-          }),
-        }}
-      >
-        {children}
-      </Box>
-    )}
+    >
+      {containerMaxWidth !== false ? (
+        <Container
+          component="main"
+          maxWidth={containerMaxWidth}
+          sx={{
+            py: { xs: 2, md: 3 },
+            ...(desktopViewportConstrained && {
+              flex: { lg: 1 },
+              display: { lg: 'flex' },
+              flexDirection: { lg: 'column' },
+              minHeight: { lg: 0 },
+              overflow: { lg: 'hidden' },
+            }),
+          }}
+        >
+          {children}
+        </Container>
+      ) : (
+        <Box
+          component="main"
+          sx={{
+            px: { xs: 2, md: 3 },
+            py: { xs: 2, md: 3 },
+            ...(desktopViewportConstrained && {
+              flex: { lg: 1 },
+              display: { lg: 'flex' },
+              flexDirection: { lg: 'column' },
+              minHeight: { lg: 0 },
+              overflow: { lg: 'hidden' },
+            }),
+          }}
+        >
+          {children}
+        </Box>
+      )}
+    </AppNavigation>
   </Box>
 );
 

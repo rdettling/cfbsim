@@ -13,6 +13,7 @@ import {
 } from '../../../../db/baseData';
 import { loadLeaguePlayersSnapshot } from '../../../../db/leagueRepo';
 import { buildDriveResponse } from '../../../sim/engine';
+import { canStartLiveGame } from '../../../sim/liveGameEligibility';
 import {
   buildLastFiveGamesForTeam,
   buildTeamStatsAndRanks,
@@ -78,6 +79,9 @@ export const loadGame = async (gameId: number) => {
     ? (await getHistoricalGamesForTeam(teamA.name)).games
     : [];
   const userTeam = getUserTeam(league);
+  const liveSimMode: 'play' | 'watch' | null = canStartLiveGame(league, record)
+    ? (userTeam.id === teamA.id || userTeam.id === teamB.id ? 'play' : 'watch')
+    : null;
   const pregameGames = allGames.filter(
     game =>
       game.year === record.year &&
@@ -172,6 +176,7 @@ export const loadGame = async (gameId: number) => {
     team: userTeam,
     conferences: league.conferences,
     game,
+    liveSimMode,
     preview,
     resultSummary,
     drives,

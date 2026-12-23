@@ -1,7 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import {
   Box,
-  Chip,
   FormControl,
   InputLabel,
   MenuItem,
@@ -39,6 +38,7 @@ export const TeamHeader = ({
   const ranking = metrics?.ranking ?? team.ranking;
   const prestige = Math.min(Math.max(displayedMetrics.prestige, 0), 7);
   const hasControls = Boolean(teamSelector || controls);
+  const inlineMetrics = hasControls ? 'lg' : 'sm';
 
   return (
     <Paper
@@ -51,6 +51,7 @@ export const TeamHeader = ({
         py: 1.5,
         borderLeft: '3px solid',
         borderLeftColor: team.colorPrimary || 'primary.main',
+        flexShrink: 0,
       }}
     >
       <Stack
@@ -61,75 +62,84 @@ export const TeamHeader = ({
         }}
       >
         <Stack
-          direction="row"
-          spacing={1.5}
+          direction={{ xs: 'column', [inlineMetrics]: 'row' }}
+          spacing={{ xs: 1.25, [inlineMetrics]: 2 }}
           sx={{
-            alignItems: 'center',
-            minWidth: 0,
+            alignItems: { xs: 'stretch', [inlineMetrics]: 'center' },
+            justifyContent: 'space-between',
             flex: 1,
+            minWidth: 0,
           }}
         >
-          <Box sx={{ flexShrink: 0 }}>
-            <TeamLogo name={team.name} size={52} />
-          </Box>
-          <Box sx={{ minWidth: 0 }}>
-            <Typography
-              component="h1"
-              variant="h4"
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
+            <Box
               sx={{
-                fontSize: { xs: '1.45rem', sm: '1.7rem' },
-                fontWeight: 600,
-                lineHeight: 1.15,
+                width: { xs: 48, sm: 60 },
+                height: { xs: 48, sm: 60 },
+                display: 'grid',
+                placeItems: 'center',
+                flexShrink: 0,
+                bgcolor: 'background.default',
+                borderRadius: 1,
+                '& img': { maxWidth: '78%', maxHeight: '78%', objectFit: 'contain' },
               }}
             >
-              {ranking > 0 && `#${ranking} `}
-              {team.name} {team.mascot}
-            </Typography>
-            <Stack
-              direction="row"
-              spacing={0.75}
-              sx={{
-                alignItems: 'center',
-                mt: 0.75,
-                flexWrap: 'wrap',
-                rowGap: 0.75,
-              }}
-            >
+              <TeamLogo name={team.name} size={48} />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
               <Typography
-                variant="body2"
+                component="h1"
+                variant="h4"
                 sx={{
-                  color: 'text.secondary',
+                  fontSize: { xs: '1.4rem', sm: '1.7rem' },
+                  fontWeight: 600,
+                  lineHeight: 1.15,
+                  overflowWrap: 'anywhere',
                 }}
               >
-                Record{' '}
-                <Box component="span" sx={{ color: 'text.primary', fontWeight: 600 }}>
-                  {displayedMetrics.record}
-                </Box>
+                {ranking > 0 && `#${ranking} `}
+                {team.name} {team.mascot}
               </Typography>
-              {displayedMetrics.rating !== null && (
-                <Chip
-                  label={`Rating ${displayedMetrics.rating}`}
-                  size="small"
-                  variant="outlined"
-                />
-              )}
-              <Chip label={`Prestige ${prestige}/7`} size="small" variant="outlined" />
               {conferenceName && (
                 <Stack
                   direction="row"
-                  spacing={0.5}
-                  sx={{
-                    alignItems: 'center',
-                    color: 'text.secondary',
-                  }}
+                  spacing={0.75}
+                  sx={{ alignItems: 'center', color: 'text.secondary', mt: 0.5 }}
                 >
                   {conferenceName !== 'Independent' && (
-                    <ConferenceLogo name={conferenceName} size={22} />
+                    <ConferenceLogo name={conferenceName} size={18} />
                   )}
                   <Typography variant="body2">{conferenceName}</Typography>
                 </Stack>
               )}
-            </Stack>
+            </Box>
+          </Stack>
+
+          <Box
+            component="dl"
+            sx={{
+              display: 'grid',
+              gridAutoFlow: 'column',
+              gridAutoColumns: { xs: 'minmax(0, 1fr)', [inlineMetrics]: 'minmax(76px, auto)' },
+              flexShrink: 0,
+              m: 0,
+              pt: { xs: 1, [inlineMetrics]: 0 },
+              borderTop: { xs: 1, [inlineMetrics]: 0 },
+              borderColor: 'divider',
+              '& > div': {
+                px: { xs: 1, [inlineMetrics]: 1.75 },
+                borderLeft: 1,
+                borderColor: 'divider',
+              },
+              '& > div:first-of-type': { pl: 0, borderLeft: 0 },
+              '& > div:last-of-type': { pr: 0 },
+            }}
+          >
+            <TeamHeaderMetric label="Record" value={displayedMetrics.record} />
+            {displayedMetrics.rating !== null && (
+              <TeamHeaderMetric label="Rating" value={displayedMetrics.rating} />
+            )}
+            <TeamHeaderMetric label="Prestige" value={`${prestige}/7`} />
           </Box>
         </Stack>
 
@@ -169,3 +179,18 @@ export const TeamHeader = ({
     </Paper>
   );
 };
+
+const TeamHeaderMetric = ({ label, value }: { label: string; value: string | number }) => (
+  <Box>
+    <Typography component="dt" variant="caption" color="text.secondary">
+      {label}
+    </Typography>
+    <Typography
+      component="dd"
+      variant="subtitle1"
+      sx={{ m: 0, fontSize: { sm: '1.125rem' }, fontWeight: 600, lineHeight: 1.35 }}
+    >
+      {value}
+    </Typography>
+  </Box>
+);

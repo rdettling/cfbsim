@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Box, useMediaQuery, useTheme } from '@mui/material';
 import GameMatchupHeader from '../../components/game/GameMatchupHeader';
+import { LiveSimButton } from '../../components/layout/LiveSimButton';
 import { TeamInfoModal } from '../../components/team/TeamInfoModal';
 import { resolveHomeAway, resolveTeamSide } from '../../domain/utils/gameDisplay';
 import type { GamePageData } from '../../types/pages';
@@ -29,7 +30,7 @@ const GamePreviewPage = ({ data }: GamePreviewPageProps) => {
   const [mobileTab, setMobileTab] = useState<PreviewMobileTab>('matchup');
   const [selectedTeam, setSelectedTeam] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
-  const { game, preview } = data;
+  const { game, preview, liveSimMode } = data;
   const { home, away, neutral } = resolveHomeAway(game);
   const awaySide = resolveTeamSide(game, away.id);
   const homeSide = resolveTeamSide(game, home.id);
@@ -108,6 +109,9 @@ const GamePreviewPage = ({ data }: GamePreviewPageProps) => {
             neutral={neutral}
             mode="preview"
             onTeamClick={handleTeamClick}
+            action={liveSimMode
+              ? <LiveSimButton mode={liveSimMode} gameId={game.id} />
+              : undefined}
           />
         </Box>
 

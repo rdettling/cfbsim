@@ -5,6 +5,7 @@ import {
   prepareInteractiveLiveGame,
 } from '../../domain/sim/orchestrator';
 import { buildDriveUi, mapPlayRecord } from '../../domain/sim/ui';
+import { buildWinProbabilityTimeline } from '../../domain/sim/winProbabilityTimeline';
 import type { ClockTempo, DriveRecord, PlayRecord } from '../../types/db';
 import type { Drive, GameData, Play } from '../../types/game';
 import { resolveGameSimDecisionPrompt } from './gameSimDecision';
@@ -22,7 +23,7 @@ import type {
   SimulationPhase,
 } from './gameSimTypes';
 import { buildGameSimViewModel } from './gameSimViewModel';
-import { buildLiveWinProbability, currentWinProbabilitySnap } from './liveWinProbability';
+import { currentWinProbabilitySnap } from './liveWinProbability';
 
 const messageFromError = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback;
@@ -353,7 +354,7 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
   });
   const winProbabilityComplete = phase === 'complete' || sessionRef.current?.complete === true;
   const winProbability = gameData && pregameWinProbabilityA !== null
-    ? buildLiveWinProbability(
+    ? buildWinProbabilityTimeline(
         gameData,
         drives,
         pregameWinProbabilityA,

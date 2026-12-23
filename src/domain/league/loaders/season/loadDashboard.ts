@@ -10,10 +10,13 @@ import { getNewsByWeek } from '../../../../db/newsRepo';
 import { sortNewsItems } from '../../../news/ordering';
 import type { NewsItem } from '../../../../types/news';
 import { buildConferenceStandings } from '../../utils/standings';
+import { canStartLiveGame } from '../../../sim/liveGameEligibility';
 
 export interface DashboardPageResult extends LeagueNavigationData {
   prev_game: ScheduleGame | null;
   curr_game: ScheduleGame | null;
+  liveGameId: number | null;
+  hasLiveGames: boolean;
   confTeams: Team[];
   top_10: Team[];
   topStories: NewsItem[];
@@ -48,6 +51,7 @@ export const loadDashboard = async (): Promise<DashboardPageResult> => {
   const currentWeekIndex = Math.max(league.info.currentWeek - 1, 0);
   const prevGame = currentWeekIndex > 0 ? schedule[currentWeekIndex - 1] : null;
   const currGame = schedule[currentWeekIndex] ?? null;
+  const liveGames = games.filter(game => canStartLiveGame(league, game));
 
   const lastWeek = Math.max(league.info.currentWeek - 1, 1);
   const weekStories = await getNewsByWeek(league.info.currentYear, lastWeek);
@@ -62,6 +66,8 @@ export const loadDashboard = async (): Promise<DashboardPageResult> => {
     playoffTeams: league.settings.playoffTeams,
     prev_game: prevGame,
     curr_game: currGame,
+    liveGameId: liveGames.find(game => String(game.id) === currGame?.id)?.id ?? null,
+    hasLiveGames: liveGames.length > 0,
     team: userTeam,
     confTeams,
     top_10: top10,

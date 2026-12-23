@@ -21,6 +21,7 @@ describe('GameMatchupHeader', () => {
         home={{ team: home, rank: 4 }}
         neutral={false}
         mode="preview"
+        action={<button type="button">Watch Live</button>}
         onTeamClick={() => undefined}
       />,
     );
@@ -29,7 +30,8 @@ describe('GameMatchupHeader', () => {
     expect(markup).toContain('Away State');
     expect(markup).toContain('Home Tech');
     expect(markup).toContain('Rivalry Game');
-    expect(markup.match(/aria-hidden="true"/g)).toHaveLength(2);
+    expect(markup).toContain('Watch Live');
+    expect(markup).not.toMatch(/aria-label="[^"]+ score /);
   });
 
   it('shows overtime, scores, and stronger winner typography for a result', () => {
@@ -71,6 +73,6 @@ describe('GameMatchupHeader', () => {
 
     expect(markup).toContain('>Final<');
     expect(markup).toContain('A Very Long University Team Name');
-    expect(markup).toContain('text-overflow:ellipsis');
+    expect(markup).toContain('overflow-wrap:anywhere');
   });
 });

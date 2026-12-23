@@ -96,11 +96,6 @@ const GameSelectionModal = ({ open, onClose, onGameSelect }: GameSelectionModalP
     if (open) void loadGames();
   }, [loadGames, open]);
 
-  const handleGameSelect = (gameId: number) => {
-    onGameSelect(gameId);
-    onClose();
-  };
-
   return (
     <Dialog
       open={open}
@@ -221,7 +216,7 @@ const GameSelectionModal = ({ open, onClose, onGameSelect }: GameSelectionModalP
                   }}
                 >
                   <ListItemButton
-                    onClick={() => handleGameSelect(game.id)}
+                    onClick={() => onGameSelect(game.id)}
                     aria-label={`Simulate ${awayTeam.name} ${neutral ? 'versus' : 'at'} ${homeTeam.name}`}
                     sx={{ px: { xs: 1.5, sm: 2.5 }, py: 1.5 }}
                   >

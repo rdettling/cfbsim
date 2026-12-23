@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { LiveSimContext } from '../../components/layout/LiveSimButton';
 import { buildTestLeague, buildTestTeam } from '../../test/fixtures';
 import type { GamePageData } from '../../types/pages';
 import GamePreviewPage from './GamePreviewPage';
@@ -37,6 +38,7 @@ describe('GamePreviewPage', () => {
       playoffTeams: league.settings.playoffTeams,
       team: teamA,
       conferences: league.conferences,
+      liveSimMode: 'play',
       game: {
         id: 10,
         label: 'Regular Season',
@@ -89,7 +91,9 @@ describe('GamePreviewPage', () => {
 
     const markup = renderToStaticMarkup(
       <MemoryRouter>
-        <GamePreviewPage data={data} />
+        <LiveSimContext.Provider value={{ open: () => {}, busy: false }}>
+          <GamePreviewPage data={data} />
+        </LiveSimContext.Provider>
       </MemoryRouter>,
     );
 
@@ -97,6 +101,8 @@ describe('GamePreviewPage', () => {
     expect(markup).toContain('Series · Away State 1–0');
     expect(markup).toContain('href="/game/44"');
     expect(markup).toContain('Matchup');
+    expect(markup).toContain('Play Live');
+    expect(markup.indexOf('Play Live')).toBeLessThan(markup.indexOf('role="tablist"'));
     expect(markup).toContain('Top Starters');
     expect(markup).toContain('Recent Form');
     expect(markup.indexOf('Previous Matchups')).toBeLessThan(markup.indexOf('role="tablist"'));

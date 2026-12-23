@@ -57,6 +57,9 @@ const Dashboard = () => {
             <DashboardGamesPanel
               previousGame={data.prev_game}
               currentGame={data.curr_game}
+              liveGameId={data.liveGameId}
+              hasLiveGames={data.hasLiveGames}
+              teamName={data.team.name}
               onTeamClick={handleTeamClick}
             />
             <DashboardNewsPanel stories={data.topStories} />

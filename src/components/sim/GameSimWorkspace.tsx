@@ -212,7 +212,12 @@ const GameSimWorkspace = ({
             backgroundColor: 'background.paper',
           }}
         >
-          {probability}
+          <Box sx={{ px: 1.5, pt: 1.25, pb: 0.75 }}>
+            {isDesktop && (
+              <Typography component="h2" variant="subtitle2">Win probability</Typography>
+            )}
+            {probability}
+          </Box>
         </Box>
 
         <Box
