@@ -6,8 +6,8 @@ import {
 } from '../../domain/sim/orchestrator';
 import { buildDriveUi, mapPlayRecord } from '../../domain/sim/ui';
 import { buildWinProbabilityTimeline } from '../../domain/sim/winProbabilityTimeline';
-import type { ClockTempo, DriveRecord, PlayRecord } from '../../types/db';
-import type { Drive, GameData, Play } from '../../types/game';
+import type { ClockTempo } from '../../types/db';
+import type { Drive, GameData } from '../../types/game';
 import { resolveGameSimDecisionPrompt } from './gameSimDecision';
 import {
   advanceGameSimSession,
@@ -31,11 +31,9 @@ const messageFromError = (error: unknown, fallback: string) =>
 export const useGameSim = ({ gameId }: { gameId: number | null }) => {
   const [phase, setPhase] = useState<SimulationPhase>('idle');
   const [error, setError] = useState<SimulationError | null>(null);
-  const [plays, setPlays] = useState<Play[]>([]);
   const [drives, setDrives] = useState<Drive[]>([]);
   const [gameData, setGameData] = useState<GameData | null>(null);
   const [pregameWinProbabilityA, setPregameWinProbabilityA] = useState<number | null>(null);
-  const [currentPlayIndex, setCurrentPlayIndex] = useState(0);
   const [decisionPrompt, setDecisionPrompt] =
     useState<SimulationDecisionPrompt | null>(null);
   const [coachingEnabled, setCoachingEnabled] = useState(false);
@@ -46,8 +44,6 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
   const phaseRef = useRef<SimulationPhase>('idle');
   const actionLockedRef = useRef(false);
   const sessionTokenRef = useRef(0);
-  const playsRef = useRef<Play[]>([]);
-  const drivesRef = useRef<Map<number, Drive>>(new Map());
   const sessionRef = useRef<GameSimSession | null>(null);
   const selectedTempoRef = useRef<ClockTempo | 'auto'>('auto');
   const timeoutAfterPlayRef = useRef(false);
@@ -70,15 +66,11 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
   const getCurrentPhase = (): SimulationPhase => phaseRef.current;
 
   const clearSession = () => {
-    playsRef.current = [];
-    drivesRef.current = new Map();
     sessionRef.current = null;
     actionLockedRef.current = false;
-    setPlays([]);
     setDrives([]);
     setGameData(null);
     setPregameWinProbabilityA(null);
-    setCurrentPlayIndex(0);
     setDecisionPrompt(null);
     setCoachingEnabled(false);
     selectTempo('auto');
@@ -111,60 +103,12 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
     );
   };
 
-  const upsertDriveUi = (driveRecord: DriveRecord) => {
-    const context = sessionRef.current?.context;
-    if (!context) return null;
-    const existing = drivesRef.current.get(driveRecord.id);
-    if (existing) return existing;
-    const created = buildDriveUi(driveRecord, context.teamsById);
-    drivesRef.current.set(driveRecord.id, created);
-    return created;
-  };
-
-  const publishDrivePlays = (
-    driveRecord: DriveRecord,
-    newPlays: PlayRecord[],
-    driveComplete = false,
-  ) => {
-    const driveUi = upsertDriveUi(driveRecord);
-    if (!driveUi) return;
-
-    const mappedPlays = newPlays.map(mapPlayRecord);
-    driveUi.plays = [...driveUi.plays, ...mappedPlays];
-    driveUi.yards = driveUi.plays.reduce(
-      (sum, play) =>
-        sum + (play.call.kind === 'try' ? 0 : play.yardsGained),
-      0,
-    );
-
-    if (driveComplete) {
-      driveUi.result = driveRecord.result;
-      driveUi.points = driveRecord.points;
-      driveUi.scoreAAfter = driveRecord.scoreAAfter;
-      driveUi.scoreBAfter = driveRecord.scoreBAfter;
-    }
-
-    drivesRef.current.set(driveRecord.id, driveUi);
-    setDrives(
-      Array.from(drivesRef.current.values()).sort(
-        (a, b) => a.driveNum - b.driveNum,
-      ),
-    );
-
-    if (mappedPlays.length > 0) {
-      playsRef.current = [...playsRef.current, ...mappedPlays];
-      setPlays(playsRef.current);
-      setCurrentPlayIndex(playsRef.current.length - 1);
-    }
-  };
-
   const finishGame = async () => {
     const session = sessionRef.current;
     if (!session) throw new Error('Simulation context is unavailable.');
     const { context } = session;
 
     setDecisionPrompt(null);
-    setCurrentPlayIndex(playsRef.current.length);
     updatePhase('finalizing');
 
     try {
@@ -201,16 +145,26 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
     if (!session) throw new Error('Simulation context is unavailable.');
     const { context } = session;
 
+    const { scoreA, scoreB } = context.simGame;
+    const drive = { ...result.drive };
+    const mappedPlays = result.plays.map(mapPlayRecord);
     setGameData(previous =>
       previous
         ? {
             ...previous,
-            scoreA: context.simGame.scoreA,
-            scoreB: context.simGame.scoreB,
+            scoreA,
+            scoreB,
           }
         : previous,
     );
-    publishDrivePlays(result.drive, result.plays, result.driveComplete);
+    setDrives(previous => {
+      const lastDrive = previous[previous.length - 1];
+      if (lastDrive?.driveNum === drive.driveNum) {
+        const updatedDrive = buildDriveUi(drive, context.teamsById, [...lastDrive.plays, ...mappedPlays]);
+        return [...previous.slice(0, -1), updatedDrive];
+      }
+      return [...previous, buildDriveUi(drive, context.teamsById, mappedPlays)];
+    });
     armTimeoutAfterPlay(false);
 
     if (result.driveComplete) {
@@ -299,13 +253,9 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
       if (sessionToken !== sessionTokenRef.current) return;
 
       if (response.status === 'complete') {
-        const persistedPlays = response.drives.flatMap(drive => drive.plays);
         setDrives(response.drives);
-        setPlays(persistedPlays);
-        playsRef.current = persistedPlays;
         setGameData(response.game);
         setPregameWinProbabilityA(response.pregameWinProbabilityA);
-        setCurrentPlayIndex(Math.max(0, persistedPlays.length - 1));
         setCoachingEnabled(response.is_user_game);
         updatePhase('complete');
         return;
@@ -347,19 +297,17 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
   const context = sessionRef.current?.context ?? null;
   const viewModel = buildGameSimViewModel({
     phase,
-    plays,
-    currentPlayIndex,
-    gameData,
+    lastDrive: drives[drives.length - 1] ?? null,
     context,
   });
-  const winProbabilityComplete = phase === 'complete' || sessionRef.current?.complete === true;
+  const isSimulationComplete = phase === 'complete' || sessionRef.current?.complete === true;
   const winProbability = gameData && pregameWinProbabilityA !== null
     ? buildWinProbabilityTimeline(
         gameData,
         drives,
         pregameWinProbabilityA,
         context ? currentWinProbabilitySnap(context) : null,
-        winProbabilityComplete,
+        isSimulationComplete,
       )
     : [];
 
@@ -367,36 +315,26 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
     state: {
       phase,
       error,
-      plays,
       drives,
       gameData,
       winProbability,
-      winProbabilityComplete,
+      isSimulationComplete,
       userTeamId: context?.userTeamId ?? null,
-      currentPlayIndex,
       isGameComplete: phase === 'complete',
-      isPlaybackComplete: phase === 'complete',
-      isBusy: viewModel.isBusy,
       canClose: !viewModel.isBusy,
       hasProgress: (sessionRef.current?.playRecords.length ?? 0) > 0,
       coachingEnabled,
       decisionPrompt,
-      displayPlay: viewModel.displayPlay,
-      displayDrive: viewModel.displayDrive,
+      situation: viewModel.situation,
       isTeamAOnOffense: viewModel.isTeamAOnOffense,
       openingIsTeamA: context?.openingIsTeamA ?? true,
-      fieldPosition: viewModel.fieldPosition,
-      previousPlayYards: viewModel.previousPlayYards,
-      lastPlayText: viewModel.lastPlayText,
       quarter: viewModel.quarter,
       clockSecondsLeft: viewModel.clockSecondsLeft,
       inOvertime: viewModel.inOvertime,
       overtimeCount: viewModel.overtimeCount,
-      clockRunning: viewModel.clockRunning,
       timeoutsRemainingA: viewModel.timeoutsRemainingA,
       timeoutsRemainingB: viewModel.timeoutsRemainingB,
       userSide: viewModel.userSide,
-      userTimeoutsRemaining: viewModel.userTimeoutsRemaining,
       selectedTempo,
       timeoutAfterPlay,
       canUseTimeout: viewModel.canUseTimeout,

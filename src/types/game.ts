@@ -61,6 +61,23 @@ export interface GameData {
   scoreB: number;
 }
 
+export interface SimMatchup {
+  homeTeam: GameData['teamA'];
+  awayTeam: GameData['teamA'];
+  neutralSite: boolean;
+  homeScore: number;
+  awayScore: number;
+  awayIsTeamA: boolean;
+  isAwayOnOffense: boolean;
+  currentDriveNum: number | null;
+  quarter: number;
+  clockSecondsLeft: number;
+  inOvertime: boolean;
+  overtimeCount: number;
+  awayTimeoutsRemaining: number;
+  homeTimeoutsRemaining: number;
+}
+
 export interface PreviousMatchup {
   rowKey: string;
   source: 'simulated' | 'historical';

@@ -1,6 +1,58 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { buildTestPlayTiming } from '../../test/fixtures';
-import { CLOCK_EVENT_LABELS, formatPlayTiming } from './DriveSummary';
+import type { Drive, SimMatchup } from '../../types/game';
+import DriveSummary, { CLOCK_EVENT_LABELS, formatPlayTiming } from './DriveSummary';
+
+const liveMatchup: SimMatchup = {
+  homeTeam: { id: 1, name: 'Oklahoma', ranking: 0, record: '0-0' },
+  awayTeam: { id: 2, name: 'Alabama', ranking: 0, record: '0-0' },
+  neutralSite: false,
+  homeScore: 21,
+  awayScore: 14,
+  awayIsTeamA: false,
+  isAwayOnOffense: false,
+  currentDriveNum: 2,
+  quarter: 3,
+  clockSecondsLeft: 600,
+  inOvertime: false,
+  overtimeCount: 0,
+  awayTimeoutsRemaining: 3,
+  homeTimeoutsRemaining: 3,
+};
+
+const scoringDrive: Drive = {
+  driveNum: 0,
+  offense: 'Oklahoma',
+  defense: 'Alabama',
+  startingFP: 25,
+  result: 'touchdown',
+  points: 7,
+  plays: [],
+  scoreAAfter: 7,
+  scoreBAfter: 0,
+};
+
+describe('drive scores', () => {
+  it('keeps the last listed scoring drive at its recorded score when the active drive is absent', () => {
+    const markup = renderToStaticMarkup(
+      <DriveSummary drives={[scoringDrive]} variant="modal" matchup={liveMatchup} />,
+    );
+
+    expect(markup).toContain('>0-7<');
+    expect(markup).not.toContain('>14-21<');
+  });
+
+  it('uses the live score for the active drive while preserving earlier scores', () => {
+    const activeDrive = { ...scoringDrive, driveNum: 2, result: '', points: 0 };
+    const markup = renderToStaticMarkup(
+      <DriveSummary drives={[scoringDrive, activeDrive]} variant="modal" matchup={liveMatchup} />,
+    );
+
+    expect(markup).toContain('>0-7<');
+    expect(markup).toContain('>14-21<');
+  });
+});
 
 describe('drive timing presentation', () => {
   it('formats regulation and overtime timing without inference', () => {

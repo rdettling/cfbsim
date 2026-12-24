@@ -128,12 +128,17 @@ sequenceDiagram
 - **Shared core primitives**:
   - Interactive mode uses same underlying engine logic and artifacts as batch mode, reducing divergence.
 - **Derived UI state**:
-  - Hook computes `displayPlay`, `displayDrive`, possession side, field
-    position, quarter/clock, and overtime indicators from session state.
+  - The view model projects the field situation, possession side, clock, and
+    coaching eligibility from the session. The current situation is a
+    display record. Drive history contains only projected simulation artifacts
+    and uses the session's drive number to identify the active drive.
   - The score strip derives remaining timeouts from runtime state. Drive history
     reads regulation labels, overtime periods, durations, tempo, charged-timeout
     separators, clock-event separators, conversion results, and exact overtime
     periods directly from persisted artifacts.
+    The scoreboard keeps each team's score and timeouts together and shows
+    a football icon under the score of the team in possession.
+    Narrow scoreboards put the game clock and close action above the matchup.
   - Win probability starts at the stored pregame estimate. Each following
     stored snap describes the game after the preceding play and any resulting
     possession or period transition. The current runtime state supplies the
@@ -150,10 +155,15 @@ sequenceDiagram
     and gives previous matchups the remaining height below pregame odds.
     Narrow layouts put drives in a tab when available and group pregame odds
     and previous matchups in Matchup.
-  - Desktop keeps score and controls alongside the field, with win probability
-    and drives in the other column. Drives and overflowing coaching controls
+  - Desktop places the scoreboard above the field and coaching controls.
+    Win probability starts beside the scoreboard, with drives below it.
+    Drives and overflowing coaching controls
     have local scroll regions. Narrow windows keep the field and
     coaching controls above a details panel with Win Probability and Drives tabs.
+    The coaching panel starts with a shared toolbar for simulation shortcuts
+    and timeouts. The play-call area has the same height on offense and defense
+    and uses one or two rows based on available panel width. Offensive tempo
+    and eligible clock actions share the play-call header.
 - **Persistence timing**:
   - The framework-free session buffers interactive artifacts in memory. The
     hook commits them on game completion, not after every play.
@@ -186,6 +196,10 @@ sequenceDiagram
 - `src/components/sim/useGameSim.ts`
   - React state, serialized `advance('play' | 'drive' | 'game')`, incremental
     UI publication, preparation, and final persistence
+- `src/components/sim/gameSimViewModel.ts`
+  - field situation, clock, and coaching availability for the live UI
+- `src/components/sim/GameSimModal.tsx`
+  - dialog lifecycle and presentation wiring for the scoreboard, field, and controls
 - `src/components/sim/gameSimSession.ts`
   - in-memory session state, play/drive advancement, possession transitions,
     artifact buffering, and terminal result finalization

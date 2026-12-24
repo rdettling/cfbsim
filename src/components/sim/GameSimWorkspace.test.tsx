@@ -1,11 +1,10 @@
-import useMediaQuery from '@mui/material/useMediaQuery';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import GameSimWorkspace from './GameSimWorkspace';
 
-vi.mock('@mui/material/useMediaQuery', () => ({ default: vi.fn() }));
-
 const baseProps = {
+  isDesktop: false,
+  scoreboard: null,
   onDetailChange: vi.fn(),
   field: <div>Field graphic</div>,
   probability: <div>Win probability graphic</div>,
@@ -17,10 +16,6 @@ const baseProps = {
 };
 
 describe('GameSimWorkspace', () => {
-  beforeEach(() => {
-    vi.mocked(useMediaQuery).mockReturnValue(false);
-  });
-
   it('shows the field and coaching controls before the mobile details tabs', () => {
     const markup = renderToStaticMarkup(
       <GameSimWorkspace {...baseProps} activeDetail="probability" />,
@@ -80,10 +75,9 @@ describe('GameSimWorkspace', () => {
     expect(markup).toContain('display:none');
   });
 
-  it('shows Field, win probability, Drives, and controls together without desktop tabs', () => {
-    vi.mocked(useMediaQuery).mockReturnValue(true);
+  it('keeps the score above the field alongside the desktop details', () => {
     const markup = renderToStaticMarkup(
-      <GameSimWorkspace {...baseProps} activeDetail="probability" />,
+      <GameSimWorkspace {...baseProps} isDesktop scoreboard={<header>Scoreboard</header>} activeDetail="probability" />,
     );
 
     expect(markup).not.toContain('role="tablist"');
@@ -93,16 +87,18 @@ describe('GameSimWorkspace', () => {
     expect(markup).toContain('Field graphic');
     expect(markup).toContain('Drive history');
     expect(markup).toContain('Coach panel');
+    expect(markup).toContain('<header>Scoreboard</header>');
+    expect(markup.indexOf('<header>Scoreboard</header>')).toBeLessThan(markup.indexOf('Field graphic'));
     expect(markup).toContain('<h2');
-    expect(markup).toContain('>Drives</h2>');
+    expect(markup).not.toContain('>Drives</h2>');
     expect(markup).not.toContain('hidden=""');
   });
 
   it('keeps the empty drive state inside the labeled desktop rail', () => {
-    vi.mocked(useMediaQuery).mockReturnValue(true);
     const markup = renderToStaticMarkup(
       <GameSimWorkspace
         {...baseProps}
+        isDesktop
         activeDetail="probability"
         drives={<div>No drives yet</div>}
       />,

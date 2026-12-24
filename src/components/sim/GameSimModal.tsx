@@ -1,3 +1,4 @@
+import CloseIcon from '@mui/icons-material/Close';
 import {
   Alert,
   Box,
@@ -7,6 +8,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  IconButton,
   Stack,
   Typography,
   useMediaQuery,
@@ -16,8 +18,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DriveSummary from '../game/DriveSummary';
 import FootballField from '../game/FootballField';
-import { buildNextHeader } from '../../domain/sim/ui';
-import { resolveHomeAway } from '../../domain/utils/gameDisplay';
 import { buildSimMatchup } from '../../domain/utils/simMatchup';
 import GameSimCoachPanel from './GameSimCoachPanel';
 import GameSimHeader from './GameSimHeader';
@@ -37,6 +37,7 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
   const theme = useTheme();
   const navigate = useNavigate();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
+  const isDesktop = useMediaQuery(theme.breakpoints.up('lg'));
   const [activeDetail, setActiveDetail] = useState<GameSimDetail>('probability');
   const [discardOpen, setDiscardOpen] = useState(false);
   const { state, actions } = useGameSim({ gameId });
@@ -77,32 +78,46 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
   };
 
   const game = state.gameData;
-  const teams = game
-    ? resolveHomeAway({
-        teamA: game.teamA,
-        teamB: game.teamB,
-        homeTeamId: game.homeTeamId ?? null,
-        awayTeamId: game.awayTeamId ?? null,
-        neutralSite: game.neutralSite,
+  const matchup = game
+    ? buildSimMatchup(game, {
+        isTeamAOnOffense: state.isTeamAOnOffense,
+        currentDriveNum: state.isSimulationComplete ? null : state.situation.driveNum,
+        quarter: state.quarter,
+        clockSecondsLeft: state.clockSecondsLeft,
+        inOvertime: state.inOvertime,
+        overtimeCount: state.overtimeCount,
+        timeoutsRemainingA: state.timeoutsRemainingA,
+        timeoutsRemainingB: state.timeoutsRemainingB,
       })
     : null;
-  const matchup = game
-    ? buildSimMatchup(
-        game,
-        { scoreA: game.scoreA, scoreB: game.scoreB },
-        state.isTeamAOnOffense,
-        state.displayDrive?.driveNum ?? 0,
-        {
-          quarter: state.quarter,
-          clockSecondsLeft: state.clockSecondsLeft,
-          inOvertime: state.inOvertime,
-          overtimeCount: state.overtimeCount,
-          timeoutsRemainingA: state.timeoutsRemainingA,
-          timeoutsRemainingB: state.timeoutsRemainingB,
-        },
-      )
-    : null;
   const focusIsTeamA = game?.teamB.id !== state.userTeamId;
+  const closeButton = (
+    <IconButton
+      onClick={requestClose}
+      disabled={!state.canClose || state.error?.kind === 'finalization'}
+      aria-label="Close live simulation"
+      title="Close live simulation"
+      sx={{
+        width: 40,
+        height: 40,
+        ...(isDesktop && {
+          position: 'absolute',
+          top: 16,
+          right: 16,
+          zIndex: 1,
+        }),
+      }}
+    >
+      <CloseIcon fontSize="small" />
+    </IconButton>
+  );
+  const scoreboard = matchup && (
+    <GameSimHeader
+      matchup={matchup}
+      isComplete={state.isGameComplete}
+      closeAction={isDesktop ? null : closeButton}
+    />
+  );
 
   const errorActions =
     state.error?.kind === 'preparation' ? (
@@ -119,9 +134,7 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
     state.drives.length > 0 ? (
       <DriveSummary
         drives={state.drives}
-        currentPlayIndex={state.currentPlayIndex}
         variant="modal"
-        includeCurrentDrive
         matchup={matchup}
         embedded
       />
@@ -132,16 +145,16 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
     )
   ) : null;
 
-  const field = game && teams ? (
+  const field = matchup ? (
     <FootballField
-      currentYardLine={state.fieldPosition}
-      homeTeam={teams.home}
-      awayTeam={teams.away}
-      neutralSite={teams.neutral}
+      currentYardLine={state.situation.fieldPosition}
+      homeTeam={matchup.homeTeam}
+      awayTeam={matchup.awayTeam}
+      neutralSite={matchup.neutralSite}
       isOffenseLeftToRight={state.isTeamAOnOffense === state.openingIsTeamA}
-      down={state.displayPlay?.down ?? 1}
-      yardsToGo={state.displayPlay?.yardsLeft ?? 10}
-      previousPlayYards={state.previousPlayYards}
+      down={state.situation.down}
+      yardsToGo={state.situation.yardsLeft}
+      previousPlayYards={state.situation.previousPlayYards}
     />
   ) : null;
 
@@ -181,6 +194,7 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
         >
           Live simulation
         </DialogTitle>
+        {isDesktop && scoreboard && closeButton}
         <DialogContent
           sx={{
             p: { xs: 1, sm: 1.5, lg: 2 },
@@ -192,14 +206,8 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
             backgroundColor: 'background.default',
           }}
         >
-          {matchup ? (
-            <GameSimHeader
-              matchup={matchup}
-              isComplete={state.isPlaybackComplete}
-              canClose={state.canClose && state.error?.kind !== 'finalization'}
-              onClose={requestClose}
-            />
-          ) : (
+          {!isDesktop && scoreboard}
+          {!scoreboard && (
             <Box
               sx={{
                 minHeight: 72,
@@ -217,7 +225,10 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
           )}
 
           {state.error && (
-            <Alert severity="error" action={errorActions} sx={{ flexShrink: 0 }}>
+            <Alert severity="error" action={errorActions} sx={{
+              flexShrink: 0,
+              mr: { lg: scoreboard ? 5.5 : 0 },
+            }}>
               {state.error.kind === 'finalization'
                 ? 'The game finished, but its result could not be saved. Reload to reconcile with IndexedDB.'
                 : state.error.message}
@@ -244,6 +255,8 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
               }}
             >
               <GameSimWorkspace
+                isDesktop={isDesktop}
+                scoreboard={isDesktop ? scoreboard : null}
                 activeDetail={activeDetail}
                 onDetailChange={setActiveDetail}
                 field={field}
@@ -253,14 +266,13 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
                     team={focusIsTeamA ? game.teamA : game.teamB}
                     opponent={focusIsTeamA ? game.teamB : game.teamA}
                     focusIsTeamA={focusIsTeamA}
-                    complete={state.winProbabilityComplete}
+                    complete={state.isSimulationComplete}
                   />
                 )}
                 drives={drivesPanel}
-                situationLabel={state.displayPlay?.header
-                  ?? buildNextHeader(state.fieldPosition, 1, 10)}
-                driveNumber={(state.displayDrive?.driveNum ?? 0) + 1}
-                lastPlayText={state.lastPlayText}
+                situationLabel={state.situation.label}
+                driveNumber={(state.situation.driveNum ?? 0) + 1}
+                lastPlayText={state.situation.lastPlayText}
                 coachPanel={(
                   <GameSimCoachPanel
                     phase={state.phase}

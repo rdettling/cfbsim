@@ -22,7 +22,8 @@ export const mapPlayRecord = (play: PlayRecord): Play => ({
 
 export const buildDriveUi = (
   driveRecord: DriveRecord,
-  teamsById: Map<number, Team>
+  teamsById: Map<number, Team>,
+  plays: Play[],
 ): Drive => {
   const offense = teamsById.get(driveRecord.offenseId);
   const defense = teamsById.get(driveRecord.defenseId);
@@ -35,8 +36,11 @@ export const buildDriveUi = (
     points: driveRecord.points,
     scoreAAfter: driveRecord.scoreAAfter,
     scoreBAfter: driveRecord.scoreBAfter,
-    plays: [],
-    yards: 0,
+    plays,
+    yards: plays.reduce(
+      (sum, play) => sum + (play.call.kind === 'try' ? 0 : play.yardsGained),
+      0,
+    ),
   };
 };
 

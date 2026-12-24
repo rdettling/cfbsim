@@ -34,12 +34,7 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
   const { home, away, neutral } = resolveHomeAway(game);
   const awaySide = resolveTeamSide(game, away.id);
   const homeSide = resolveTeamSide(game, home.id);
-  const matchup = buildSimMatchup(
-    game,
-    { scoreA: game.scoreA, scoreB: game.scoreB },
-    false,
-    0,
-  );
+  const matchup = buildSimMatchup(game);
   const awaySummary = resultSummary
     ? away.id === game.teamA.id
       ? resultSummary.teamA

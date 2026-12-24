@@ -170,15 +170,33 @@ describe('GameSimCoachPanel', () => {
     expect(markup).not.toContain('Choose how much of the game to simulate.');
   });
 
-  it('preserves the stacked mobile section order in the shared markup', () => {
-    const markup = renderToStaticMarkup(<GameSimCoachPanel {...baseProps} />);
+  it.each(['offense', 'defense'] as const)('puts shared actions before %s calls', side => {
+    const markup = renderToStaticMarkup(
+      <GameSimCoachPanel
+        {...baseProps}
+        decisionPrompt={{ ...prompt, side }}
+        managementSide={side}
+        canShowSpike={side === 'offense'}
+        canShowKneel={side === 'offense'}
+      />,
+    );
 
-    expect(markup.indexOf('aria-label="Current decision"')).toBeLessThan(
-      markup.indexOf('aria-label="Game management"'),
-    );
-    expect(markup.indexOf('aria-label="Game management"')).toBeLessThan(
-      markup.indexOf('aria-label="Simulation shortcuts"'),
-    );
+    const shortcuts = markup.indexOf('aria-label="Simulation shortcuts"');
+    const timeout = markup.indexOf('aria-label="Timeout after play"');
+    const decision = markup.indexOf('aria-label="Current decision"');
+    expect(shortcuts).toBeGreaterThanOrEqual(0);
+    expect(timeout).toBeGreaterThan(shortcuts);
+    expect(decision).toBeGreaterThan(timeout);
+    if (side === 'offense') {
+      const tempo = markup.indexOf('aria-label="Offensive tempo"');
+      const clock = markup.indexOf('aria-label="Clock action calls"');
+      const run = markup.indexOf('aria-label="Run play calls"');
+      expect(tempo).toBeGreaterThan(decision);
+      expect(clock).toBeGreaterThan(tempo);
+      expect(run).toBeGreaterThan(clock);
+    } else {
+      expect(markup).not.toContain('aria-label="Offensive tempo"');
+    }
   });
 
   it('replaces inactive commands with the completed-game summary', () => {

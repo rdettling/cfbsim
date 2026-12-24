@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildTestTeam } from '../../test/fixtures';
-import type { GameData } from '../../types/game';
+import {
+  buildTestPlayCall,
+  buildTestPlayParticipants,
+  buildTestPlayTiming,
+  buildTestTeam,
+} from '../../test/fixtures';
+import type { Drive } from '../../types/game';
 import type { InteractiveDriveState, SimGame } from '../../types/sim';
 import { buildGameSimViewModel } from './gameSimViewModel';
 
@@ -22,16 +27,30 @@ const buildGame = (overrides: Partial<SimGame> = {}) => ({
   ...overrides,
 }) as SimGame;
 
-const gameData: GameData = {
-  id: 7,
-  base_label: 'Regular Season',
-  story: null,
-  neutralSite: false,
-  venue: null,
-  teamA: { id: teamA.id, name: teamA.name, ranking: 5, record: teamA.record },
-  teamB: { id: teamB.id, name: teamB.name, ranking: 12, record: teamB.record },
-  scoreA: 21,
-  scoreB: 14,
+const recordedDrive: Drive = {
+  driveNum: 0,
+  offense: teamA.name,
+  defense: teamB.name,
+  startingFP: 25,
+  result: 'Punt',
+  points: 0,
+  plays: [{
+    id: 99,
+    driveId: 7000,
+    down: 1,
+    yardsLeft: 10,
+    startingFP: 25,
+    playType: 'run',
+    yardsGained: 7,
+    text: 'Seven-yard run',
+    header: '1st & 10 at OWN 25',
+    result: 'gain',
+    scoreA: 21,
+    scoreB: 14,
+    call: buildTestPlayCall(),
+    participants: buildTestPlayParticipants(),
+    timing: buildTestPlayTiming(),
+  }],
 };
 
 const driveState = (
@@ -64,9 +83,7 @@ const input = (
   overrides: Partial<Parameters<typeof buildGameSimViewModel>[0]> = {},
 ): Parameters<typeof buildGameSimViewModel>[0] => ({
   phase: 'ready',
-  plays: [],
-  currentPlayIndex: 0,
-  gameData,
+  lastDrive: null,
   context: {
     simGame: buildGame(),
     userTeamId: teamA.id,
@@ -82,35 +99,48 @@ describe('game simulation view model', () => {
   it('builds active-play, possession, field, and management state', () => {
     const view = buildGameSimViewModel(input());
 
-    expect(view.displayPlay).toMatchObject({
+    expect(view.situation).toEqual({
       down: 2,
       yardsLeft: 6,
-      startingFP: 42,
-      header: '2nd & 6 at OWN 42',
+      fieldPosition: 42,
+      label: '2nd & 6 at OWN 42',
+      driveNum: 0,
+      previousPlayYards: 0,
+      lastPlayText: '',
     });
-    expect(view.displayDrive).toMatchObject({ offense: 'Alpha', defense: 'Beta' });
     expect(view.isTeamAOnOffense).toBe(true);
-    expect(view.fieldPosition).toBe(42);
     expect(view.userSide).toBe('offense');
-    expect(view.userTimeoutsRemaining).toBe(2);
     expect(view.canUseTimeout).toBe(true);
     expect(view.canShowSpike).toBe(true);
     expect(view.canShowKneel).toBe(true);
   });
 
   it('reports the latest play yardage only while that drive remains active', () => {
-    const latestPlay = {
-      ...buildGameSimViewModel(input()).displayPlay!,
-      id: 99,
-      driveId: 7000,
-      yardsGained: 7,
-      text: 'Seven-yard run',
+    const finishedDrive = {
+      ...recordedDrive,
+      plays: recordedDrive.plays.map(play => ({ ...play, driveId: 6999 })),
     };
 
-    expect(buildGameSimViewModel(input({ plays: [latestPlay] })).previousPlayYards).toBe(7);
-    expect(buildGameSimViewModel(input({
-      plays: [{ ...latestPlay, driveId: 6999 }],
-    })).previousPlayYards).toBe(0);
+    expect(buildGameSimViewModel(input({ lastDrive: recordedDrive })).situation.previousPlayYards).toBe(7);
+    expect(buildGameSimViewModel(input({ lastDrive: finishedDrive })).situation.previousPlayYards).toBe(0);
+  });
+
+  it('uses the saved drive and its last play for a completed replay', () => {
+    const view = buildGameSimViewModel(input({
+      phase: 'complete',
+      context: null,
+      lastDrive: { ...recordedDrive, driveNum: 12 },
+    }));
+
+    expect(view.situation).toEqual({
+      down: 1,
+      yardsLeft: 10,
+      fieldPosition: 25,
+      label: '1st & 10 at OWN 25',
+      driveNum: 12,
+      previousPlayYards: 0,
+      lastPlayText: 'Seven-yard run',
+    });
   });
 
   it('derives defensive management without offensive clock actions', () => {
@@ -126,7 +156,6 @@ describe('game simulation view model', () => {
     }));
 
     expect(view.userSide).toBe('defense');
-    expect(view.userTimeoutsRemaining).toBe(1);
     expect(view.canUseTimeout).toBe(true);
     expect(view.canShowSpike).toBe(false);
     expect(view.canShowKneel).toBe(false);
@@ -149,7 +178,7 @@ describe('game simulation view model', () => {
       },
     }));
 
-    expect(view.displayPlay?.header).toBe('Try');
+    expect(view.situation.label).toBe('Try');
     expect(view.userSide).toBeNull();
     expect(view.canUseTimeout).toBe(false);
     expect(view.canShowSpike).toBe(false);

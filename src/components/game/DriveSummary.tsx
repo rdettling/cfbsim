@@ -13,8 +13,7 @@ import {
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { TeamLogo } from '../team/TeamLogo';
-import type { DriveSummaryProps } from '../../types/components';
-import type { Drive } from '../../types/game';
+import type { Drive, SimMatchup } from '../../types/game';
 import type { PlayTiming, RegulationClockEvent } from '../../types/db';
 import { CONCEPT_LABELS } from '../../domain/sim/concepts';
 import { DEFENSIVE_INTENT_LABELS } from '../../domain/sim/defensiveIntents';
@@ -47,13 +46,16 @@ export const formatPlayTiming = (timing: PlayTiming) => {
   return `Q${timing.start.quarter} ${formatClock(timing.start.secondsLeft)}`;
 };
 
+type DriveSummaryProps = {
+  drives: Drive[];
+  variant?: 'modal' | 'page';
+  matchup?: SimMatchup;
+  embedded?: boolean;
+};
+
 const DriveSummary = ({
   drives,
-  currentPlayIndex = 0,
-  totalPlays: _totalPlays = 0,
-  isGameComplete = false,
   variant = 'page',
-  includeCurrentDrive = false,
   matchup,
   embedded = false,
 }: DriveSummaryProps) => {
@@ -92,28 +94,9 @@ const DriveSummary = ({
     });
   };
 
-  const displayDrives = useMemo(() => {
-    if (variant !== 'modal') return drives;
-
-    const completed: Drive[] = [];
-    let playCount = 0;
-    for (const drive of drives) {
-      const driveEndIndex = playCount + (drive.plays?.length || 0) - 1;
-      if (driveEndIndex < currentPlayIndex) {
-        completed.push(drive);
-        playCount += drive.plays?.length || 0;
-        continue;
-      }
-      if (includeCurrentDrive) completed.push(drive);
-      break;
-    }
-    return completed;
-  }, [currentPlayIndex, drives, includeCurrentDrive, variant]);
-
   const visibleDrives = useMemo(
-    () =>
-      driveFilter === 'scoring' ? displayDrives.filter((drive) => drive.points > 0) : displayDrives,
-    [displayDrives, driveFilter],
+    () => driveFilter === 'scoring' ? drives.filter(drive => drive.points > 0) : drives,
+    [drives, driveFilter],
   );
   const chargedTimeoutLabels = useMemo(() => {
     const used = new Map<string, number>();
@@ -240,19 +223,11 @@ const DriveSummary = ({
               const hasPlays = Boolean(drive.plays && drive.plays.length > 0);
               const isExpanded = expandedDrives.has(drive.driveNum);
               const driveDuration = getDriveDurationLabel(drive);
-              const isCurrentDrive =
-                includeCurrentDrive &&
-                !isGameComplete &&
-                variant === 'modal' &&
-                idx === visibleDrives.length - 1;
-
-              const scoreA = isCurrentDrive && matchup ? matchup.currentScoreA : drive.scoreAAfter;
-              const scoreB = isCurrentDrive && matchup ? matchup.currentScoreB : drive.scoreBAfter;
-              const resolvedScore = matchup
-                ? matchup.awayIsTeamA
-                  ? { awayScore: scoreA ?? 0, homeScore: scoreB ?? 0 }
-                  : { awayScore: scoreB ?? 0, homeScore: scoreA ?? 0 }
-                : { awayScore: scoreA ?? 0, homeScore: scoreB ?? 0 };
+              const [awayScore, homeScore] = matchup?.currentDriveNum === drive.driveNum
+                ? [matchup.awayScore, matchup.homeScore]
+                : matchup?.awayIsTeamA === false
+                  ? [drive.scoreBAfter, drive.scoreAAfter]
+                  : [drive.scoreAAfter, drive.scoreBAfter];
 
               return (
                 <Box
@@ -344,7 +319,7 @@ const DriveSummary = ({
                         {drive.yards !== undefined ? ` • ${drive.yards} yards` : ''}
                         {driveDuration ? ` • ${driveDuration}` : ''}
                       </Typography>
-                      {scoreA !== undefined && scoreB !== undefined && (
+                      {awayScore !== undefined && homeScore !== undefined && (
                         <Typography
                           variant="body2"
                           sx={{
@@ -352,7 +327,7 @@ const DriveSummary = ({
                             fontWeight: 700,
                           }}
                         >
-                          {resolvedScore.awayScore}-{resolvedScore.homeScore}
+                          {awayScore}-{homeScore}
                         </Typography>
                       )}
                     </Stack>

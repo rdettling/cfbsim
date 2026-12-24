@@ -1,10 +1,11 @@
-import { Box, Paper, Stack, Tab, Tabs, Typography, useTheme } from '@mui/material';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { Box, Paper, Stack, Tab, Tabs, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
 
 export type GameSimDetail = 'probability' | 'drives';
 
 type GameSimWorkspaceProps = {
+  isDesktop: boolean;
+  scoreboard: ReactNode;
   activeDetail: GameSimDetail;
   onDetailChange: (detail: GameSimDetail) => void;
   field: ReactNode;
@@ -17,6 +18,8 @@ type GameSimWorkspaceProps = {
 };
 
 const GameSimWorkspace = ({
+  isDesktop,
+  scoreboard,
   activeDetail,
   onDetailChange,
   field,
@@ -27,15 +30,11 @@ const GameSimWorkspace = ({
   driveNumber,
   lastPlayText,
 }: GameSimWorkspaceProps) => {
-  const theme = useTheme();
-  const isDesktop = useMediaQuery(theme.breakpoints.up('lg'));
-
   const controls = (
     <Box
       component="aside"
       aria-label="Coaching controls"
       sx={{
-        gridArea: 'coach',
         minWidth: 0,
         minHeight: 0,
         width: '100%',
@@ -57,11 +56,7 @@ const GameSimWorkspace = ({
           xs: 'minmax(0, 1fr)',
           lg: 'minmax(0, 1fr) minmax(330px, 32%)',
         },
-        gridTemplateRows: { lg: 'auto minmax(0, 1fr) auto' },
-        gridTemplateAreas: {
-          xs: '"field" "coach" "details"',
-          lg: '"field probability" "field drives" "coach drives"',
-        },
+        gridTemplateRows: { lg: 'minmax(0, 1fr)' },
         gap: 1.25,
         minHeight: 0,
         height: { xs: 'auto', lg: '100%' },
@@ -69,97 +64,120 @@ const GameSimWorkspace = ({
         alignItems: 'stretch',
       }}
     >
-      <Box
-        component="section"
-        id="live-sim-field-panel"
-        role="region"
-        aria-label="Field"
-        sx={{
-          gridArea: 'field',
-          display: 'flex',
-          flexDirection: 'column',
-          minWidth: 0,
+      <Box sx={{
+        display: 'grid',
+        gridTemplateRows: { lg: 'minmax(0, 1fr) auto' },
+        gap: 1.25,
+        minWidth: 0,
+        minHeight: 0,
+      }}>
+        <Box sx={{
+          display: { xs: 'contents', lg: 'grid' },
+          gridTemplateRows: 'auto minmax(0, 1fr)',
           minHeight: 0,
-          containerType: { lg: 'size' },
           overflow: 'hidden',
           border: '1px solid',
           borderColor: 'divider',
           borderRadius: 1,
-          backgroundColor: 'background.paper',
-        }}
-      >
-        <Stack spacing={1} sx={{
-          p: { xs: 1, sm: 1.25 },
-          flex: 1,
-          minHeight: 0,
-          justifyContent: { lg: 'center' },
+          bgcolor: 'background.paper',
         }}>
-          <Box sx={{
-            display: 'grid',
-            placeItems: 'center',
-            minHeight: 0,
-            '& > *': { width: { lg: 'min(100%, max(0px, calc((100cqh - 104px) * 120 / 53)))' } },
-          }}>
-            {field}
-          </Box>
+          {scoreboard}
           <Box
             component="section"
-            aria-label="Current game status"
-            aria-live="polite"
+            id="live-sim-field-panel"
+            role="region"
+            aria-label="Field"
             sx={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(0, 1fr) auto',
-              columnGap: 1,
-              rowGap: 0.15,
-              px: 1,
-              py: 0.65,
+              display: 'flex',
+              flexDirection: 'column',
               minWidth: 0,
-              flexShrink: 0,
-              border: '1px solid',
+              minHeight: 0,
+              containerType: { lg: 'size' },
+              overflow: 'hidden',
+              border: { xs: '1px solid', lg: 0 },
               borderColor: 'divider',
               borderRadius: 1,
-              backgroundColor: 'action.hover',
+              backgroundColor: 'background.paper',
             }}
           >
-            <Typography
-              variant="subtitle2"
-              sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-            >
-              {situationLabel}
-            </Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary', flexShrink: 0 }}>
-              Drive {driveNumber}
-            </Typography>
-            <Typography
-              variant="caption"
-              sx={{
-                gridColumn: '1 / -1',
-                minWidth: 0,
-                overflow: 'hidden',
-                display: '-webkit-box',
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: 'vertical',
-                color: 'text.secondary',
-              }}
-            >
-              <Box component="span" sx={{ fontWeight: 700, color: 'text.primary' }}>
-                Previous play:
-              </Box>{' '}
-              {lastPlayText || 'No plays yet'}
-            </Typography>
+            <Stack spacing={1} sx={{
+              p: { xs: 1, sm: 1.25 },
+              flex: 1,
+              minHeight: 0,
+              justifyContent: { lg: 'center' },
+            }}>
+              <Box sx={{
+                display: 'grid',
+                placeItems: 'center',
+                minHeight: 0,
+                '& > *': { width: { lg: 'min(100%, max(0px, calc((100cqh - 104px) * 120 / 53)))' } },
+              }}>
+                {field}
+              </Box>
+              <Box
+                component="section"
+                aria-label="Current game status"
+                aria-live="polite"
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(0, 1fr) auto',
+                  columnGap: 1,
+                  rowGap: 0.15,
+                  px: 1,
+                  py: 0.65,
+                  minWidth: 0,
+                  flexShrink: 0,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  borderRadius: 1,
+                  backgroundColor: 'action.hover',
+                }}
+              >
+                <Typography
+                  variant="subtitle2"
+                  sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                >
+                  {situationLabel}
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary', flexShrink: 0 }}>
+                  Drive {driveNumber}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    gridColumn: '1 / -1',
+                    minWidth: 0,
+                    minHeight: { xs: '2lh', lg: 0 },
+                    overflow: 'hidden',
+                    display: '-webkit-box',
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: 'vertical',
+                    color: 'text.secondary',
+                  }}
+                >
+                  <Box component="span" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                    Previous play:
+                  </Box>{' '}
+                  {lastPlayText || 'No plays yet'}
+                </Typography>
+              </Box>
+            </Stack>
           </Box>
-        </Stack>
-      </Box>
 
-      {controls}
+        </Box>
+        {controls}
+      </Box>
 
       <Paper
         component="section"
         variant="outlined"
         aria-label="Game details"
         sx={{
-          gridArea: { xs: 'details' },
-          display: { xs: 'flex', lg: 'contents' },
+          display: { xs: 'flex', lg: 'grid' },
+          gridTemplateRows: { lg: 'auto minmax(0, 1fr)' },
+          gap: { lg: 1.25 },
+          border: { lg: 0 },
+          bgcolor: { lg: 'transparent' },
           flexDirection: 'column',
           minHeight: 0,
           overflow: 'hidden',
@@ -204,7 +222,6 @@ const GameSimWorkspace = ({
           aria-labelledby={isDesktop ? undefined : 'live-sim-probability-tab'}
           hidden={!isDesktop && activeDetail !== 'probability'}
           sx={{
-            gridArea: { lg: 'probability' },
             minWidth: 0,
             border: { lg: '1px solid' },
             borderColor: 'divider',
@@ -214,7 +231,7 @@ const GameSimWorkspace = ({
         >
           <Box sx={{ px: 1.5, pt: 1.25, pb: 0.75 }}>
             {isDesktop && (
-              <Typography component="h2" variant="subtitle2">Win probability</Typography>
+              <Typography component="h2" variant="subtitle2" sx={{ pr: 5 }}>Win probability</Typography>
             )}
             {probability}
           </Box>
@@ -228,7 +245,6 @@ const GameSimWorkspace = ({
           aria-labelledby={isDesktop ? undefined : 'live-sim-drives-tab'}
           hidden={!isDesktop && activeDetail !== 'drives'}
           sx={{
-            gridArea: { lg: 'drives' },
             display: { xs: activeDetail === 'drives' ? 'flex' : 'none', lg: 'flex' },
             flexDirection: 'column',
             minWidth: 0,
@@ -246,15 +262,6 @@ const GameSimWorkspace = ({
             backgroundColor: 'background.paper',
           }}
         >
-          {isDesktop && (
-            <Typography
-              component="h2"
-              variant="subtitle2"
-              sx={{ px: 1.5, py: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}
-            >
-              Drives
-            </Typography>
-          )}
           <Box
             component="section"
             aria-label="Drive history"

@@ -6,6 +6,7 @@ import type { GameRecord, DriveRecord, PlayRecord } from '../../types/db';
 import { SECONDS_PER_QUARTER } from './clock';
 import { simDrive, simOvertimeShootoutDrive } from './drive';
 import { kickoffStartFieldPosition } from './kickoffs';
+import { buildDriveUi, mapPlayRecord } from './ui';
 
 export const OT_START_YARD_LINE = 75;
 
@@ -150,45 +151,13 @@ export const buildDriveResponse = (
 
   return drives
     .sort((a, b) => a.driveNum - b.driveNum)
-    .map(drive => {
-      const offense = teamsById.get(drive.offenseId);
-      const defense = teamsById.get(drive.defenseId);
-      const drivePlays = (playsByDrive.get(drive.id) ?? [])
+    .map(drive => buildDriveUi(
+      drive,
+      teamsById,
+      (playsByDrive.get(drive.id) ?? [])
         .sort((a, b) => a.id - b.id)
-        .map(play => ({
-        id: play.id,
-        driveId: play.driveId,
-        down: play.down,
-        yardsLeft: play.yardsLeft,
-        startingFP: play.startingFP,
-        playType: play.playType,
-        yardsGained: play.yardsGained,
-        text: play.text,
-        header: play.header,
-        result: play.result,
-        scoreA: play.scoreA,
-        scoreB: play.scoreB,
-        call: play.call,
-        participants: play.participants,
-        timing: play.timing,
-      }));
-      const yards = drivePlays.reduce(
-        (sum, play) => sum + (play.call.kind === 'try' ? 0 : play.yardsGained),
-        0,
-      );
-      return {
-        driveNum: drive.driveNum,
-        offense: offense?.name ?? '',
-        defense: defense?.name ?? '',
-        startingFP: drive.startingFP,
-        result: drive.result,
-        points: drive.points,
-        scoreAAfter: drive.scoreAAfter,
-        scoreBAfter: drive.scoreBAfter,
-        plays: drivePlays,
-        yards,
-      };
-    });
+        .map(mapPlayRecord),
+    ));
 };
 
 export const buildGameData = (
