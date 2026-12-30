@@ -1,3 +1,4 @@
+import { SIM_TUNING } from '../src/domain/sim/config';
 import { simGame } from '../src/domain/sim/engine';
 import {
   BETTING_ODDS_MAX_DIFF,
@@ -7,12 +8,7 @@ import {
 } from '../src/domain/baseDataValidation';
 import { createSeededRandom, withSeededMathRandom } from '../src/domain/utils/random';
 import type { BettingOddsData } from '../src/types/baseData';
-import {
-  DEFAULT_NEXT_SEASON_CONFIGURATION,
-  DEFAULT_SEASON_SETTINGS,
-  type LeagueState,
-} from '../src/types/league';
-import type { Team, Info } from '../src/types/domain';
+import type { Team } from '../src/types/domain';
 import type { StartersCache, SimGame } from '../src/types/sim';
 import type { PlayerRecord } from '../src/types/db';
 
@@ -58,36 +54,6 @@ const createTeam = (id: number, rating: number): Team => ({
   next_game: null,
 });
 
-const createInfo = (): Info => ({
-  currentWeek: 1,
-  lastRankingsWeek: 0,
-  currentYear: 2024,
-  startYear: 2024,
-  stage: 'season',
-  team: 'Test Team',
-  lastWeek: 14,
-});
-
-const createLeague = (teams: Team[]): LeagueState => ({
-  info: createInfo(),
-  teams,
-  conferences: [],
-  pending_rivalries: [],
-  declinedRivalries: [],
-  rivalryHostSeeds: {},
-  lineupOrder: {},
-  scheduleBuilt: true,
-  simInitialized: true,
-  seasonSettings: DEFAULT_SEASON_SETTINGS,
-  nextSeason: DEFAULT_NEXT_SEASON_CONFIGURATION,
-  playoff: { seeds: [] },
-  resumeSnapshot: null,
-  idCounters: {
-    game: 1,
-    player: 1,
-  },
-});
-
 const createPlayer = (
   id: number,
   teamId: number,
@@ -119,8 +85,12 @@ const buildStarters = (
     'qb', 'rb', 'wr', 'wr', 'te', 'k', 'p',
     'dl', 'dl', 'lb', 'lb', 'cb', 'cb', 's',
   ];
-  const players = positions.map((pos, index) =>
-    createPlayer(baseId + index, team.id, pos, rating));
+  const players = positions.map((pos, index) => {
+    const playerRating = pos === 'k' || pos === 'p'
+      ? SIM_TUNING.outcomes.specialistReferenceRating
+      : rating;
+    return createPlayer(baseId + index, team.id, pos, playerRating);
+  });
   const byTeamPos = new Map<string, PlayerRecord[]>();
   positions.forEach((pos, index) => {
     const key = `${team.id}:${pos}`;
@@ -131,8 +101,8 @@ const buildStarters = (
   return { byTeamPos, byId: new Map(players.map(player => [player.id, player])) };
 };
 
-const buildGame = (teamA: Team, teamB: Team): SimGame => ({
-  id: 1,
+const buildGame = (id: number, teamA: Team, teamB: Team): SimGame => ({
+  id,
   teamA,
   teamB,
   homeTeam: null,
@@ -176,14 +146,14 @@ const runDiff = (diff: number) => {
   for (let i = 0; i < BETTING_ODDS_SIMULATIONS; i += 1) {
     const teamA = createTeam(1, diff);
     const teamB = createTeam(2, 0);
-    const league = createLeague([teamA, teamB]);
     const starters = buildStarters(teamA, diff, i * 1000);
     const startersB = buildStarters(teamB, 0, i * 1000 + 100);
     startersB.byTeamPos.forEach((players, key) => starters.byTeamPos.set(key, players));
     startersB.byId.forEach((player, id) => starters.byId.set(id, player));
 
-    const game = buildGame(teamA, teamB);
-    simGame(league, game, starters);
+    const gameId = diff * BETTING_ODDS_SIMULATIONS + i + 1;
+    const game = buildGame(gameId, teamA, teamB);
+    simGame(game, starters);
 
     scoreA += game.scoreA;
     scoreB += game.scoreB;

@@ -1,8 +1,9 @@
-import type { ClockTempo, PlayCall, PlayRecord } from '../../types/db';
+import type { ClockManagementAction, ClockTempo, PlayCall, PlayRecord } from '../../types/db';
 import type {
   InteractiveDriveState,
   InteractiveStepInstruction,
   InteractiveStepResult,
+  ScrimmageOutcome,
   SimContext,
 } from '../../types/sim';
 import {
@@ -36,10 +37,12 @@ import {
 } from './conversions';
 import { chooseDefensiveIntent, isDefensiveIntent } from './defensiveIntents';
 import { addOffensePoints, updateDriveScoreAfter } from './driveScoring';
+import { fieldGoal } from './fieldGoals';
 import { kickoffStartFieldPosition } from './kickoffs';
-import { fieldGoal, simPass, simRun } from './outcomes';
-import { emptyPlayParticipants, selectPlayParticipants } from './participants';
-import { formatPlayText, setPlayHeader, startingYardsLeft } from './plays';
+import { simPass, simRun } from './outcomes';
+import { emptyPlayParticipants, selectPlayParticipants, startingSpecialist } from './participants';
+import { formatInterceptionText, formatPlayText, formatPuntText, setPlayHeader, startingYardsLeft } from './plays';
+import { resolvePunt } from './punts';
 import {
   buildAutomaticOffenseSituation,
   chooseAutomaticOffensePlan,
@@ -119,7 +122,7 @@ const resolveEffectiveOffensePlan = (
   return {
     call,
     tempo,
-    timeoutRequest: situation.clockEnabled
+    timeoutRequest: situation.overtimePossession === null
       ? resolveTimeoutRequest(
           instruction.timeoutAfter,
           situation,
@@ -137,24 +140,11 @@ export const resolveRegulationStep = (
   state: InteractiveDriveState,
   instruction: InteractiveStepInstruction,
   playId: number,
-  clockEnabledOverride?: boolean,
 ): InteractiveStepResult => {
-  const { game, starters, offense, defense, clockEnabled } = context;
-  const applyClockEnabled = clockEnabledOverride ?? clockEnabled;
-  const down = state.down;
-  const fieldPosition = state.fieldPosition;
-  const yardsLeft = down === 1 ? startingYardsLeft(fieldPosition) : state.yardsLeft;
-  const automaticSituation = buildAutomaticOffenseSituation({
-    game,
-    offense,
-    defense,
-    down,
-    yardsLeft,
-    fieldPosition,
-    clockEnabled: applyClockEnabled,
-    automaticOffenseIntent: state.automaticOffenseIntent,
-  });
-  const { clock: clockState } = automaticSituation;
+  const { game, starters, offense, defense, overtimePossession } = context;
+  const isOvertime = overtimePossession !== null;
+  const automaticSituation = buildAutomaticOffenseSituation(context, state);
+  const { clock: clockState, down, yardsLeft, fieldPosition, kickerRating } = automaticSituation;
   const decision = instruction.call;
   const validInstruction = (
     decision === 'auto'
@@ -169,7 +159,7 @@ export const resolveRegulationStep = (
     throw new Error(`Play ${playId} has an invalid interactive instruction.`);
   }
 
-  if (!applyClockEnabled && (
+  if (isOvertime && (
     (decision !== 'auto' && decision.kind === 'clock_management')
     || instruction.tempo !== 'auto'
     || instruction.timeoutAfter.offense === 'use'
@@ -183,7 +173,7 @@ export const resolveRegulationStep = (
     throw new Error(`Play ${playId} has an invalid call: ${callErrors.join(', ')}.`);
   }
   if (pickCall.kind === 'clock_management') {
-    if (!applyClockEnabled) throw new Error(`Play ${playId} cannot manage an overtime clock.`);
+    if (isOvertime) throw new Error(`Play ${playId} cannot manage an overtime clock.`);
     if (pickCall.action === 'spike' && (
       !clockState.clockRunning
       || clockState.secondsLeft < SIM_TUNING.clock.management.minimumSpikeSeconds
@@ -236,7 +226,7 @@ export const resolveRegulationStep = (
   };
 
   const applyTiming = (isFirstDown: boolean, possessionEnds: boolean) => {
-    if (!applyClockEnabled) {
+    if (isOvertime) {
       play.timing = resolveOvertimeTiming(
         play.id,
         Math.max(1, game.overtime),
@@ -272,7 +262,7 @@ export const resolveRegulationStep = (
   if (pickCall.kind === 'special_teams') {
     if (pickCall.concept === 'field_goal') {
       play.yardsGained = 0;
-      if (fieldGoal(fieldPosition)) {
+      if (fieldGoal(fieldPosition, kickerRating)) {
         play.result = 'made field goal';
         state.drive.result = 'made field goal';
         state.drive.points = 3;
@@ -281,7 +271,7 @@ export const resolveRegulationStep = (
         play.result = 'missed field goal';
         state.drive.result = 'missed field goal';
       }
-      const clockResult = applyTiming(false, true);
+      applyTiming(false, true);
       play.participants = selectPlayParticipants(play, starters, offense, defense);
       formatPlayText(play, starters);
       if (state.drive.result === 'made field goal') {
@@ -295,7 +285,6 @@ export const resolveRegulationStep = (
         nextFieldPosition: state.drive.result === 'made field goal'
           ? kickoffStartFieldPosition()
           : 100 - fieldPosition,
-        gameComplete: clockResult.gameEnded && game.scoreA !== game.scoreB,
       };
     }
 
@@ -303,24 +292,24 @@ export const resolveRegulationStep = (
     play.yardsGained = 0;
     state.drive.result = 'punt';
     state.drive.points = 0;
-    const clockResult = applyTiming(false, true);
+    applyTiming(false, true);
     play.participants = selectPlayParticipants(play, starters, offense, defense);
-    formatPlayText(play, starters);
+    const punter = startingSpecialist(starters, offense.id, 'p');
+    const punt = resolvePunt(play.id, fieldPosition, punter.rating);
+    formatPuntText(play, starters, punt);
     return {
       state,
       play,
       driveComplete: true,
-      nextFieldPosition: fieldPosition + 40 >= 100
-        ? 20
-        : 100 - (fieldPosition + 40),
-      gameComplete: clockResult.gameEnded && game.scoreA !== game.scoreB,
+      nextFieldPosition: punt.nextFieldPosition,
     };
   }
 
-  let result: { yards: number; outcome: PlayRecord['result'] };
+  let result: ScrimmageOutcome | { outcome: ClockManagementAction; yards: number };
   if (down < 1 || down > 4) throw new Error(`Play ${playId} has an impossible down.`);
   const outcomeContext = {
     kind: 'scrimmage' as const,
+    playId,
     down: down as 1 | 2 | 3 | 4,
   };
   if (pickCall.kind === 'clock_management') {
@@ -355,20 +344,22 @@ export const resolveRegulationStep = (
   play.yardsGained = result.yards;
   play.result = result.outcome;
 
-  const nextFieldPosition = fieldPosition + result.yards;
+  const endOfPlayFieldPosition = fieldPosition + result.yards;
   let nextYardsLeft = yardsLeft - result.yards;
+  const turnover = 'turnoverSpot' in result ? result : null;
 
-  const achievedFirstDown = nextYardsLeft <= 0
-    && result.outcome !== 'touchdown'
-    && result.outcome !== 'interception'
-    && result.outcome !== 'fumble';
-  const possessionEnds = ['touchdown', 'interception', 'fumble'].includes(result.outcome)
-    || nextFieldPosition < 1
+  const achievedFirstDown = nextYardsLeft <= 0 && result.outcome !== 'touchdown' && !turnover;
+  const possessionEnds = result.outcome === 'touchdown' || turnover !== null
+    || endOfPlayFieldPosition < 1
     || (down === 4 && nextYardsLeft > 0);
   const clockResult = applyTiming(achievedFirstDown, possessionEnds);
 
   play.participants = selectPlayParticipants(play, starters, offense, defense);
-  formatPlayText(play, starters);
+  if (result.outcome === 'interception') {
+    formatInterceptionText(play, starters, result);
+  } else {
+    formatPlayText(play, starters);
+  }
 
   if (result.outcome === 'touchdown') {
     state.drive.result = 'touchdown';
@@ -376,7 +367,7 @@ export const resolveRegulationStep = (
     const needsTry = tryRequiredAfterTouchdown({
       game,
       offense,
-      overtimePossession: context.overtimePossession,
+      overtimePossession,
     });
     if (needsTry) {
       if (play.timing.kind === 'try') {
@@ -393,7 +384,6 @@ export const resolveRegulationStep = (
         play,
         driveComplete: false,
         nextFieldPosition: null,
-        gameComplete: false,
       };
     }
     return {
@@ -401,30 +391,18 @@ export const resolveRegulationStep = (
       play,
       driveComplete: true,
       nextFieldPosition: kickoffStartFieldPosition(),
-      gameComplete: clockResult.gameEnded && game.scoreA !== game.scoreB,
     };
   }
-  if (result.outcome === 'interception') {
-    state.drive.result = 'interception';
+  if (turnover) {
+    state.drive.result = turnover.outcome;
     return {
       state,
       play,
       driveComplete: true,
-      nextFieldPosition: 100 - nextFieldPosition,
-      gameComplete: clockResult.gameEnded && game.scoreA !== game.scoreB,
+      nextFieldPosition: 100 - turnover.turnoverSpot,
     };
   }
-  if (result.outcome === 'fumble') {
-    state.drive.result = 'fumble';
-    return {
-      state,
-      play,
-      driveComplete: true,
-      nextFieldPosition: 100 - nextFieldPosition,
-      gameComplete: clockResult.gameEnded && game.scoreA !== game.scoreB,
-    };
-  }
-  if (nextFieldPosition < 1) {
+  if (endOfPlayFieldPosition < 1) {
     state.drive.result = 'safety';
     state.drive.points = 0;
     updateDriveScoreAfter(game, state.drive, offense);
@@ -435,7 +413,6 @@ export const resolveRegulationStep = (
       play,
       driveComplete: true,
       nextFieldPosition: kickoffStartFieldPosition(),
-      gameComplete: clockResult.gameEnded && game.scoreA !== game.scoreB,
     };
   }
   if (down === 4 && nextYardsLeft > 0) {
@@ -444,8 +421,7 @@ export const resolveRegulationStep = (
       state,
       play,
       driveComplete: true,
-      nextFieldPosition: 100 - nextFieldPosition,
-      gameComplete: clockResult.gameEnded && game.scoreA !== game.scoreB,
+      nextFieldPosition: 100 - endOfPlayFieldPosition,
     };
   }
 
@@ -456,7 +432,6 @@ export const resolveRegulationStep = (
       play,
       driveComplete: true,
       nextFieldPosition: kickoffStartFieldPosition(),
-      gameComplete: false,
     };
   }
   if (clockResult.gameEnded) {
@@ -466,27 +441,25 @@ export const resolveRegulationStep = (
       play,
       driveComplete: true,
       nextFieldPosition: kickoffStartFieldPosition(),
-      gameComplete: game.scoreA !== game.scoreB,
     };
   }
 
   let nextDown = down + 1;
   if (nextYardsLeft <= 0) {
     nextDown = 1;
-    nextYardsLeft = startingYardsLeft(nextFieldPosition);
+    nextYardsLeft = startingYardsLeft(endOfPlayFieldPosition);
   }
 
   return {
     state: {
       ...state,
       automaticOffenseIntent: intentAfterPlay,
-      fieldPosition: nextFieldPosition,
+      fieldPosition: endOfPlayFieldPosition,
       down: nextDown,
       yardsLeft: nextYardsLeft,
     },
     play,
     driveComplete: false,
     nextFieldPosition: null,
-    gameComplete: false,
   };
 };

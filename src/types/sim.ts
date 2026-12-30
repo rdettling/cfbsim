@@ -1,5 +1,4 @@
 import type { Team } from './domain';
-import type { LeagueState } from './league';
 import type {
   ClockManagementAction,
   ClockTempo,
@@ -76,6 +75,20 @@ export type PlaySituation = {
   clock: ClockState;
 };
 
+export type InterceptionOutcome = {
+  outcome: 'interception';
+  yards: 0;
+  // Measured from the original offense's goal line.
+  turnoverSpot: number;
+  returnYards: number;
+  touchback: boolean;
+};
+
+export type ScrimmageOutcome =
+  | { outcome: 'run' | 'pass' | 'sack' | 'incomplete pass' | 'touchdown' | 'fumble recovered by offense'; yards: number }
+  | { outcome: 'fumble'; yards: number; turnoverSpot: number }
+  | InterceptionOutcome;
+
 export interface SimDrive {
   record: DriveRecord;
   plays: PlayRecord[];
@@ -88,13 +101,17 @@ export interface StartersCache {
 }
 
 export type SimContext = {
-  league: LeagueState;
   game: SimGame;
   starters: StartersCache;
   offense: Team;
   defense: Team;
-  clockEnabled: boolean;
   overtimePossession: 0 | 1 | null;
+};
+
+export type GameSimulation = {
+  openingIsTeamA: boolean;
+  possession: SimContext;
+  driveState: InteractiveDriveState;
 };
 
 export type InteractivePlayInstruction =
@@ -131,10 +148,10 @@ export interface InteractiveDriveState {
   playCount: number;
 }
 
-export interface InteractiveStepResult {
+export type InteractiveStepResult = {
   state: InteractiveDriveState;
   play: PlayRecord;
-  driveComplete: boolean;
-  nextFieldPosition: number | null;
-  gameComplete: boolean;
-}
+} & (
+  | { driveComplete: false; nextFieldPosition: null }
+  | { driveComplete: true; nextFieldPosition: number }
+);

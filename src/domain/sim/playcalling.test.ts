@@ -26,7 +26,8 @@ const buildSituation = (
   down: 4,
   yardsLeft: 10,
   fieldPosition: 25,
-  clockEnabled: true,
+  overtimePossession: null,
+  kickerRating: 75,
   clock: { quarter: 1, secondsLeft: 900, clockRunning: false },
   automaticOffenseIntent: 'standard',
   ...overrides,
@@ -58,6 +59,46 @@ describe('automatic offensive decisions', () => {
       expect(action({ fieldPosition, yardsLeft })).toEqual(expected);
     },
   );
+
+  it.each([
+    [0, 4, 75, 10, 0, 'field_goal'],
+    [0, 4, 75, 1, 0, 'go'],
+    [0, 4, 62, 18, 0, 'go'],
+    [1, 4, 75, 10, -7, 'go'],
+    [1, 4, 75, 10, -4, 'go'],
+    [1, 4, 75, 1, -3, 'field_goal'],
+    [1, 4, 75, 1, 0, 'field_goal'],
+    [1, 4, 62, 18, -3, 'go'],
+    [1, 3, 75, 10, 0, 'go'],
+  ] as const)(
+    'calls overtime possession %i, down %i at %i with %i to go and lead %i: %s',
+    (overtimePossession, down, fieldPosition, yardsLeft, offenseLead, expected) => {
+      const overtimePlan = plan({
+        overtimePossession,
+        down,
+        fieldPosition,
+        yardsLeft,
+        offenseLead,
+        clock: { quarter: 4, secondsLeft: 0, clockRunning: false },
+      });
+      expect(overtimePlan).toEqual({
+        action: expected === 'go'
+          ? { kind: 'scrimmage', offense: 'auto' }
+          : { kind: 'special_teams', concept: 'field_goal' },
+        tempo: 'normal',
+        offenseTimeoutRequest: null,
+        intentAfterPlay: 'standard',
+      });
+    },
+  );
+
+  it('uses the kicker’s make probability to set fourth-down range', () => {
+    const fourthDown = { fieldPosition: 63, yardsLeft: 4 };
+    expect(action({ ...fourthDown, kickerRating: 50 }))
+      .toEqual({ kind: 'special_teams', concept: 'punt' });
+    expect(action({ ...fourthDown, kickerRating: 95 }))
+      .toEqual({ kind: 'special_teams', concept: 'field_goal' });
+  });
 
   it('uses the live score and clock for final-possession fourth downs', () => {
     const late = {

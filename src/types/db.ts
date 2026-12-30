@@ -40,6 +40,7 @@ export type PlayResult =
   | 'interception'
   | 'incomplete pass'
   | 'fumble'
+  | 'fumble recovered by offense'
   | 'touchdown'
   | 'made field goal'
   | 'missed field goal'

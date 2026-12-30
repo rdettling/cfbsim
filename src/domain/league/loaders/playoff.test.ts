@@ -3,11 +3,10 @@ import { getAllGames, getGameDetailsByYear } from '../../../db/simRepo';
 import {
   buildTestLeague,
   buildTestTeam,
-  TEST_BETTING_ODDS_DATA,
 } from '../../../test/fixtures';
 import type { GameRecord } from '../../../types/db';
 import type { PlayoffTeamCount } from '../../../types/domain';
-import { buildOddsContext, loadOddsContext } from '../../odds';
+import { loadOddsContext, type OddsContext } from '../../odds';
 import { loadLeagueOrThrow } from '../leagueStore';
 import { buildPlayoffSelection } from '../utils/playoffSelection';
 import { buildResumeComparisonSnapshot } from '../utils/resumeComparison';
@@ -21,6 +20,27 @@ vi.mock('../../odds', async importOriginal => ({
   ...await importOriginal<typeof import('../../odds')>(),
   loadOddsContext: vi.fn(),
 }));
+
+const projectedOdds: OddsContext = {
+  maxDiff: 8,
+  oddsMap: {
+    0: {
+      favSpread: '0', udSpread: '0',
+      favWinProb: 0.5, udWinProb: 0.5,
+      favMoneyline: '-110', udMoneyline: '-110',
+    },
+    4: {
+      favSpread: '-3', udSpread: '+3',
+      favWinProb: 0.6, udWinProb: 0.4,
+      favMoneyline: '-150', udMoneyline: '+150',
+    },
+    8: {
+      favSpread: '-7', udSpread: '+7',
+      favWinProb: 0.7, udWinProb: 0.3,
+      favMoneyline: '-233', udMoneyline: '+233',
+    },
+  },
+};
 
 const buildTeams = (count: number) => Array.from({ length: count }, (_, index) => buildTestTeam({
   id: index + 1,
@@ -103,7 +123,7 @@ describe('postseason page loaders', () => {
     vi.mocked(loadLeagueOrThrow).mockResolvedValue(buildLeagueWithTeams(30));
     vi.mocked(getAllGames).mockResolvedValue([]);
     vi.mocked(getGameDetailsByYear).mockResolvedValue([]);
-    vi.mocked(loadOddsContext).mockResolvedValue(buildOddsContext(TEST_BETTING_ODDS_DATA));
+    vi.mocked(loadOddsContext).mockResolvedValue(projectedOdds);
   });
 
   it('returns only bracket page data for the bracket route', async () => {
@@ -293,10 +313,7 @@ describe('postseason page loaders', () => {
       status: 'projected',
       tier: 'other',
     });
-    expect(result.games[0].teams.map(team => team.spread)).toEqual([
-      expect.stringMatching(/^-/),
-      null,
-    ]);
+    expect(result.games[0].teams.map(team => team.spread)).toEqual([null, null]);
     expect(result.games.every(game => game.tier !== 'playoff')).toBe(true);
     expect(loadOddsContext).toHaveBeenCalledOnce();
   });
@@ -315,6 +332,7 @@ describe('postseason page loaders', () => {
     },
   ])('folds projected $format-team playoff games into Bowl Games', async ({ format, matchups }) => {
     const league = buildLeagueWithTeams(30, format);
+    league.teams.slice(0, format / 2).forEach(team => { team.rating = 84; });
     vi.mocked(loadLeagueOrThrow).mockResolvedValue(league);
 
     const result = await loadBowlGames();

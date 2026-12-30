@@ -159,16 +159,10 @@ export const resolveTryStep = (
     state.drive.result = play.result;
   }
 
-  const terminalRegulation = game.overtime === 0
-    && game.quarter === 4
-    && game.clockSecondsLeft === 0;
-  const terminalOvertime = game.overtime > 0
-    && context.overtimePossession === 1;
   return {
     state,
     play,
     driveComplete: true,
     nextFieldPosition: kickoffStartFieldPosition(),
-    gameComplete: (terminalRegulation || terminalOvertime) && game.scoreA !== game.scoreB,
   };
 };

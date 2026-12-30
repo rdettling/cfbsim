@@ -9,7 +9,7 @@ Explains how the UI coordinates with simulation domain functions for live game s
 UI sim integration has three layers:
 
 1. **Selection layer**: choose game candidates for current week.
-2. **Session layer**: initialize and manage in-memory interactive sim state.
+2. **Session layer**: translate coaching controls and buffer live simulation artifacts.
 3. **Commit layer**: persist completed results and refresh dependent views.
 
 This allows one game to run interactively while the broader league state remains consistent with the same persistence model used by batch simulation.
@@ -31,8 +31,8 @@ This allows one game to run interactively while the broader league state remains
 - `useGameSim.start()` calls `prepareInteractiveLiveGame(gameId)`.
 - If game already complete, the hook loads its nested detail and marks the session complete.
 - Otherwise, the hook passes the prepared runtime context to
-  `createGameSimSession(...)`, which resets transient game state and creates the
-  opening possession.
+  `createGameSimSession(...)`, which starts the shared domain simulation and
+  prepares the live artifact buffer.
 
 3. **Interactive stepping**
 - Session state moves through `preparing`, `ready`, `advancing`, `finalizing`,
@@ -41,8 +41,8 @@ This allows one game to run interactively while the broader league state remains
   and drive scopes call `advanceGameSimSession(...)`; game scope is a guarded
   hook loop over drive advancement so completed drives publish incrementally.
 - The session controller translates user-selected typed offensive, defensive,
-  special-teams, or try decisions and automatic advancement into repeated
-  `stepInteractiveDrive` calls.
+  special-teams, or try decisions into instructions for the shared play or
+  drive entry point.
 - Each step submits one exact call/tempo/timeout instruction and maps the
   resulting `PlayRecord`, including its exact call and participant role IDs,
   into UI play objects and drive cards. Rendered labels, text, timeout events,
@@ -51,10 +51,9 @@ This allows one game to run interactively while the broader league state remains
 4. **Drive transitions and overtime management**
 - A touchdown updates the score strip by six, enters a try prompt in the same
   drive, and updates the strip again after a successful conversion.
-- `gameSimSession` buffers completed drive/play artifacts, computes the next
-  possession, and detects terminal game state.
-- It handles the halftime possession flip, first/second-overtime full
-  possessions, and third-and-later paired two-point rounds.
+- `gameSimSession` buffers drive and play artifacts and reports advancement to
+  the hook. Possession changes and the final result come from the shared
+  [simulation lifecycle](../systems/simulation-engine.md#execution).
 
 5. **Final commit**
 - After the session reports completion, the hook calls
@@ -78,7 +77,7 @@ sequenceDiagram
   participant Domain as sim/orchestrator
   participant Hook as useGameSim
   participant Session as gameSimSession
-  participant Engine as sim/engine
+  participant Engine as sim/gameSimulation
   participant DB as IndexedDB
 
   Modal->>Domain: getGamesToLiveSim()
@@ -86,11 +85,11 @@ sequenceDiagram
   Hook->>Domain: prepareInteractiveLiveGame(gameId)
   Domain-->>Hook: ready context or completed data
   Hook->>Session: createGameSimSession(...)
-  Session->>Engine: startInteractiveDrive(...)
-  loop per play
+  Session->>Engine: startGameSimulation(...)
+  loop per UI advancement
     Hook->>Session: advanceGameSimSession(...)
-    Session->>Engine: stepInteractiveDrive(...)
-    Engine-->>Session: play + drive state + completion flags
+    Session->>Engine: stepGameSimulation(...) or advanceSimulationDrive(...)
+    Engine-->>Session: play or drive artifacts
     Session-->>Hook: new plays + affected drive + completion flags
   end
   Hook->>Domain: finalizeGameSimulation(...)
@@ -201,16 +200,13 @@ sequenceDiagram
 - `src/components/sim/GameSimModal.tsx`
   - dialog lifecycle and presentation wiring for the scoreboard, field, and controls
 - `src/components/sim/gameSimSession.ts`
-  - in-memory session state, play/drive advancement, possession transitions,
-    artifact buffering, and terminal result finalization
+  - coaching instructions, play/drive advancement, and artifact buffering
 - `src/domain/sim/orchestrator.ts`
   - `getGamesToLiveSim`, `prepareInteractiveLiveGame`, `finalizeGameSimulation`
-- `src/domain/sim/drive.ts`
-  - `startInteractiveDrive`, `stepInteractiveDrive`
+- `src/domain/sim/gameSimulation.ts`
+  - `startGameSimulation`, `stepGameSimulation`, `advanceSimulationDrive`
 - `src/domain/sim/engine.ts`
-  - `buildGameData`, `finalizeGameResult`
-- `src/domain/sim/interactive.ts`
-  - `buildSimContext`
+  - `buildGameData`
 - `src/domain/sim/ui.ts`
   - UI mapping helpers (`mapPlayRecord`, `buildDriveUi`, decision/header helpers)
 - `src/domain/hooks.ts`

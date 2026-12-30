@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildTestTeam } from '../../test/fixtures';
-import type { InteractiveDriveState, SimGame } from '../../types/sim';
+import { buildStartersCacheFromPlayers } from '../../domain/sim/statistics';
+import { buildTestPlayer, buildTestTeam } from '../../test/fixtures';
+import type { InteractiveDriveState, SimContext, SimGame } from '../../types/sim';
 import {
   buildGameSimStepInstruction,
   resolveGameSimDecisionPrompt,
@@ -50,16 +51,27 @@ const buildDriveState = (
   ...overrides,
 });
 
-const buildPromptInput = (
-  overrides: Partial<Parameters<typeof resolveGameSimDecisionPrompt>[0]> = {},
-): Parameters<typeof resolveGameSimDecisionPrompt>[0] => ({
+const buildPromptInput = ({
+  simGame = buildGame(),
+  overtimePossession = null,
+  kickerRating = 75,
+  ...overrides
+}: Partial<Omit<Parameters<typeof resolveGameSimDecisionPrompt>[0], 'possession'>> & {
+  simGame?: SimGame;
+  overtimePossession?: SimContext['overtimePossession'];
+  kickerRating?: number;
+} = {}): Parameters<typeof resolveGameSimDecisionPrompt>[0] => ({
   driveState: buildDriveState(),
   userTeamId: teamA.id,
-  currentOffense: teamA,
-  currentDefense: teamB,
-  simGame: buildGame(),
-  inOvertime: false,
-  overtimePossession: 0,
+  possession: {
+    offense: teamA,
+    defense: teamB,
+    game: simGame,
+    overtimePossession,
+    starters: buildStartersCacheFromPlayers([
+      buildTestPlayer({ id: 10, teamId: teamA.id, pos: 'k', rating: kickerRating, starter: true }),
+    ]),
+  },
   ...overrides,
 });
 
@@ -88,6 +100,35 @@ describe('game simulation decision policy', () => {
     expect(resolveGameSimDecisionPrompt(buildPromptInput({
       userTeamId: teamB.id,
       driveState: buildDriveState({ down: 4, yardsLeft: 10, fieldPosition: 20 }),
+    }))).toBeNull();
+  });
+
+  it('uses the opposing kicker rating when previewing fourth down', () => {
+    const situation = {
+      userTeamId: teamB.id,
+      driveState: buildDriveState({ down: 4, yardsLeft: 2, fieldPosition: 60 }),
+      overtimePossession: 1 as const,
+      simGame: buildGame({ overtime: 1, quarter: 4, clockSecondsLeft: 0 }),
+    };
+    expect(resolveGameSimDecisionPrompt(buildPromptInput({ ...situation, kickerRating: 50 })))
+      .toMatchObject({ side: 'defense', type: 'scrimmage' });
+    expect(resolveGameSimDecisionPrompt(buildPromptInput({ ...situation, kickerRating: 95 })))
+      .toBeNull();
+  });
+
+  it('offers a defensive call in overtime when the answering offense needs a touchdown', () => {
+    const reply = {
+      userTeamId: teamB.id,
+      driveState: buildDriveState({ down: 4, yardsLeft: 10, fieldPosition: 75 }),
+      overtimePossession: 1 as const,
+    };
+    expect(resolveGameSimDecisionPrompt(buildPromptInput({
+      ...reply,
+      simGame: buildGame({ overtime: 1, quarter: 4, clockSecondsLeft: 0, scoreA: 21, scoreB: 28 }),
+    }))).toMatchObject({ side: 'defense', type: 'scrimmage', down: 4 });
+    expect(resolveGameSimDecisionPrompt(buildPromptInput({
+      ...reply,
+      simGame: buildGame({ overtime: 1, quarter: 4, clockSecondsLeft: 0, scoreA: 21, scoreB: 24 }),
     }))).toBeNull();
   });
 
@@ -153,7 +194,6 @@ describe('game simulation decision policy', () => {
       userTeamId: teamB.id,
       driveState: buildDriveState({ phase: 'try', tryOrigin: 'overtime_shootout' }),
       simGame: overtimeGame,
-      inOvertime: true,
       overtimePossession: 0,
     }))).toMatchObject({ side: 'defense', type: 'try', allowExtraPoint: false });
   });

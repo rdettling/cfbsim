@@ -1,10 +1,9 @@
-import type { Team } from '../../types/domain';
 import type { ClockTempo, OffensiveConcept, PlayCall } from '../../types/db';
 import type {
   ClockState,
   InteractiveDriveState,
   PlaySituation,
-  SimGame,
+  SimContext,
   TimeoutInstruction,
 } from '../../types/sim';
 import {
@@ -21,43 +20,33 @@ import {
   timeoutsRemainingFor,
 } from './clockManagement';
 import { SIM_TUNING } from './config';
+import { fieldGoalDistance, fieldGoalInRange, fieldGoalProbability } from './fieldGoals';
+import { startingSpecialist } from './participants';
+import { startingYardsLeft } from './plays';
 import { getOffenseLead } from './score';
 
 export type AutomaticOffenseSituation = ManagementSituation & Pick<
   PlaySituation,
   'yardsLeft' | 'fieldPosition'
 > & {
-  clockEnabled: boolean;
+  overtimePossession: SimContext['overtimePossession'];
+  kickerRating: number;
   automaticOffenseIntent: InteractiveDriveState['automaticOffenseIntent'];
 };
 
-export const buildAutomaticOffenseSituation = ({
-  game,
-  offense,
-  defense,
-  down,
-  yardsLeft,
-  fieldPosition,
-  clockEnabled,
-  automaticOffenseIntent,
-}: {
-  game: SimGame;
-  offense: Team;
-  defense: Team;
-  down: number;
-  yardsLeft: number;
-  fieldPosition: number;
-  clockEnabled: boolean;
-  automaticOffenseIntent: InteractiveDriveState['automaticOffenseIntent'];
-}): AutomaticOffenseSituation => ({
+export const buildAutomaticOffenseSituation = (
+  { game, offense, defense, starters, overtimePossession }: SimContext,
+  { down, yardsLeft, fieldPosition, automaticOffenseIntent }: InteractiveDriveState,
+): AutomaticOffenseSituation => ({
   game,
   offense,
   defense,
   offenseLead: getOffenseLead(game, offense),
   down,
-  yardsLeft,
+  yardsLeft: down === 1 ? startingYardsLeft(fieldPosition) : yardsLeft,
   fieldPosition,
-  clockEnabled,
+  overtimePossession,
+  kickerRating: startingSpecialist(starters, offense.id, 'k').rating,
   clock: createClockState(game),
   automaticOffenseIntent,
 });
@@ -113,13 +102,13 @@ export const choosePlayType = (
   return Math.random() < passWeight ? 'pass' : 'run';
 };
 
-const baseFourthDownDecision = (fieldPosition: number, yardsLeft: number) => {
+const baseFourthDownDecision = (fieldPosition: number, yardsLeft: number, inFieldGoalRange: boolean) => {
   const tuning = SIM_TUNING.playcalling.fourthDown;
   let decision: 'punt' | 'go' | 'field_goal' = 'punt';
   if (fieldPosition <= tuning.puntTerritoryMaxFieldPosition) decision = 'punt';
   else if (fieldPosition <= tuning.midfieldMaxFieldPosition) {
     decision = yardsLeft <= tuning.midfieldGoMaxYards ? 'go' : 'punt';
-  } else if (fieldPosition < tuning.fieldGoalRangeStartFieldPosition) {
+  } else if (!inFieldGoalRange) {
     decision = yardsLeft <= tuning.opponentTerritoryGoMaxYards ? 'go' : 'punt';
   } else {
     decision = yardsLeft <= tuning.fieldGoalTerritoryGoMaxYards
@@ -129,9 +118,6 @@ const baseFourthDownDecision = (fieldPosition: number, yardsLeft: number) => {
 
   return decision;
 };
-
-const fieldGoalInRange = (fieldPosition: number) =>
-  fieldPosition >= SIM_TUNING.playcalling.fourthDown.fieldGoalRangeStartFieldPosition;
 
 const fieldGoalChangesFinalOutcome = (offenseLead: number) =>
   offenseLead <= 0 && offenseLead + 3 >= 0;
@@ -151,7 +137,7 @@ export const chooseAutomaticOffensePlan = (
   offenseTimeoutInstruction: TimeoutInstruction,
 ): AutomaticOffensePlan => {
   const {
-    clockEnabled,
+    overtimePossession,
     clock,
     offenseLead,
     fieldPosition,
@@ -159,22 +145,38 @@ export const chooseAutomaticOffensePlan = (
     yardsLeft,
     offense,
     game,
+    kickerRating,
     automaticOffenseIntent,
   } = situation;
-  const inFieldGoalRange = fieldGoalInRange(fieldPosition);
+  const inFieldGoalRange = fieldGoalInRange(fieldPosition, kickerRating);
+  if (overtimePossession !== null) {
+    // The reply can end the game or force another round with a field goal.
+    const kickOnFourthDown = down === 4 && inFieldGoalRange
+      && (overtimePossession === 0
+        ? yardsLeft > SIM_TUNING.playcalling.fourthDown.fieldGoalTerritoryGoMaxYards
+        : offenseLead >= -3);
+    return {
+      action: kickOnFourthDown
+        ? { kind: 'special_teams', concept: 'field_goal' }
+        : { kind: 'scrimmage', offense: 'auto' },
+      tempo: 'normal',
+      offenseTimeoutRequest: null,
+      intentAfterPlay: 'standard',
+    };
+  }
+
   const changesFinalOutcome = fieldGoalChangesFinalOutcome(offenseLead);
 
   if (
-    clockEnabled
-    && automaticOffenseIntent === 'field_goal_kick_next'
+    automaticOffenseIntent === 'field_goal_kick_next'
     && changesFinalOutcome
+    && fieldGoalProbability(fieldGoalDistance(fieldPosition), kickerRating) > 0
   ) {
     return standardPlan(situation, { kind: 'special_teams', concept: 'field_goal' });
   }
 
   const closeoutOpportunity = (
-    clockEnabled
-    && clock.quarter === 4
+    clock.quarter === 4
     && clock.secondsLeft > 0
     && clock.secondsLeft <= maximumNormalRunningScrimmageSeconds()
     && inFieldGoalRange
@@ -199,21 +201,19 @@ export const chooseAutomaticOffensePlan = (
     };
   }
 
-  if (clockEnabled) {
-    const clockAction = chooseAutomaticClockAction(situation);
-    if (clockAction) {
-      return standardPlan(situation, { kind: 'clock_management', action: clockAction });
-    }
+  const clockAction = chooseAutomaticClockAction(situation);
+  if (clockAction) {
+    return standardPlan(situation, { kind: 'clock_management', action: clockAction });
   }
 
   if (down !== 4) return standardPlan(situation, { kind: 'scrimmage', offense: 'auto' });
 
-  const needed = clockEnabled ? pointsNeeded(offenseLead, totalSecondsLeft(clock)) : 0;
+  const needed = pointsNeeded(offenseLead, totalSecondsLeft(clock));
   if (inFieldGoalRange && needed === 3) {
     return standardPlan(situation, { kind: 'special_teams', concept: 'field_goal' });
   }
 
-  const decision = baseFourthDownDecision(fieldPosition, yardsLeft);
+  const decision = baseFourthDownDecision(fieldPosition, yardsLeft, inFieldGoalRange);
   if (needed > 0 && (decision === 'punt' || (decision === 'field_goal' && needed > 3))) {
     return standardPlan(situation, { kind: 'scrimmage', offense: 'auto' });
   }

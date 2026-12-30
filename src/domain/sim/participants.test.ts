@@ -9,7 +9,7 @@ import type {
 import { PARTICIPANT_ROLES, requiredParticipantRoles } from './participantRules';
 import { validatePlayParticipants } from './participantValidation';
 import { emptyPlayParticipants, selectPlayParticipants } from './participants';
-import { formatPlayText } from './plays';
+import { formatInterceptionText, formatPlayText, formatPuntText } from './plays';
 import { buildStartersCacheFromPlayers } from './statistics';
 import { mapPlayRecord } from './ui';
 
@@ -87,6 +87,7 @@ describe('participant-linked play resolution', () => {
     ['run', 'run'],
     ['run', 'touchdown'],
     ['run', 'fumble'],
+    ['run', 'fumble recovered by offense'],
     ['pass', 'pass'],
     ['pass', 'incomplete pass'],
     ['pass', 'sack'],
@@ -99,7 +100,15 @@ describe('participant-linked play resolution', () => {
     const play = buildPlay(playType, result, 1000 + result.length);
 
     play.participants = selectPlayParticipants(play, starters, offense, defense);
-    formatPlayText(play, starters);
+    if (playType === 'punt') {
+      formatPuntText(play, starters, { nextFieldPosition: 20, touchback: true });
+    } else if (result === 'interception') {
+      formatInterceptionText(play, starters, {
+        outcome: 'interception', yards: 0, turnoverSpot: 50, returnYards: 4, touchback: false,
+      });
+    } else {
+      formatPlayText(play, starters);
+    }
 
     const required = requiredParticipantRoles(play);
     for (const role of PARTICIPANT_ROLES) {
@@ -258,7 +267,7 @@ describe('participant-linked play resolution', () => {
     const play = buildPlay('punt', 'punt');
 
     expect(() => selectPlayParticipants(play, starters, offense, defense)).toThrow(
-      'no eligible starter for punterId',
+      'must have exactly one starting punter',
     );
   });
 

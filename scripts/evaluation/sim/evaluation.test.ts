@@ -87,13 +87,11 @@ describe('simulation evaluation', () => {
   it('characterizes the accepted modern-FBS baseline', () => {
     const result = evaluateSimulation({ seed: 20260809, gamesPerDiff: 1000 });
 
-    expect(result.checksum).toBe('c26ef84f');
-    expect(SIM_EVALUATION_BASELINE_CHECKSUM).toBe('c26ef84f');
+    expect(result.checksum).toBe(SIM_EVALUATION_BASELINE_CHECKSUM);
     const productionGaps = result.calibrationGaps.filter(gap => gap.startsWith('production.'));
     expect(productionGaps).toEqual([
+      'production.fumblesLostPerGame:high',
       'production.passingYardsPerAttempt:low',
-      'production.passingYardsPerCompletion:low',
-      'production.scrimmagePlaysPerGame:high',
       'production.touchdownsPerGame:low',
       'production.turnoversPerGame:high',
     ]);
@@ -104,7 +102,6 @@ describe('simulation evaluation', () => {
     expect(result.calibrationGaps).toEqual([...result.calibrationGaps].sort());
     expect(result.calibration.production.madeFieldGoalsPerGame.status).toBe('aligned');
     expect(result.calibration.production.redZoneTouchdownRate.status).toBe('aligned');
-    expect(result.calibrationGaps).toContain('production.passingYardsPerAttempt:low');
     expect(result.equalTeamMetrics.scrimmagePlaysPerGame).toBeGreaterThan(0);
     expect(result.equalTeamMetrics.completionRate).toBeGreaterThan(0);
     expect(result.equalTeamMetrics.redZoneTripsPerGame).toBeGreaterThan(0);

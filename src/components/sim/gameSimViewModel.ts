@@ -1,20 +1,15 @@
 import { SECONDS_PER_QUARTER } from '../../domain/sim/clock';
 import { canShowKneel, canShowSpike } from '../../domain/sim/clockManagement';
-import { kickoffStartFieldPosition } from '../../domain/sim/kickoffs';
+import { SIM_TUNING } from '../../domain/sim/config';
 import { getOffenseLead } from '../../domain/sim/score';
 import { buildNextHeader } from '../../domain/sim/ui';
-import type { Team } from '../../types/domain';
 import type { Drive } from '../../types/game';
-import type { InteractiveDriveState, SimGame } from '../../types/sim';
+import type { GameSimulation } from '../../types/sim';
 import type { GameSimSituation, GameSimUserSide, SimulationPhase } from './gameSimTypes';
 
 type GameSimViewContext = {
-  simGame: SimGame;
+  simulation: GameSimulation;
   userTeamId: number | null;
-  inOvertime: boolean;
-  currentDriveState: InteractiveDriveState | null;
-  currentOffense: Team | null;
-  currentDefense: Team | null;
 };
 
 type GameSimViewModelInput = {
@@ -36,10 +31,13 @@ export const buildGameSimViewModel = ({
   context,
 }: GameSimViewModelInput) => {
   const lastPlay = lastDrive?.plays[lastDrive.plays.length - 1];
-  const driveState = context?.currentDriveState;
+  const driveState = context?.simulation.driveState;
+  const possession = context?.simulation.possession;
+  const game = possession?.game;
+  const inOvertime = Boolean(game?.overtime);
   const down = driveState?.down ?? lastPlay?.down ?? 1;
   const yardsLeft = driveState?.yardsLeft ?? lastPlay?.yardsLeft ?? 10;
-  const fieldPosition = driveState?.fieldPosition ?? lastPlay?.startingFP ?? kickoffStartFieldPosition();
+  const fieldPosition = driveState?.fieldPosition ?? lastPlay?.startingFP ?? SIM_TUNING.kickoffs.touchbackSpot;
   const situation: FieldSituation = {
     down,
     yardsLeft,
@@ -55,47 +53,47 @@ export const buildGameSimViewModel = ({
       : 0,
     lastPlayText: lastPlay?.text ?? '',
   };
-  const isTeamAOnOffense = Boolean(context && context.currentOffense?.id === context.simGame.teamA.id);
+  const isTeamAOnOffense = Boolean(possession && possession.offense.id === possession.game.teamA.id);
   const isBusy = phase === 'preparing' || phase === 'advancing' || phase === 'finalizing';
   const userSide: GameSimUserSide = driveState?.phase === 'try'
     ? null
-    : context?.userTeamId && context.currentOffense?.id === context.userTeamId
+    : context?.userTeamId && possession?.offense.id === context.userTeamId
       ? 'offense'
-      : context?.userTeamId && context.currentDefense?.id === context.userTeamId
+      : context?.userTeamId && possession?.defense.id === context.userTeamId
         ? 'defense'
         : null;
-  const userTimeoutsRemaining = context?.userTeamId === context?.simGame.teamA.id
-    ? context?.simGame.timeoutsRemainingA ?? 0
-    : context?.userTeamId === context?.simGame.teamB.id
-      ? context?.simGame.timeoutsRemainingB ?? 0
+  const userTimeoutsRemaining = context?.userTeamId === game?.teamA.id
+    ? game?.timeoutsRemainingA ?? 0
+    : context?.userTeamId === game?.teamB.id
+      ? game?.timeoutsRemainingB ?? 0
       : 0;
-  const offenseLead = context?.currentOffense
-    ? getOffenseLead(context.simGame, context.currentOffense)
+  const offenseLead = possession
+    ? getOffenseLead(possession.game, possession.offense)
     : 0;
   const managementClock = {
-    quarter: context?.simGame.quarter ?? 1,
-    secondsLeft: context?.simGame.clockSecondsLeft ?? SECONDS_PER_QUARTER,
-    clockRunning: context?.simGame.clockRunning ?? false,
+    quarter: game?.quarter ?? 1,
+    secondsLeft: game?.clockSecondsLeft ?? SECONDS_PER_QUARTER,
+    clockRunning: game?.clockRunning ?? false,
   };
 
   return {
     situation,
     isTeamAOnOffense,
     isBusy,
-    quarter: context?.simGame.quarter ?? 1,
-    clockSecondsLeft: context?.simGame.clockSecondsLeft ?? SECONDS_PER_QUARTER,
-    inOvertime: context?.inOvertime ?? false,
-    overtimeCount: context?.simGame.overtime ?? 0,
-    timeoutsRemainingA: context?.simGame.timeoutsRemainingA ?? 3,
-    timeoutsRemainingB: context?.simGame.timeoutsRemainingB ?? 3,
+    quarter: game?.quarter ?? 1,
+    clockSecondsLeft: game?.clockSecondsLeft ?? SECONDS_PER_QUARTER,
+    inOvertime,
+    overtimeCount: game?.overtime ?? 0,
+    timeoutsRemainingA: game?.timeoutsRemainingA ?? 3,
+    timeoutsRemainingB: game?.timeoutsRemainingB ?? 3,
     userSide,
-    canUseTimeout: Boolean(userSide) && !context?.inOvertime && userTimeoutsRemaining > 0,
+    canUseTimeout: Boolean(userSide) && !inOvertime && userTimeoutsRemaining > 0,
     canShowSpike: userSide === 'offense'
-      && !context?.inOvertime
+      && !inOvertime
       && Boolean(driveState)
       && canShowSpike(driveState?.down ?? 1, managementClock),
     canShowKneel: userSide === 'offense'
-      && !context?.inOvertime
+      && !inOvertime
       && Boolean(driveState)
       && canShowKneel(offenseLead, managementClock),
   };

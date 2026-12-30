@@ -252,7 +252,7 @@
     "fourthDown": {
       "puntTerritoryMaxFieldPosition": 40,
       "midfieldMaxFieldPosition": 50,
-      "fieldGoalRangeStartFieldPosition": 63,
+      "minimumFieldGoalProbability": 0.53,
       "midfieldGoMaxYards": 2,
       "opponentTerritoryGoMaxYards": 3,
       "fieldGoalTerritoryGoMaxYards": 3
@@ -264,7 +264,9 @@
     "baseCompPercent": 0.6250795138400037,
     "baseSackRate": 0.07157443123381925,
     "baseIntRate": 0.0747175291627576,
-    "baseFumbleRate": 0.016594110115236878,
+    "baseLostFumbleRate": 0.016594110115236878,
+    "offenseFumbleRecoveryProbability": 0.5,
+    "minimumFumbleRunProgress": 0.5,
     "executionDiffDivisor": 180,
     "yardsDiffDivisor": 172.8,
     "redZone": {
@@ -288,6 +290,26 @@
       "baseMean": -6,
       "stdDev": 2
     },
+    "interception": {
+      "depth": {
+        "screen": { "mean": -1, "stdDev": 3 },
+        "quick_pass": { "mean": 5, "stdDev": 4 },
+        "intermediate_pass": { "mean": 12, "stdDev": 5 },
+        "deep_pass": { "mean": 25, "stdDev": 9 },
+        "play_action": { "mean": 14, "stdDev": 7 }
+      },
+      "returnProbability": 0.6,
+      "returnMean": 12,
+      "returnStdDev": 8,
+      "maxReturnYards": 35
+    },
+    "specialistReferenceRating": 75,
+    "punt": {
+      "netYardsMean": 41,
+      "netYardsStdDev": 8,
+      "pinTarget": 9,
+      "yardsPerRatingPoint": 0.12
+    },
     "fieldGoal": {
       "shortMaxDistance": 30,
       "shortProbability": 0.97,
@@ -297,7 +319,9 @@
       "longProbability": 0.7,
       "extremeDistance": 60,
       "extremeProbability": 0.4,
-      "minimumProbability": 0.05,
+      "zeroProbabilityDistance": 70,
+      "yardsPerRatingPoint": 0.16,
+      "accuracyPerRatingPoint": 0.003,
       "accuracyMultiplier": 0.9157980655167792
     }
   }

@@ -1,21 +1,19 @@
 import { winProbabilityClockForPlay } from '../../domain/sim/winProbability';
-import type { WinProbabilitySnap } from '../../types/sim';
-import type { GameSimSessionContext } from './gameSimSession';
+import type { GameSimulation, WinProbabilitySnap } from '../../types/sim';
 
-export const currentWinProbabilitySnap = (context: GameSimSessionContext): WinProbabilitySnap | null => {
-  const { currentDriveState, currentOffense, simGame } = context;
-  if (!currentDriveState || !currentOffense) return null;
-  const { phase, tryTiming, fieldPosition, down, yardsLeft } = currentDriveState;
+export const currentWinProbabilitySnap = ({ driveState, possession }: GameSimulation): WinProbabilitySnap => {
+  const { game, offense, overtimePossession } = possession;
+  const { phase, tryTiming, fieldPosition, down, yardsLeft } = driveState;
   return {
     clock: tryTiming
       ? winProbabilityClockForPlay(tryTiming)
-      : context.inOvertime
-        ? { period: 'overtime', round: simGame.overtime }
-        : { period: 'regulation', quarter: simGame.quarter, secondsLeft: simGame.clockSecondsLeft },
+      : overtimePossession !== null
+        ? { period: 'overtime', round: game.overtime }
+        : { period: 'regulation', quarter: game.quarter, secondsLeft: game.clockSecondsLeft },
     phase,
-    scoreA: simGame.scoreA,
-    scoreB: simGame.scoreB,
-    possession: currentOffense.id === simGame.teamA.id ? 'A' : 'B',
+    scoreA: game.scoreA,
+    scoreB: game.scoreB,
+    possession: offense.id === game.teamA.id ? 'A' : 'B',
     fieldPosition,
     down,
     yardsToGo: yardsLeft,

@@ -87,7 +87,9 @@ const chooseOutOfBounds = (
   playType: string,
   result: string,
 ) => {
-  if (result !== 'run' && result !== 'pass') return false;
+  if (result !== 'run' && result !== 'pass' && result !== 'fumble recovered by offense') {
+    return false;
+  }
   const rate = playType === 'pass'
     ? SIM_TUNING.clock.outOfBoundsRates.pass
     : playType === 'run'

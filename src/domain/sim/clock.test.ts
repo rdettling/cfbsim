@@ -27,12 +27,12 @@ const clock = (overrides: Partial<ClockState> = {}): ClockState => ({
   ...overrides,
 });
 
-const findOutOfBoundsPlayId = () => {
+const findOutOfBoundsPlayId = (context = runContext({ playType: 'pass', result: 'pass' })) => {
   for (let playId = 1; playId < 100; playId += 1) {
     const result = resolveRegulationTiming(
       playId,
       clock(),
-      runContext({ playType: 'pass', result: 'pass' }),
+      context,
     );
     if (result.timing.outOfBounds) return playId;
   }
@@ -128,6 +128,18 @@ describe('regulation clock', () => {
     expect(firstQuarter.timing.end.running).toBe(true);
     expect(lateSecond.timing.end.running).toBe(false);
     expect(lateFourth.timing.end.running).toBe(false);
+  });
+
+  it('applies the sideline clock rule after an offensive fumble recovery', () => {
+    const playId = findOutOfBoundsPlayId(runContext());
+    const result = resolveRegulationTiming(
+      playId,
+      clock({ quarter: 4, secondsLeft: 100 }),
+      runContext({ result: 'fumble recovered by offense' }),
+    );
+
+    expect(result.timing.outOfBounds).toBe(true);
+    expect(result.timing.end.running).toBe(false);
   });
 
   it('clamps runoff at two minutes and preserves live-play crossings', () => {

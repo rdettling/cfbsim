@@ -16,6 +16,8 @@ import {
 import { validatePlayCall } from '../../../src/domain/sim/concepts';
 import { SIM_TUNING } from '../../../src/domain/sim/config';
 import { tryResultMatchesCall, twoPointSucceeded } from '../../../src/domain/sim/conversions';
+import { fieldGoalInRange } from '../../../src/domain/sim/fieldGoals';
+import { startingSpecialist } from '../../../src/domain/sim/participants';
 import type { simGame } from '../../../src/domain/sim/engine';
 import { auditParticipantLinks } from './participantAudit';
 
@@ -159,6 +161,7 @@ const expectedStartAfter = (
 const evaluateGameTiming = (
   game: SimGame,
   drives: SimulatedDrives,
+  starters: StartersCache,
   totals: EvaluationAuditTotals | null,
   violations: string[],
 ) => {
@@ -282,7 +285,7 @@ const evaluateGameTiming = (
       addViolation(violations, 'Simulation produced incoherent stopped-clock behavior.');
     }
     if (timing.outOfBounds && !(
-      (play.playType === 'run' && play.result === 'run')
+      (play.playType === 'run' && (play.result === 'run' || play.result === 'fumble recovered by offense'))
       || (play.playType === 'pass' && play.result === 'pass')
     )) addViolation(violations, 'Simulation produced an invalid out-of-bounds play.');
     if (timing.chargedTimeoutAfter) {
@@ -301,8 +304,10 @@ const evaluateGameTiming = (
         && timeoutRunoffSeconds <= SIM_TUNING.clock.management.maximumPostPlayRunoffSeconds
         && play.call.kind === 'scrimmage'
         && play.call.offense === 'inside_run'
-        && play.startingFP
-          >= SIM_TUNING.playcalling.fourthDown.fieldGoalRangeStartFieldPosition;
+        && fieldGoalInRange(
+          play.startingFP,
+          startingSpecialist(starters, play.offenseId, 'k').rating,
+        );
       if (uses > 3
         || timing.eventAfter !== null
         || (timeoutRunoffSeconds !== 0 && !validDelayedCloseout)
@@ -407,7 +412,7 @@ export const auditSimulatedGame = (
   for (const violation of auditParticipantLinks(game, plays, logs, starters)) {
     addViolation(violations, violation);
   }
-  evaluateGameTiming(game, drives, totals, violations);
+  evaluateGameTiming(game, drives, starters, totals, violations);
   const gameValues = [
     game.scoreA,
     game.scoreB,

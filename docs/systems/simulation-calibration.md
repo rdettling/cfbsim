@@ -42,8 +42,9 @@ compares it without writing. Routine simulation audits are offline.
   trip.
 - Third- and fourth-down conversions use pre-snap yards to go. Attempt volume
   is combined team attempts per game.
-- Turnovers are interceptions plus lost fumbles. The current model makes every
-  fumble a lost fumble.
+- Turnovers are interceptions plus lost fumbles. The rushing fumble rate
+  counts both retained and lost fumbles. The production comparison counts
+  only fumbles lost.
 
 ## Production Targets
 
@@ -212,10 +213,10 @@ Team-rating preservation targets are:
 
 | Rating difference | Win rate | Average margin |
 |---:|---:|---:|
-| 0 | 49.7% | — |
-| +7 | 66.7% | 6.620 |
-| +14 | 80.3% | 12.809 |
-| +21 | 90.6% | 19.742 |
+| 0 | 5.54 | 5.54 | 0.00 | 52.1% | 0.71 |
+| +7 | 5.81 | 5.25 | 0.56 | 66.6% | 6.32 |
+| +14 | 6.10 | 4.89 | 1.20 | 82.4% | 13.02 |
+| +21 | 6.43 | 4.61 | 1.83 | 91.0% | 19.89 |
 
 Win rates allow ±4 percentage points; positive margins allow ±2.5 points and
 must remain strictly increasing by rating difference.
@@ -241,16 +242,16 @@ never justifies loosening another evaluator.
 
 The diagnostic response grid uses the same resolver without turning granular
 gap results into new acceptance targets. A 1,000-game-per-gap audit at seed
-`20260809` produced checksum `2314ea43` and the following positive-gap results:
+`20260809` produced checksum `139c147c` and the following positive-gap results:
 
 | Rating gap | Stronger YPP | Weaker YPP | YPP difference | Stronger win rate | Average margin |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 5.48 | 5.55 | -0.07 | 52.0% | 0.09 |
-| +7 | 5.83 | 5.25 | 0.59 | 69.8% | 7.43 |
-| +14 | 6.10 | 4.93 | 1.16 | 82.2% | 13.67 |
-| +21 | 6.33 | 4.60 | 1.73 | 89.4% | 18.90 |
-| +28 | 6.68 | 4.30 | 2.38 | 96.4% | 26.73 |
-| +35 | 7.04 | 4.01 | 3.04 | 98.9% | 33.69 |
+| 0 | 5.54 | 5.54 | 0.00 | 52.1% | 0.71 |
+| +7 | 5.81 | 5.25 | 0.56 | 66.6% | 6.32 |
+| +14 | 6.10 | 4.89 | 1.20 | 82.4% | 13.02 |
+| +21 | 6.43 | 4.61 | 1.83 | 91.0% | 19.89 |
+| +28 | 6.71 | 4.32 | 2.39 | 96.8% | 26.74 |
+| +35 | 7.01 | 4.04 | 2.98 | 98.6% | 33.22 |
 
 The signed negative gaps closely mirror the positive response. The smooth YPP
 separation and nonzero extreme upset rate are current product findings, not
@@ -260,7 +261,7 @@ authoritative outcome-level contract.
 ## Accepted Baseline
 
 The current runtime tuning is the accepted baseline. The simulation checksum
-is `c26ef84f`, and the default audit passes all hard gates.
+is `f9a7b638`, and the default audit passes all hard gates.
 The simulation checksum includes complete drive artifacts, so an intentional
 persisted-record shape change advances it even when football metrics and random
 sampling remain unchanged.
@@ -277,30 +278,25 @@ historical-class model produces the intended roster lag: rising programs carry
 weaker older classes, declining programs retain stronger older classes, and
 freshmen remain identical to a current-prestige control.
 
-The accepted player, roster, global team-strength, and game-pace model passes the
-40-season `eval:season-balance -- --profile acceptance` baseline with checksum
-`31f3e57a`. Its deterministic replay matches (`117a67f4`), and it has no
-structural violations. The observed elite-season metrics are `1.4` undefeated
-teams per season, `22.5%` of seasons without an undefeated team, and `5.9`
-zero-or-one-loss teams per season. Ranked-record diagnostics report `1.15`
-Top 5 losses, `1.625` Top 10 losses, and `2.72` Top 25 losses. Only the Top
-25 value remains modestly above its contextual range. The strongest preseason
-team averages `1.4` actual losses and `1.687975` schedule-implied expected
-losses.
+The 40-season acceptance profile passes with checksum `68954c39`, a matching
+replay (`629c0fce`), and zero structural violations. It averages `1.6`
+undefeated teams and `5.725` teams with at most one loss per season.
+`17.5%` of seasons have no undefeated team. Ranked-record diagnostics average
+`0.875`, `1.3525`, and `2.35` losses for the Top 5, Top 10, and Top 25.
+The strongest preseason team averages `1.55` actual losses and `1.5481`
+schedule-implied expected losses.
 
-National margins remain inside every frozen guardrail: mean `15.702446`,
-standard deviation `12.37504`, and P25/P50/P75/P90 of `6`, `13`, `22`, and
-`33`. Two frozen-formula held-out 40-season families also pass with checksums
-`9f895e2e` and `f925bf0e`. Across the standard and held-out families, the 120
-seasons average `1.316667` undefeated teams, a `24.1667%` no-undefeated share,
-`5.891667` zero-or-one-loss teams, a `15.669394` margin mean, and a `12.404107`
-margin standard deviation.
+National margins meet the frozen guardrails with a mean of `15.562228`,
+a standard deviation of `12.326376`, and P25/P50/P75/P90 of `6/13/22/33`.
 
-The three-seed representative box-score corpus passes every frozen national
-score-distribution tolerance with checksum `8022e041`. Combined scoring is
-`51.1264` with standard deviation `16.3418` and P10/P25/P50/P75/P90/P95 of
-`31/39/50/62/73/79`. Its only production findings are slightly high lost
-fumbles and red-zone touchdown rate; both remain diagnostic.
+The 2,484-game representative box-score corpus has checksum `bbb40837` and
+passes its structural checks. Combined scoring averages `48.89`, with a
+standard deviation of `15.79` and P10/P25/P50/P75/P90/P95 of
+`30/37/48/59/70/76`. The offense recovers `49.5%` of rushing fumbles, and the
+`1.16` lost fumbles per game fall within the benchmark band. On lost fumbles
+followed by another regulation possession in the same half, spotting the ball
+at the recovery leaves the new offense about four more yards to the end zone
+than spotting it at the previous line of scrimmage.
 
 The representative recruiting evaluation remains structurally valid and
 exactly reproducible with checksum `184d5057`. Base capacity and per-team

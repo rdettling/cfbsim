@@ -5,6 +5,7 @@ import {
   buildPerformanceIndexes,
   PERFORMANCE_OPPONENT_ADJUSTMENT,
 } from './performanceIndex';
+import { isRushingFumble } from '../../../sim/fumbles';
 
 type UnitAccumulator = {
   plays: number;
@@ -85,7 +86,7 @@ const isHavocPlay = (
   play: GameDetailRecord['drives'][number]['plays'][number],
 ) => play.result === 'sack' ||
   play.result === 'interception' ||
-  play.result === 'fumble' ||
+  isRushingFumble(play.result) ||
   (play.playType === 'run' && play.yardsGained < 0);
 
 const lineYards = (yards: number) => {

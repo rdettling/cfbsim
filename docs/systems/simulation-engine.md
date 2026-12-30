@@ -28,86 +28,53 @@ rejected by persistence.
 
 ## Execution
 
-1. **Game hydration and context creation**
-- `hydrateGame` converts a persisted `GameRecord` into in-memory `SimGame` shape.
-- `SimContext` binds `league`, `game`, `starters`, offense/defense sides, and
-  whether clock rules are active. Score margin is always derived from the live
-  game score.
+1. **Game initialization**
+- `hydrateGame` converts a persisted `GameRecord` into an in-memory `SimGame`.
+- `startGameSimulation` resets the score, clock, timeouts, and result, then
+  starts the opening possession. The current `SimContext` binds the game,
+  starters, offense, defense, and overtime possession. The possession
+  determines whether the drive uses regulation timing. Score margin is
+  derived from the live score.
 
-2. **Drive simulation loop**
-- `simDrive` creates game-local drive/play identities for in-memory orchestration.
-- `stepInteractiveDrive` is the single-play entry point for both batch and live
-  simulation. It dispatches to focused regulation or try resolution, which
-  chooses or accepts a call, runs the outcome, applies timing and scoring,
-  formats text, and returns updated state.
-- Automatic fourth downs use one explicit field-position/distance policy from
-  tuning, with the existing late-game points-needed override. Ordinary
-  third-down outcomes pass their exact down into the shared run/pass resolver,
-  where positive gains can be calibrated independently without affecting
-  fourth downs or two-point tries.
-- Batch mode loops over the resolver with `auto`; live mode calls it once per
-  user or automatic step.
-- A touchdown awards six points and moves the same interactive drive into one
-  untimed try phase before the drive completes. Terminal touchdowns may skip a
-  try only when one or two points cannot tie or decide the game.
-- Loop exits when the drive result and any required try are resolved.
+2. **Play and drive resolution**
+- `stepGameSimulation` advances one play. Drive resolution dispatches to
+  scrimmage, kicking, clock management, or an untimed try. It resolves the
+  call, timing, scoring, participants, and play text.
+- Regulation fourth downs use the field-position/distance policy from tuning
+  and the late-game points-needed override. Ordinary third-down outcomes can
+  scale positive gains independently of fourth downs and two-point tries.
+- A touchdown awards six points and opens a try in the same drive. Terminal
+  touchdowns may skip a try when one or two points cannot tie or decide the game.
+- `advanceSimulationDrive` repeats the same step until the drive and any try
+  are complete. The callers supply automatic or user-selected instructions.
 
-3. **Game-level orchestration**
-- `simGame` repeatedly calls `simDrive`, flips possession, manages halftime kickoff reset behavior, and enters overtime if regulation is tied.
-- The first two overtime periods use paired possessions from the opponent's
-  25. Second-overtime touchdowns require two points. Third-and-later periods
-  use paired two-point attempts from the 3 until the tie is broken.
+3. **Game-level transitions**
+- `gameSimulation.ts` owns possession changes, the halftime kickoff,
+  regulation completion, overtime, and the final result. After halftime the
+  opening receiving team switches and the next drive starts from a kickoff,
+  including when the half ended on a punt or turnover.
+- Overtime starts after tied regulation. The first two rounds use paired full
+  possessions. Later rounds use paired two-point attempts.
 
-4. **Batch integration path**
-- `advanceWeeks` executes `simGame` for all unplayed games in target weeks.
-- Batch path builds nested game detail, updates games, records, and rankings,
-  derives a verified game story, then commits the simulation batch explicitly.
-
-5. **Interactive integration path**
-- `prepareInteractiveLiveGame` loads/hydrates the game and supporting caches.
-- `createGameSimSession` initializes the opening possession and owns mutable
-  in-memory session state. `advanceGameSimSession` executes one play or one
-  complete drive through the shared `stepInteractiveDrive` resolver.
-- `useGameSim.advance('play' | 'drive' | 'game')` adapts the controller to
-  React. Game scope remains a guarded hook loop over drive advancement so each
-  completed drive is published incrementally.
-- On completion, `finalizeGameSimulation` validates and atomically writes the
-  game, nested detail, persisted news story, and league state, then returns the
-  UI-ready response.
+4. **Batch and live integration**
+- `advanceWeeks` runs `simGame` for each unplayed game in the target weeks.
+  It builds game details and stories, updates records and rankings, and commits
+  the simulation batch.
+- The live session adapts coaching controls into play instructions and buffers
+  the shared simulation's drive and play records. The hook publishes completed
+  drives incrementally. `finalizeGameSimulation` atomically writes the final
+  game, its detail and story, and league state.
 
 ```mermaid
 flowchart TD
-  A["simGame() start"] --> B["Initialize quarter/clock/score state"]
-  B --> C["Build SimContext for current possession"]
-  C --> D["simDrive(): down loop"]
-  D --> E["chooseAutomaticOffensePlan / resolve typed PlayCall"]
-  E --> F["matchup-aware simRun / simPass / fieldGoal"]
-  F --> G["resolveRegulationTiming() / overtime timing"]
-  G --> H{"Drive resolved?"}
-  H -- no --> D
-  H -- yes --> I["Commit DriveRecord + PlayRecords"]
-  I --> J{"Game end?"}
-  J -- no --> C
-  J -- tie after Q4 --> K["Overtime possessions"]
-  K --> C
-  J -- yes --> L["Return drives to orchestrator"]
-```
-
-```mermaid
-flowchart TD
-  A["GameSelectionModal -> prepareInteractiveLiveGame"] --> B{"Already completed?"}
-  B -- yes --> C["Return nested persisted detail"]
-  B -- no --> D["createGameSimSession(): reset state + opening drive"]
-  D --> E["useGameSim.advance(play | drive | game)"]
-  E --> F["advanceGameSimSession(play | drive)"]
-  F --> G["stepInteractiveDrive(): resolve exact instruction"]
-  G --> H["Buffer play and affected drive"]
-  H --> I{"Drive complete?"}
-  I -- no --> E
-  I -- yes --> J["Session computes possession / overtime transition"]
-  J --> K{"Game complete?"}
-  K -- no --> E
-  K -- yes --> L["Hook calls finalizeGameSimulation()"]
+  A["Batch or live starts game"] --> B["startGameSimulation()"]
+  B --> C["stepGameSimulation() or advanceSimulationDrive()"]
+  C --> D["Resolve play and any try"]
+  D --> E{"Drive complete?"}
+  E -- no --> C
+  E -- yes --> F{"Advance possession or finalize result"}
+  F -- next possession --> C
+  F -- final result --> G["Return artifacts to the batch or live caller"]
 ```
 
 ## Game Rules
@@ -131,18 +98,40 @@ omissions are stated explicitly.
   exhaust regulation and three points can win or force overtime, it either
   kicks immediately or calls one inside setup run, drains an available timeout
   toward three seconds, and kicks next. The pending kick survives a natural
-  clock stop or loss beyond ordinary range. Closeout-specific timeout and
+  clock stop or loss beyond ordinary range while the make probability is positive. Closeout-specific timeout and
   follow-up intent apply only while the automatic call remains authoritative;
   a manual call uses ordinary automatic clock management unless its timeout is
   explicitly set to Use or Hold. Field goals are legal on any down; punts
   remain fourth-down-only.
-- **Punts**: punts travel a fixed 40 yards. A punt that reaches or crosses the
-  receiving end zone is a touchback at the receiving 20; all others use the
-  mirrored post-punt field position.
+- **Punts**: net distance is sampled from a play-keyed distribution using the
+  starting punter's rating and the available field. On a short field, the
+  punter aims to pin the opponent inside the 10. A punt that reaches the end
+  zone is a touchback at the receiving 20. The punt text describes the net gain
+  or touchback, and punt yardage is excluded from offensive production.
+- **Field goals**: the starting kicker's rating shifts accuracy and effective
+  distance on the make-probability curve. Very long attempts reach a zero
+  chance of scoring. The CPU treats a kick as in range when that same probability
+  reaches the threshold in tuning. Live defensive prompts use the same calculation.
 - **Outcome sampling**: `simPass` and `simRun` apply the chosen concept profile
   and defensive matchup profile after the offense-vs-defense execution factor.
   Concepts and intent adjust rate and yardage shape while individual player
-  ratings remain attribution-only.
+  ratings on scrimmage plays affect attribution through the participant selector.
+  Interceptions and lost fumbles carry a turnover spot separately from credited
+  yards.
+- **Rushing fumbles**: a loose ball ends the play at the fumble spot. The
+  runner keeps the yards gained or lost before the fumble and is credited
+  with a fumble either way. An offensive recovery goes to the runner and
+  follows ordinary down and sideline timing rules, including a turnover on
+  downs if the fourth-down gain falls short. A defensive recovery ends the
+  possession and is recorded as a lost fumble. The defender who forced the
+  fumble gets credit on both outcomes. Two-point tries keep their separate rules.
+- **Interception field position**: in regulation, a play-keyed sample uses the
+  pass concept to locate the catch. In the field of play, the defender may
+  return the ball, with the return capped at the opponent's 1. The simulator
+  downs end-zone catches for a touchback at the defending 20. The new
+  possession uses the resulting spot. Offensive yards and the interception
+  probability are independent of the return, and overtime and tries retain
+  their existing possession rules.
 - **Touchdown tries**:
   - Touchdowns award six immediately. Extra points use the starting kicker and
     a fixed 95.5% tuned probability; kicker rating does not affect the result.
@@ -176,8 +165,13 @@ omissions are stated explicitly.
     down progression, and the same resolver as ordinary calls.
 - **Halftime/game boundaries**:
   - Quarter rollover handled by the regulation timing resolver.
-  - Halftime marks drive end and flips opening logic for second-half offense.
+  - Halftime ends the drive and starts the next possession with a kickoff.
 - **Overtime**:
+  - The CPU goes for it when a fourth-down kick is out of range. In range,
+    the opening offense uses the usual short-yardage threshold to choose a
+    field goal or scrimmage. The answering offense kicks on fourth down when
+    three points can win or extend the game and goes for it when it needs a
+    touchdown.
   - The first overtime permits an extra point or two-point try after a
     touchdown; the CPU kicks unless two points are required to match.
   - The second overtime retains full possessions but requires two points after
@@ -219,7 +213,8 @@ omissions are stated explicitly.
 - `GameRecord` and in-memory `SimGame` must remain consistent on score, winner,
   overtime, and clock metadata before persistence.
 - Interactive and batch paths use the same single-play resolver and 200-play
-  drive safety limit.
+  drive safety limit. The seeded parity test compares the final game, drives,
+  and plays through the overtime shootout.
 - `starters` cache is assumed available for text/player-log generation quality.
 - Published story copy is seeded by game ID and may only use facts extracted
   from persisted game, drive, play, player-log, and dynasty context.
@@ -237,8 +232,10 @@ omissions are stated explicitly.
 ## Source Map
 
 - `src/domain/sim/engine.ts`
-  - `simGame`, `finalizeGameResult`, hydration, final response construction
-  - constants/utils: `OT_START_YARD_LINE`, `isTeamAOpeningOffense`, `buildDriveResponse`, `buildGameData`
+  - batch entry point `simGame`, hydration, and final response construction
+- `src/domain/sim/gameSimulation.ts`
+  - shared game initialization, play and drive stepping, possession
+    transitions, halftime, overtime, and final results
 - `src/domain/sim/drive.ts`
   - drive lifecycle, `stepInteractiveDrive` dispatch, and the shared safety limit
 - `src/domain/sim/regulationResolution.ts`, `tryResolution.ts`
@@ -263,15 +260,19 @@ omissions are stated explicitly.
 - `src/domain/sim/defensiveIntents.ts`
   - defensive labels, validation, situation-aware keyed selection, and matchup lookup
 - `src/domain/sim/outcomes.ts`
-  - context-aware `simPass` and `simRun`, ordinary-scrimmage red-zone shaping,
-    and the fixed distance-based `fieldGoal` curve
+  - context-aware `simPass` and `simRun` and ordinary-scrimmage red-zone shaping
+- `src/domain/sim/fieldGoals.ts`
+  - field-goal distance, make probability, automatic range, and attempt resolution
+- `src/domain/sim/punts.ts`
+  - net punt distance and receiving field position
+- `src/domain/sim/interceptions.ts`
+  - interception catch depth, return yardage, and turnover spot
 - `src/domain/sim/plays.ts`
   - participant-linked play text and situation headers
 - `src/domain/sim/orchestrator.ts`
   - `advanceWeeks`, `prepareInteractiveLiveGame`, `finalizeGameSimulation`
 - `src/components/sim/gameSimSession.ts`
-  - mutable interactive context, buffered artifacts, play/drive advancement,
-    possession transitions, and in-memory result finalization
+  - coaching instruction adapter and buffering for live drive/play artifacts
 - `src/components/sim/useGameSim.ts`
   - React adapter for preparation, `advance('play' | 'drive' | 'game')`,
     incremental publication, controls, and final persistence

@@ -1,7 +1,5 @@
-import { DEFAULT_NEXT_SEASON_CONFIGURATION } from '../../../src/types/league';
 import type { PlayerRecord } from '../../../src/types/db';
 import type { Team } from '../../../src/types/domain';
-import type { LeagueState } from '../../../src/types/league';
 import type { SimGame } from '../../../src/types/sim';
 import { checksumPartitions } from '../shared/checksum';
 import { createSeededRandom, withSeededMathRandom } from '../../../src/domain/utils/random';
@@ -46,7 +44,7 @@ import {
 
 const BASE_RATING = 75;
 export const SIM_EVALUATION_DIFFS = [0, 7, 14, 21] as const;
-export const SIM_EVALUATION_BASELINE_CHECKSUM = 'c26ef84f';
+export const SIM_EVALUATION_BASELINE_CHECKSUM = 'f9a7b638';
 
 const average = (value: number, count: number) => count ? value / count : 0;
 
@@ -191,34 +189,6 @@ const buildPlayers = () => {
   );
 };
 
-const buildLeague = (teams: Team[]): LeagueState => ({
-  info: {
-    currentWeek: 1,
-    lastRankingsWeek: 0,
-    currentYear: 2026,
-    startYear: 2026,
-    stage: 'season',
-    team: teams[0].name,
-    lastWeek: 19,
-  },
-  teams,
-  conferences: [],
-  pending_rivalries: [],
-  declinedRivalries: [],
-  rivalryHostSeeds: {},
-  lineupOrder: {},
-  scheduleBuilt: true,
-  simInitialized: true,
-  nextSeason: DEFAULT_NEXT_SEASON_CONFIGURATION,
-  seasonSettings: {
-    conferencePolicy: 'current',
-    playoff: { teams: 12, selection: { type: 'conference-champions', autobids: 5 }, seeding: { type: 'straight' } },
-  },
-  playoff: { seeds: [] },
-  resumeSnapshot: null,
-  idCounters: { game: 1, player: 23 },
-});
-
 const buildGame = (id: number, teamA: Team, teamB: Team): SimGame => ({
   id,
   teamA,
@@ -287,9 +257,8 @@ const evaluateSimulationForDifferences = (
       for (let gameIndex = 0; gameIndex < options.gamesPerDiff; gameIndex += 1) {
         const teamA = buildTeam(1, teamARating);
         const teamB = buildTeam(2, teamBRating);
-        const league = buildLeague([teamA, teamB]);
         const game = buildGame(gameId++, teamA, teamB);
-        const drives = simGame(league, game, starters);
+        const drives = simGame(game, starters);
         const plays = drives.flatMap(drive => drive.plays);
         const logs = createGameLogsFromPlays(game, plays, starters);
         recordRatingProduction(productionA, teamA.id, drives);

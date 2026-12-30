@@ -1,13 +1,15 @@
 import type { Team } from '../../types/domain';
 import type { DefensiveIntent } from '../../types/db';
-import type { SimGame } from '../../types/sim';
+import type { ScrimmageOutcome, SimGame } from '../../types/sim';
 import { HOME_FIELD_ADVANTAGE } from '../odds';
+import { createSeededRandom } from '../utils/random';
 import { SIM_TUNING } from './config';
 import type { PassConcept, RunConcept } from './concepts';
 import { defensiveProfile } from './defensiveIntents';
+import { resolveInterception } from './interceptions';
 
 export type SimOutcomeContext =
-  | { kind: 'scrimmage'; down: 1 | 2 | 3 | 4 }
+  | { kind: 'scrimmage'; playId: number; down: 1 | 2 | 3 | 4 }
   | { kind: 'try' };
 
 const gaussian = (mean: number, stdDev: number) => {
@@ -90,14 +92,15 @@ const runYards = (
   context: SimOutcomeContext,
   offense: Team,
   defense: Team,
-  game?: SimGame,
+  game: SimGame | undefined,
+  sampleYards = gaussian,
 ) => {
   const profile = SIM_TUNING.concepts.run[concept];
   const defenseProfile = defensiveProfile(intent, concept);
   const meanYardage = SIM_TUNING.outcomes.run.baseMean
     * profile.meanMultiplier
     * defenseProfile.meanMultiplier;
-  const rawYardage = gaussian(
+  const rawYardage = sampleYards(
     meanYardage,
     SIM_TUNING.outcomes.run.stdDev
       * profile.stdDevMultiplier
@@ -132,13 +135,10 @@ export const simPass = (
   offense: Team,
   defense: Team,
   game?: SimGame,
-) => {
+): ScrimmageOutcome => {
   const randSack = Math.random();
   const randCompletion = Math.random();
   const randInterception = Math.random();
-  let outcome: 'sack' | 'touchdown' | 'pass' | 'interception' | 'incomplete pass';
-  let yards = 0;
-
   const exec = executionFactor(offense, defense, game);
   const profile = SIM_TUNING.concepts.pass[concept];
   const defenseProfile = defensiveProfile(intent, concept);
@@ -167,24 +167,27 @@ export const simPass = (
     0.12,
   );
 
-  if (randSack < sackRate) {
-    outcome = 'sack';
-    yards = sackYards();
-  } else if (randCompletion < compRate) {
-    yards = passYards(concept, intent, fieldPosition, context, offense, defense, game);
+  if (randSack < sackRate) return { outcome: 'sack', yards: sackYards() };
+  if (randCompletion < compRate) {
+    const yards = passYards(concept, intent, fieldPosition, context, offense, defense, game);
     if (yards + fieldPosition >= 100) {
-      yards = 100 - fieldPosition;
-      outcome = 'touchdown';
-    } else {
-      outcome = 'pass';
+      return { outcome: 'touchdown', yards: 100 - fieldPosition };
     }
-  } else if (randInterception < intRate) {
-    outcome = 'interception';
-  } else {
-    outcome = 'incomplete pass';
+    return { outcome: 'pass', yards };
   }
-
-  return { outcome, yards };
+  if (randInterception < intRate) {
+    if (context.kind === 'scrimmage' && (game?.overtime ?? 0) === 0) {
+      return resolveInterception(context.playId, concept, fieldPosition);
+    }
+    return {
+      outcome: 'interception',
+      yards: 0,
+      turnoverSpot: fieldPosition,
+      returnYards: 0,
+      touchback: false,
+    };
+  }
+  return { outcome: 'incomplete pass', yards: 0 };
 };
 
 export const simRun = (
@@ -195,80 +198,43 @@ export const simRun = (
   offense: Team,
   defense: Team,
   game?: SimGame,
-) => {
+): ScrimmageOutcome => {
   const randFumble = Math.random();
-  let outcome: 'fumble' | 'touchdown' | 'run';
-  let yards = 0;
   const exec = executionFactor(offense, defense, game);
   const profile = SIM_TUNING.concepts.run[concept];
   const defenseProfile = defensiveProfile(intent, concept);
-  const fumbleRate = clamp(
-    SIM_TUNING.outcomes.baseFumbleRate
+  const lostFumbleRate = clamp(
+    SIM_TUNING.outcomes.baseLostFumbleRate
       * (1 - exec)
       * profile.fumbleMultiplier
       * defenseProfile.fumbleMultiplier,
     0.003,
     0.08,
   );
-  if (randFumble < fumbleRate) {
-    outcome = 'fumble';
+  const lostFumble = randFumble < lostFumbleRate;
+  if (context.kind === 'try') {
+    if (lostFumble) return { outcome: 'fumble', yards: 0, turnoverSpot: fieldPosition };
   } else {
-    yards = runYards(concept, intent, fieldPosition, context, offense, defense, game);
-    if (yards + fieldPosition >= 100) {
-      yards = 100 - fieldPosition;
-      outcome = 'touchdown';
-    } else {
-      outcome = 'run';
+    // The tuned lost-fumble rate anchors the larger pool of loose balls.
+    const looseBallRate = lostFumbleRate / (1 - SIM_TUNING.outcomes.offenseFumbleRecoveryProbability);
+    if (randFumble < looseBallRate) {
+      // A retained fumble uses the same rushing draw as a run that keeps possession.
+      // A lost fumble samples its spot separately from the play outcome stream.
+      const spotRandom = createSeededRandom(context.playId).fork('rushing-fumble-spot');
+      const sampleYards = lostFumble ? spotRandom.normal : gaussian;
+      const run = runYards(concept, intent, fieldPosition, context, offense, defense, game, sampleYards);
+      // The loose ball can interrupt the run before the runner reaches its sampled end.
+      const minimumProgress = SIM_TUNING.outcomes.minimumFumbleRunProgress;
+      const progress = minimumProgress + (1 - minimumProgress) * spotRandom.next();
+      const yards = clamp(Math.round(run * progress), 1 - fieldPosition, 99 - fieldPosition);
+      return lostFumble
+        ? { outcome: 'fumble', yards, turnoverSpot: fieldPosition + yards }
+        : { outcome: 'fumble recovered by offense', yards };
     }
   }
-  return { outcome, yards };
-};
-
-const interpolate = (
-  value: number,
-  startValue: number,
-  endValue: number,
-  startProbability: number,
-  endProbability: number,
-) => startProbability + (value - startValue) / (endValue - startValue)
-  * (endProbability - startProbability);
-
-export const fieldGoalProbability = (distance: number) => {
-  const tuning = SIM_TUNING.outcomes.fieldGoal;
-  let probability = tuning.shortProbability;
-  if (distance > tuning.longDistance) {
-    probability = interpolate(
-      distance,
-      tuning.longDistance,
-      tuning.extremeDistance,
-      tuning.longProbability,
-      tuning.extremeProbability,
-    );
-  } else if (distance > tuning.mediumDistance) {
-    probability = interpolate(
-      distance,
-      tuning.mediumDistance,
-      tuning.longDistance,
-      tuning.mediumProbability,
-      tuning.longProbability,
-    );
-  } else if (distance > tuning.shortMaxDistance) {
-    probability = interpolate(
-      distance,
-      tuning.shortMaxDistance,
-      tuning.mediumDistance,
-      tuning.shortProbability,
-      tuning.mediumProbability,
-    );
+  const yards = runYards(concept, intent, fieldPosition, context, offense, defense, game);
+  if (yards + fieldPosition >= 100) {
+    return { outcome: 'touchdown', yards: 100 - fieldPosition };
   }
-  return clamp(
-    probability * tuning.accuracyMultiplier,
-    tuning.minimumProbability,
-    1,
-  );
-};
-
-export const fieldGoal = (fieldPosition: number) => {
-  const distance = 100 - fieldPosition + 17;
-  return Math.random() < fieldGoalProbability(distance);
+  return { outcome: 'run', yards };
 };

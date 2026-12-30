@@ -1,141 +1,18 @@
 import type { Team } from '../../types/domain';
-import type { LeagueState } from '../../types/league';
 import type { SimGame, SimDrive, StartersCache } from '../../types/sim';
 import type { Drive, GameData } from '../../types/game';
 import type { GameRecord, DriveRecord, PlayRecord } from '../../types/db';
-import { SECONDS_PER_QUARTER } from './clock';
-import { simDrive, simOvertimeShootoutDrive } from './drive';
-import { kickoffStartFieldPosition } from './kickoffs';
+import { advanceSimulationDrive, startGameSimulation } from './gameSimulation';
 import { buildDriveUi, mapPlayRecord } from './ui';
 
-export const OT_START_YARD_LINE = 75;
-
-export const isTeamAOpeningOffense = (game: SimGame) => {
-  if (game.neutralSite) return true;
-  if (game.awayTeam) {
-    return game.awayTeam.id === game.teamA.id;
-  }
-  if (game.homeTeam) {
-    return game.homeTeam.id !== game.teamA.id;
-  }
-  return true;
-};
-
-export const simGame = (
-  league: LeagueState,
-  game: SimGame,
-  starters: StartersCache
-) => {
-  game.scoreA = 0;
-  game.scoreB = 0;
-  game.overtime = 0;
-  const openingIsTeamA = isTeamAOpeningOffense(game);
-  game.quarter = 1;
-  game.clockSecondsLeft = SECONDS_PER_QUARTER;
-  game.clockRunning = false;
-  game.timeoutsRemainingA = 3;
-  game.timeoutsRemainingB = 3;
-
+export const simGame = (game: SimGame, starters: StartersCache) => {
+  const simulation = startGameSimulation(game, starters);
   const drives: SimDrive[] = [];
-  let fieldPosition = kickoffStartFieldPosition();
-  let nextOffenseIsTeamA = openingIsTeamA;
-  let driveNum = 0;
-
-  while (true) {
-    const offense = nextOffenseIsTeamA ? game.teamA : game.teamB;
-    const defense = nextOffenseIsTeamA ? game.teamB : game.teamA;
-    const prevQuarter = game.quarter;
-
-    const driveResult = simDrive(
-      {
-        league,
-        game,
-        starters,
-        offense,
-        defense,
-        clockEnabled: true,
-        overtimePossession: null,
-      },
-      fieldPosition,
-      driveNum
-    );
-    fieldPosition = driveResult.nextFieldPosition;
-
-    game.scoreA = driveResult.record.scoreAAfter;
-    game.scoreB = driveResult.record.scoreBAfter;
-    drives.push(driveResult);
-    driveNum += 1;
-
-    const halftimeReached = prevQuarter === 2
-      && game.quarter === 3
-      && game.clockSecondsLeft === SECONDS_PER_QUARTER;
-    if (game.quarter === 4 && game.clockSecondsLeft === 0) {
-      break;
-    }
-    if (halftimeReached) {
-      fieldPosition = kickoffStartFieldPosition();
-      nextOffenseIsTeamA = !openingIsTeamA;
-      continue;
-    }
-    nextOffenseIsTeamA = !nextOffenseIsTeamA;
+  while (!game.winner) {
+    drives.push(advanceSimulationDrive(simulation));
   }
-
-  if (game.scoreA === game.scoreB) {
-    let driveNumOt = driveNum + 1;
-    while (game.scoreA === game.scoreB) {
-      game.overtime += 1;
-      for (let possession = 0; possession < 2; possession += 1) {
-        const isTeamA = possession === 0;
-        const offense = isTeamA ? game.teamA : game.teamB;
-        const defense = isTeamA ? game.teamB : game.teamA;
-        const overtimeContext = {
-          league,
-          game,
-          starters,
-          offense,
-          defense,
-          clockEnabled: false,
-          overtimePossession: possession as 0 | 1,
-        };
-        const driveResult = game.overtime >= 3
-          ? simOvertimeShootoutDrive(overtimeContext, driveNumOt)
-          : simDrive(overtimeContext, OT_START_YARD_LINE, driveNumOt);
-        game.scoreA = driveResult.record.scoreAAfter;
-        game.scoreB = driveResult.record.scoreBAfter;
-        drives.push(driveResult);
-        driveNumOt += 1;
-        if (possession === 1 && game.scoreA !== game.scoreB) {
-          break;
-        }
-      }
-    }
-  }
-
-  if (game.scoreA > game.scoreB) {
-    game.winner = game.teamA;
-    game.resultA = 'W';
-    game.resultB = 'L';
-  } else {
-    game.winner = game.teamB;
-    game.resultA = 'L';
-    game.resultB = 'W';
-  }
-
   return drives;
 };
-
-export const finalizeGameResult = (game: SimGame) => {
-  if (game.scoreA > game.scoreB) {
-    game.winner = game.teamA;
-    game.resultA = 'W';
-    game.resultB = 'L';
-  } else {
-    game.winner = game.teamB;
-    game.resultA = 'L';
-    game.resultB = 'W';
-  }
-};
-
 
 export const buildDriveResponse = (
   drives: DriveRecord[],

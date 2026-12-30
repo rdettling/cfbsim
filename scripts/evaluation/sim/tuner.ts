@@ -55,9 +55,9 @@ export const SIM_TUNING_PARAMETERS: readonly TunableParameter[] = [
   parameter('outcomes.baseIntRate', 'turnovers', 0.02, 0.12,
     tuning => tuning.outcomes.baseIntRate,
     (tuning, value) => { tuning.outcomes.baseIntRate = value; }),
-  parameter('outcomes.baseFumbleRate', 'turnovers', 0.005, 0.03,
-    tuning => tuning.outcomes.baseFumbleRate,
-    (tuning, value) => { tuning.outcomes.baseFumbleRate = value; }),
+  parameter('outcomes.baseLostFumbleRate', 'turnovers', 0.005, 0.03,
+    tuning => tuning.outcomes.baseLostFumbleRate,
+    (tuning, value) => { tuning.outcomes.baseLostFumbleRate = value; }),
   parameter('outcomes.run.baseMean', 'base_efficiency', 3, 6,
     tuning => tuning.outcomes.run.baseMean,
     (tuning, value) => { tuning.outcomes.run.baseMean = value; }),
@@ -152,7 +152,7 @@ export const buildCausalTuningCandidate = (
   scaleTowardTarget(candidate, 'outcomes.baseCompPercent', production.completionRate);
   scaleTowardTarget(candidate, 'outcomes.baseSackRate', production.sackRate);
   scaleTowardTarget(candidate, 'outcomes.baseIntRate', production.interceptionRate);
-  scaleTowardTarget(candidate, 'outcomes.baseFumbleRate', production.fumblesLostPerGame);
+  scaleTowardTarget(candidate, 'outcomes.baseLostFumbleRate', production.fumblesLostPerGame);
   scaleTowardTarget(candidate, 'outcomes.run.baseMean', production.rushingYardsPerAttempt);
   scaleTowardTarget(
     candidate,

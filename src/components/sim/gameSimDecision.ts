@@ -8,11 +8,10 @@ import {
   chooseAutomaticOffensePlan,
 } from '../../domain/sim/playcalling';
 import type { ClockTempo } from '../../types/db';
-import type { Team } from '../../types/domain';
 import type {
   InteractiveDriveState,
   InteractiveStepInstruction,
-  SimGame,
+  SimContext,
 } from '../../types/sim';
 import type {
   SimulationDecision,
@@ -22,11 +21,7 @@ import type {
 type DecisionPromptInput = {
   driveState: InteractiveDriveState | null;
   userTeamId: number | null;
-  currentOffense: Team | null;
-  currentDefense: Team | null;
-  simGame: SimGame;
-  inOvertime: boolean;
-  overtimePossession: number;
+  possession: SimContext;
 };
 
 type StepInstructionInput = {
@@ -54,32 +49,27 @@ const buildDecisionPrompt = (
 export const resolveGameSimDecisionPrompt = ({
   driveState,
   userTeamId,
-  currentOffense,
-  currentDefense,
-  simGame,
-  inOvertime,
-  overtimePossession,
+  possession,
 }: DecisionPromptInput): SimulationDecisionPrompt | null => {
   if (!driveState || !userTeamId) return null;
+  const { offense, defense, game, overtimePossession } = possession;
 
   if (driveState.phase === 'try' && driveState.tryOrigin) {
-    const automaticAttempt = currentOffense
-      ? chooseAutomaticTryAttempt({
-          game: simGame,
-          offense: currentOffense,
-          origin: driveState.tryOrigin,
-          overtimePossession: inOvertime ? overtimePossession as 0 | 1 : null,
-        })
-      : 'extra_point';
+    const automaticAttempt = chooseAutomaticTryAttempt({
+      game,
+      offense,
+      origin: driveState.tryOrigin,
+      overtimePossession,
+    });
 
-    if (currentOffense?.id === userTeamId) {
+    if (offense.id === userTeamId) {
       return {
         ...buildDecisionPrompt(driveState, 'offense'),
         type: 'try',
-        allowExtraPoint: extraPointAllowed(simGame, driveState.tryOrigin),
+        allowExtraPoint: extraPointAllowed(game, driveState.tryOrigin),
       };
     }
-    if (currentDefense?.id === userTeamId && automaticAttempt === 'two_point') {
+    if (defense.id === userTeamId && automaticAttempt === 'two_point') {
       return {
         ...buildDecisionPrompt(driveState, 'defense'),
         type: 'try',
@@ -89,27 +79,16 @@ export const resolveGameSimDecisionPrompt = ({
     return null;
   }
 
-  if (currentOffense?.id === userTeamId) {
+  if (offense.id === userTeamId) {
     return buildDecisionPrompt(driveState, 'offense');
   }
 
-  if (currentDefense?.id === userTeamId) {
-    if (currentOffense) {
-      const automaticPlan = chooseAutomaticOffensePlan(
-        buildAutomaticOffenseSituation({
-          game: simGame,
-          offense: currentOffense,
-          defense: currentDefense,
-          down: driveState.down,
-          yardsLeft: driveState.yardsLeft,
-          fieldPosition: driveState.fieldPosition,
-          clockEnabled: !inOvertime,
-          automaticOffenseIntent: driveState.automaticOffenseIntent,
-        }),
-        'auto',
-      );
-      if (automaticPlan.action.kind !== 'scrimmage') return null;
-    }
+  if (defense.id === userTeamId) {
+    const automaticPlan = chooseAutomaticOffensePlan(
+      buildAutomaticOffenseSituation(possession, driveState),
+      'auto',
+    );
+    if (automaticPlan.action.kind !== 'scrimmage') return null;
     return buildDecisionPrompt(driveState, 'defense');
   }
 

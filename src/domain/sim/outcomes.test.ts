@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildTestTeam } from '../../test/fixtures';
 import { SIM_TUNING, withSimTuning } from './config';
 import {
-  fieldGoal,
-  fieldGoalProbability,
   simPass,
   simRun,
   type SimOutcomeContext,
@@ -27,36 +25,16 @@ const mockPassRandomness = () => vi.spyOn(Math, 'random')
 afterEach(() => vi.restoreAllMocks());
 
 describe('simulation outcomes', () => {
-  it('uses a continuous bounded monotonic field-goal curve', () => {
-    const tuning = structuredClone(SIM_TUNING);
-    tuning.outcomes.fieldGoal.accuracyMultiplier = 1;
-    const probabilities = withSimTuning(tuning, () => {
-      expect(fieldGoalProbability(20)).toBeCloseTo(0.97);
-      expect(fieldGoalProbability(30)).toBeCloseTo(0.97);
-      expect(fieldGoalProbability(40)).toBeCloseTo(0.88);
-      expect(fieldGoalProbability(50)).toBeCloseTo(0.7);
-      expect(fieldGoalProbability(60)).toBeCloseTo(0.4);
-      expect(fieldGoalProbability(72)).toBeCloseTo(0.05);
-      expect(fieldGoalProbability(100)).toBeCloseTo(0.05);
-      return Array.from({ length: 81 }, (_, index) => (
-        fieldGoalProbability(20 + index)
-      ));
-    });
-    expect(probabilities.every(Number.isFinite)).toBe(true);
-    expect(probabilities.every(value => value >= 0 && value <= 1)).toBe(true);
-    expect(probabilities.every((value, index) => (
-      index === 0 || value <= probabilities[index - 1]
-    ))).toBe(true);
-  });
-
-  it('uses exactly one football random draw for every field-goal attempt', () => {
-    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    expect(fieldGoal(90)).toBe(true);
-    expect(random).toHaveBeenCalledTimes(1);
-
-    random.mockClear();
-    expect(fieldGoal(40)).toBe(false);
-    expect(random).toHaveBeenCalledTimes(1);
+  it('samples interception location without changing the passing draws or credited yards', () => {
+    const random = vi.spyOn(Math, 'random')
+      .mockReturnValueOnce(0.99)
+      .mockReturnValueOnce(0.99)
+      .mockReturnValueOnce(0);
+    const result = simPass(
+      'deep_pass', 'base', 40, { kind: 'scrimmage', playId: 1, down: 1 }, offense, defense,
+    );
+    expect(result).toMatchObject({ outcome: 'interception', yards: 0 });
+    expect(random).toHaveBeenCalledTimes(3);
   });
 
   it('applies run red-zone shaping only from the opponent twenty on scrimmage plays', () => {
@@ -68,21 +46,21 @@ describe('simulation outcomes', () => {
     const outside = withSimTuning(tuning, () => {
       mockRunRandomness();
       return simRun(
-        'inside_run', 'base', 79, { kind: 'scrimmage', down: 1 }, offense, defense,
+        'inside_run', 'base', 79, { kind: 'scrimmage', playId: 1, down: 1 }, offense, defense,
       );
     });
     vi.restoreAllMocks();
     const inside = withSimTuning(tuning, () => {
       mockRunRandomness();
       return simRun(
-        'inside_run', 'base', 80, { kind: 'scrimmage', down: 1 }, offense, defense,
+        'inside_run', 'base', 80, { kind: 'scrimmage', playId: 1, down: 1 }, offense, defense,
       );
     });
     vi.restoreAllMocks();
     const outsideWithoutShaping = withSimTuning(unshaped, () => {
       mockRunRandomness();
       return simRun(
-        'inside_run', 'base', 79, { kind: 'scrimmage', down: 1 }, offense, defense,
+        'inside_run', 'base', 79, { kind: 'scrimmage', playId: 1, down: 1 }, offense, defense,
       );
     });
 
@@ -99,7 +77,7 @@ describe('simulation outcomes', () => {
         .mockReturnValueOnce(0.1)
         .mockReturnValueOnce(0.5);
       return simRun(
-        'inside_run', 'base', fieldPosition, { kind: 'scrimmage', down: 3 }, offense, defense,
+        'inside_run', 'base', fieldPosition, { kind: 'scrimmage', playId: 1, down: 3 }, offense, defense,
       );
     });
 
@@ -120,7 +98,7 @@ describe('simulation outcomes', () => {
     const scrimmage = withSimTuning(tuning, () => {
       mockPassRandomness();
       return simPass(
-        'intermediate_pass', 'base', 97, { kind: 'scrimmage', down: 1 }, offense, defense,
+        'intermediate_pass', 'base', 97, { kind: 'scrimmage', playId: 1, down: 1 }, offense, defense,
       );
     });
     vi.restoreAllMocks();
@@ -141,7 +119,7 @@ describe('simulation outcomes', () => {
     const sample = (down: 2 | 3 | 4) => withSimTuning(tuning, () => {
       const random = mockRunRandomness();
       const result = simRun(
-        'inside_run', 'base', 50, { kind: 'scrimmage', down }, offense, defense,
+        'inside_run', 'base', 50, { kind: 'scrimmage', playId: 1, down }, offense, defense,
       );
       return { result, calls: random.mock.calls.length };
     });
@@ -166,7 +144,7 @@ describe('simulation outcomes', () => {
     const sample = (down: 2 | 3) => withSimTuning(tuning, () => {
       mockRunRandomness();
       return simRun(
-        'inside_run', 'base', 80, { kind: 'scrimmage', down }, offense, defense,
+        'inside_run', 'base', 80, { kind: 'scrimmage', playId: 1, down }, offense, defense,
       );
     });
 
@@ -188,9 +166,9 @@ describe('simulation outcomes', () => {
       return simRun('inside_run', 'base', 50, context, offense, defense);
     });
 
-    const second = sample({ kind: 'scrimmage', down: 2 });
+    const second = sample({ kind: 'scrimmage', playId: 1, down: 2 });
     vi.restoreAllMocks();
-    const third = sample({ kind: 'scrimmage', down: 3 });
+    const third = sample({ kind: 'scrimmage', playId: 1, down: 3 });
     expect(third.yards).toBe(second.yards);
 
     vi.restoreAllMocks();

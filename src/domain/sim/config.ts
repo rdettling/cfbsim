@@ -1,3 +1,4 @@
+import type { PassConcept } from './concepts';
 import raw from './tuning.json';
 
 export type SimTuning = {
@@ -134,7 +135,7 @@ export type SimTuning = {
     fourthDown: {
       puntTerritoryMaxFieldPosition: number;
       midfieldMaxFieldPosition: number;
-      fieldGoalRangeStartFieldPosition: number;
+      minimumFieldGoalProbability: number;
       midfieldGoMaxYards: number;
       opponentTerritoryGoMaxYards: number;
       fieldGoalTerritoryGoMaxYards: number;
@@ -146,7 +147,9 @@ export type SimTuning = {
     baseCompPercent: number;
     baseSackRate: number;
     baseIntRate: number;
-    baseFumbleRate: number;
+    baseLostFumbleRate: number;
+    offenseFumbleRecoveryProbability: number;
+    minimumFumbleRunProgress: number;
     executionDiffDivisor: number;
     yardsDiffDivisor: number;
     redZone: {
@@ -170,6 +173,20 @@ export type SimTuning = {
       baseMean: number;
       stdDev: number;
     };
+    interception: {
+      depth: Record<PassConcept, { mean: number; stdDev: number }>;
+      returnProbability: number;
+      returnMean: number;
+      returnStdDev: number;
+      maxReturnYards: number;
+    };
+    specialistReferenceRating: number;
+    punt: {
+      netYardsMean: number;
+      netYardsStdDev: number;
+      pinTarget: number;
+      yardsPerRatingPoint: number;
+    };
     fieldGoal: {
       shortMaxDistance: number;
       shortProbability: number;
@@ -179,7 +196,9 @@ export type SimTuning = {
       longProbability: number;
       extremeDistance: number;
       extremeProbability: number;
-      minimumProbability: number;
+      zeroProbabilityDistance: number;
+      yardsPerRatingPoint: number;
+      accuracyPerRatingPoint: number;
       accuracyMultiplier: number;
     };
   };

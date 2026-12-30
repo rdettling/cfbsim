@@ -85,20 +85,17 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
   };
 
   const updateDecisionPrompt = () => {
-    const context = sessionRef.current?.context;
-    if (!context) {
+    const session = sessionRef.current;
+    if (!session) {
       setDecisionPrompt(null);
       return;
     }
+    const { context, simulation } = session;
     setDecisionPrompt(
       resolveGameSimDecisionPrompt({
-        driveState: context.currentDriveState,
+        driveState: simulation.driveState,
         userTeamId: context.userTeamId,
-        currentOffense: context.currentOffense,
-        currentDefense: context.currentDefense,
-        simGame: context.simGame,
-        inOvertime: context.inOvertime,
-        overtimePossession: context.otPossession,
+        possession: simulation.possession,
       }),
     );
   };
@@ -115,10 +112,10 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
       const result = await finalizeGameSimulation({
         league: context.league,
         record: context.record,
-        simGame: context.simGame,
+        simGame: session.simulation.possession.game,
         driveRecords: session.driveRecords,
         playRecords: session.playRecords,
-        starters: context.starters,
+        starters: session.simulation.possession.starters,
         playersById: context.playersById,
         preRecordA: context.preRecordA,
         preRecordB: context.preRecordB,
@@ -145,7 +142,7 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
     if (!session) throw new Error('Simulation context is unavailable.');
     const { context } = session;
 
-    const { scoreA, scoreB } = context.simGame;
+    const { scoreA, scoreB } = session.simulation.possession.game;
     const drive = { ...result.drive };
     const mappedPlays = result.plays.map(mapPlayRecord);
     setGameData(previous =>
@@ -294,19 +291,23 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
     }
   };
 
-  const context = sessionRef.current?.context ?? null;
+  const session = sessionRef.current;
+  const simulation = session?.simulation;
   const viewModel = buildGameSimViewModel({
     phase,
     lastDrive: drives[drives.length - 1] ?? null,
-    context,
+    context: session ? {
+      simulation: session.simulation,
+      userTeamId: session.context.userTeamId,
+    } : null,
   });
-  const isSimulationComplete = phase === 'complete' || sessionRef.current?.complete === true;
+  const isSimulationComplete = phase === 'complete' || Boolean(simulation?.possession.game.winner);
   const winProbability = gameData && pregameWinProbabilityA !== null
     ? buildWinProbabilityTimeline(
         gameData,
         drives,
         pregameWinProbabilityA,
-        context ? currentWinProbabilitySnap(context) : null,
+        simulation ? currentWinProbabilitySnap(simulation) : null,
         isSimulationComplete,
       )
     : [];
@@ -319,7 +320,7 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
       gameData,
       winProbability,
       isSimulationComplete,
-      userTeamId: context?.userTeamId ?? null,
+      userTeamId: session?.context.userTeamId ?? null,
       isGameComplete: phase === 'complete',
       canClose: !viewModel.isBusy,
       hasProgress: (sessionRef.current?.playRecords.length ?? 0) > 0,
@@ -327,7 +328,7 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
       decisionPrompt,
       situation: viewModel.situation,
       isTeamAOnOffense: viewModel.isTeamAOnOffense,
-      openingIsTeamA: context?.openingIsTeamA ?? true,
+      openingIsTeamA: simulation?.openingIsTeamA ?? true,
       quarter: viewModel.quarter,
       clockSecondsLeft: viewModel.clockSecondsLeft,
       inOvertime: viewModel.inOvertime,

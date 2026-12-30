@@ -3,6 +3,7 @@ import type { Team } from '../../types/domain';
 import type { StartersCache } from '../../types/sim';
 import { createSeededRandom } from '../utils/random';
 import { isPassConcept } from './concepts';
+import { isRushingFumble } from './fumbles';
 import { validatePlayParticipants } from './participantValidation';
 
 export const emptyPlayParticipants = (): PlayParticipants => ({
@@ -22,6 +23,19 @@ const playersAt = (starters: StartersCache, team: Team, positions: string[]) =>
   positions
     .flatMap(position => starters.byTeamPos.get(`${team.id}:${position}`) ?? [])
     .sort((left, right) => left.id - right.id);
+
+export const startingSpecialist = (
+  starters: StartersCache,
+  teamId: number,
+  position: 'k' | 'p',
+): PlayerRecord => {
+  const players = starters.byTeamPos.get(`${teamId}:${position}`);
+  if (players?.length !== 1) {
+    const role = position === 'k' ? 'kicker' : 'punter';
+    throw new Error(`Team ${teamId} must have exactly one starting ${role}.`);
+  }
+  return players[0];
+};
 
 const selectRequired = (
   playId: number,
@@ -160,13 +174,7 @@ export const selectPlayParticipants = (
   }
 
   if (play.call.kind === 'try' && play.call.attempt === 'extra_point') {
-    participants.kickerId = selectOffensiveStarter(
-      play,
-      'kickerId',
-      starters,
-      offense,
-      ['k'],
-    );
+    participants.kickerId = startingSpecialist(starters, offense.id, 'k').id;
     return finish();
   }
 
@@ -195,15 +203,17 @@ export const selectPlayParticipants = (
         defensiveBias(play, 'tackle', TACKLER_BIAS),
       );
     }
-    if (play.result === 'fumble' || play.result === 'failed two point fumble') {
+    if (isRushingFumble(play.result) || play.result === 'failed two point fumble') {
       participants.forcedFumbleById = participants.tacklerId;
-      participants.fumbleRecoveryById = selectDefender(
-        play,
-        'fumbleRecoveryById',
-        starters,
-        defense,
-        defensiveBias(play, 'tackle', TACKLER_BIAS),
-      );
+      participants.fumbleRecoveryById = play.result === 'fumble recovered by offense'
+        ? participants.rusherId
+        : selectDefender(
+            play,
+            'fumbleRecoveryById',
+            starters,
+            defense,
+            defensiveBias(play, 'tackle', TACKLER_BIAS),
+          );
     }
     return finish();
   }
@@ -263,24 +273,12 @@ export const selectPlayParticipants = (
   }
 
   if (play.playType === 'field goal') {
-    participants.kickerId = selectOffensiveStarter(
-      play,
-      'kickerId',
-      starters,
-      offense,
-      ['k'],
-    );
+    participants.kickerId = startingSpecialist(starters, offense.id, 'k').id;
     return finish();
   }
 
   if (play.playType === 'punt') {
-    participants.punterId = selectOffensiveStarter(
-      play,
-      'punterId',
-      starters,
-      offense,
-      ['p'],
-    );
+    participants.punterId = startingSpecialist(starters, offense.id, 'p').id;
     return finish();
   }
 

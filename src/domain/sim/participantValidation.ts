@@ -3,8 +3,8 @@ import type { Team } from '../../types/domain';
 import type { StartersCache } from '../../types/sim';
 import {
   PARTICIPANT_ROLES,
-  PARTICIPANT_ROLE_RULES,
-  participantPositionsForPlay,
+  hasCoherentFumbleParticipants,
+  participantRuleForPlay,
   requiredParticipantRoles,
 } from './participantRules';
 import { validatePlayCall } from './concepts';
@@ -35,16 +35,13 @@ export const validatePlayParticipants = (
       continue;
     }
     if (!player.starter) errors.push(`non-starter ${role}`);
-    const rule = PARTICIPANT_ROLE_RULES[role];
+    const rule = participantRuleForPlay(play, role);
     const expectedTeamId = rule.side === 'offense' ? offense.id : defense.id;
     if (player.teamId !== expectedTeamId) errors.push(`wrong-team ${role}`);
-    if (!participantPositionsForPlay(play.call, role).includes(player.pos)) {
+    if (!rule.positions.includes(player.pos)) {
       errors.push(`ineligible-position ${role}`);
     }
   }
-  if (
-    (play.result === 'fumble' || play.result === 'failed two point fumble')
-    && play.participants.tacklerId !== play.participants.forcedFumbleById
-  ) errors.push('fumble tackler and forcer differ');
+  if (!hasCoherentFumbleParticipants(play)) errors.push('incoherent fumble participants');
   return errors;
 };

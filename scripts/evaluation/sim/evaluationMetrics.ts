@@ -1,3 +1,4 @@
+import { isRushingFumble } from '../../../src/domain/sim/fumbles';
 import type {
   ClockTempo,
   DefensiveIntent,
@@ -248,6 +249,7 @@ type EqualTeamTotals = {
   sacks: number;
   interceptions: number;
   fumbles: number;
+  fumblesLost: number;
   punts: number;
   fieldGoals: number;
   madeFieldGoals: number;
@@ -364,6 +366,7 @@ export const createEqualTeamTotals = (): EqualTeamTotals => ({
   sacks: 0,
   interceptions: 0,
   fumbles: 0,
+  fumblesLost: 0,
   punts: 0,
   fieldGoals: 0,
   madeFieldGoals: 0,
@@ -472,13 +475,14 @@ const recordPlayMetric = (total: ConceptTotal, play: MetricPlay) => {
     : play.down === 2
       ? play.yardsLeft * 0.7
       : play.yardsLeft;
-  if (play.result === 'touchdown' || play.yardsGained >= successThreshold) {
+  const turnover = play.result === 'interception' || play.result === 'fumble';
+  if (!turnover && (play.result === 'touchdown' || play.yardsGained >= successThreshold)) {
     total.successes += 1;
   }
   if (play.yardsGained >= 20) total.explosives += 1;
   if (play.yardsGained <= 0) total.negativePlays += 1;
-  if (play.result === 'interception' || play.result === 'fumble') total.turnovers += 1;
-  if (play.result === 'fumble') total.fumbles += 1;
+  if (turnover) total.turnovers += 1;
+  if (isRushingFumble(play.result)) total.fumbles += 1;
   if (play.playType === 'pass'
     && (play.result === 'pass' || play.result === 'touchdown')) {
     total.completions += 1;
@@ -620,7 +624,8 @@ export const recordGameMetrics = (
     }
     if (play.result === 'sack') totals.sacks += 1;
     if (play.result === 'interception') totals.interceptions += 1;
-    if (play.result === 'fumble') totals.fumbles += 1;
+    if (isRushingFumble(play.result)) totals.fumbles += 1;
+    if (play.result === 'fumble') totals.fumblesLost += 1;
     if (play.result === 'punt') totals.punts += 1;
     if (play.playType === 'field goal') {
       totals.fieldGoals += 1;
@@ -749,8 +754,8 @@ export const summarizeEqualTeams = (totals: EqualTeamTotals): EqualTeamMetrics =
   madeFieldGoalsPerGame: average(totals.madeFieldGoals, totals.games),
   fieldGoalMakeRate: average(totals.madeFieldGoals, totals.fieldGoals),
   touchdownsPerGame: average(totals.touchdowns, totals.games),
-  turnoversPerGame: average(totals.interceptions + totals.fumbles, totals.games),
-  fumblesLostPerGame: average(totals.fumbles, totals.games),
+  turnoversPerGame: average(totals.interceptions + totals.fumblesLost, totals.games),
+  fumblesLostPerGame: average(totals.fumblesLost, totals.games),
   thirdDownAttemptsPerGame: average(totals.thirdDownAttempts, totals.games),
   thirdDownConversionRate: average(
     totals.thirdDownConversions,

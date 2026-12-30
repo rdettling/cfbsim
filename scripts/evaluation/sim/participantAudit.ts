@@ -1,3 +1,4 @@
+import { isRushingFumble } from '../../../src/domain/sim/fumbles';
 import type { GameLogRecord, PlayParticipants, PlayRecord } from '../../../src/types/db';
 import type { SimGame, StartersCache } from '../../../src/types/sim';
 import { PLAYER_SEASON_STAT_KEYS } from '../../../src/domain/league/gameDetails';
@@ -40,11 +41,13 @@ const incrementExpectedStats = (
     runner.rush_attempts += 1;
     runner.rush_yards += play.yardsGained;
     if (play.result === 'touchdown') runner.rush_touchdowns += 1;
-    if (play.result === 'fumble') runner.fumbles += 1;
+    if (isRushingFumble(play.result)) {
+      runner.fumbles += 1;
+      log('forcedFumbleById').fumbles_forced += 1;
+    }
     const tackler = optionalLog('tacklerId');
     if (tackler) tackler.tackles += 1;
     if (play.result === 'fumble') {
-      log('forcedFumbleById').fumbles_forced += 1;
       log('fumbleRecoveryById').fumbles_recovered += 1;
     }
     return;

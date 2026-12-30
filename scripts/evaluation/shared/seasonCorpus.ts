@@ -326,7 +326,7 @@ const completeGame = ({
   record.rankATOG = teamsById.get(record.teamAId)!.ranking;
   record.rankBTOG = teamsById.get(record.teamBId)!.ranking;
   const simulated = hydrateGame(record, teamsById);
-  const drives = simGame(league, simulated, starters);
+  const drives = simGame(simulated, starters);
   const driveRecords = drives.map(drive => drive.record);
   const plays = drives.flatMap(drive => drive.plays);
   const logs = createGameLogsFromPlays(simulated, plays, starters);

@@ -79,18 +79,26 @@ const driveState = (
   ...overrides,
 });
 
+const buildSimulation = (game = buildGame(), state = driveState()) => ({
+  openingIsTeamA: true,
+  driveState: state,
+  possession: {
+    game,
+    offense: teamA,
+    defense: teamB,
+    starters: { byTeamPos: new Map(), byId: new Map() },
+    overtimePossession: game.overtime > 0 ? 0 as const : null,
+  },
+});
+
 const input = (
   overrides: Partial<Parameters<typeof buildGameSimViewModel>[0]> = {},
 ): Parameters<typeof buildGameSimViewModel>[0] => ({
   phase: 'ready',
   lastDrive: null,
   context: {
-    simGame: buildGame(),
+    simulation: buildSimulation(),
     userTeamId: teamA.id,
-    inOvertime: false,
-    currentDriveState: driveState(),
-    currentOffense: teamA,
-    currentDefense: teamB,
   },
   ...overrides,
 });
@@ -146,12 +154,8 @@ describe('game simulation view model', () => {
   it('derives defensive management without offensive clock actions', () => {
     const view = buildGameSimViewModel(input({
       context: {
-        simGame: buildGame(),
+        simulation: buildSimulation(),
         userTeamId: teamB.id,
-        inOvertime: false,
-        currentDriveState: driveState(),
-        currentOffense: teamA,
-        currentDefense: teamB,
       },
     }));
 
@@ -165,16 +169,12 @@ describe('game simulation view model', () => {
     const view = buildGameSimViewModel(input({
       phase: 'finalizing',
       context: {
-        simGame: buildGame({ overtime: 3 }),
-        userTeamId: teamA.id,
-        inOvertime: true,
-        currentDriveState: driveState({
+        simulation: buildSimulation(buildGame({ overtime: 3 }), driveState({
           phase: 'try',
           tryOrigin: 'overtime_shootout',
           fieldPosition: 97,
-        }),
-        currentOffense: teamA,
-        currentDefense: teamB,
+        })),
+        userTeamId: teamA.id,
       },
     }));
 

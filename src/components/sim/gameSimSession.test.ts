@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TRY_FIELD_POSITION } from '../../domain/sim/conversions';
-import { buildDriveResponse, hydrateGame } from '../../domain/sim/engine';
+import { buildDriveResponse, hydrateGame, simGame } from '../../domain/sim/engine';
 import { buildStartersCacheFromPlayers } from '../../domain/sim/statistics';
 import { buildWinProbabilityTimeline } from '../../domain/sim/winProbabilityTimeline';
 import {
@@ -114,22 +114,30 @@ const advance = (
     timeoutAfterPlay: false,
   });
 
-const prepareFourthDown = (session: GameSimSession, fieldPosition: number) => {
-  const state = session.context.currentDriveState;
-  if (!state) throw new Error('Expected an active drive.');
+const prepareFourthDown = (session: GameSimSession, fieldPosition: number, yardsLeft = 1) => {
+  const state = session.simulation.driveState;
   state.fieldPosition = fieldPosition;
   state.down = 4;
-  state.yardsLeft = 1;
+  state.yardsLeft = yardsLeft;
+};
+
+const enterOvertime = (session: GameSimSession) => {
+  const { game } = session.simulation.possession;
+  game.quarter = 4;
+  game.clockSecondsLeft = 1;
+  prepareFourthDown(session, 10);
+  advance(session, 'play', { kind: 'special_teams', concept: 'punt' });
 };
 
 const probabilityTimeline = (session: GameSimSession) => {
-  const { context, complete } = session;
+  const { context, simulation } = session;
+  const { game } = simulation.possession;
   return buildWinProbabilityTimeline(
-    context.simGame,
+    game,
     buildDriveResponse([...session.driveRecords], session.playRecords, context.teamsById),
     context.record.winProbA,
-    currentWinProbabilitySnap(context),
-    complete,
+    currentWinProbabilitySnap(simulation),
+    game.winner !== null,
   );
 };
 
@@ -142,10 +150,10 @@ describe('interactive game simulation session', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const session = createGameSimSession(buildFixture());
 
-    expect(session.complete).toBe(false);
+    expect(session.simulation.possession.game.winner).toBeNull();
     expect(session.driveRecords).toEqual([]);
     expect(session.playRecords).toEqual([]);
-    expect(session.context.simGame).toMatchObject({
+    expect(session.simulation.possession.game).toMatchObject({
       scoreA: 0,
       scoreB: 0,
       overtime: 0,
@@ -158,10 +166,10 @@ describe('interactive game simulation session', () => {
       resultA: null,
       resultB: null,
     });
-    expect(session.context.openingIsTeamA).toBe(true);
-    expect(session.context.currentOffense?.id).toBe(1);
-    expect(session.context.currentDefense?.id).toBe(2);
-    expect(session.context.currentDriveState?.drive).toMatchObject({
+    expect(session.simulation.openingIsTeamA).toBe(true);
+    expect(session.simulation.possession.offense.id).toBe(1);
+    expect(session.simulation.possession.defense.id).toBe(2);
+    expect(session.simulation.driveState.drive).toMatchObject({
       driveNum: 0,
       offenseId: 1,
       defenseId: 2,
@@ -223,33 +231,50 @@ describe('interactive game simulation session', () => {
     );
   });
 
-  it('gives the second-half opening possession to the first-half receiver', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    const session = createGameSimSession(buildFixture());
-    session.context.simGame.quarter = 2;
-    session.context.simGame.clockSecondsLeft = 1;
-    session.context.driveStartQuarter = 2;
+  it('keeps a full seeded batch and spectator game identical through overtime', () => {
+    const seed = 21;
+    const batch = buildFixture();
+    const drives = withSeededMathRandom(createSeededRandom(seed), () =>
+      simGame(batch.simGame, batch.starters),
+    );
 
-    const result = advance(session, 'play', {
-      kind: 'offense',
-      concept: 'inside_run',
+    const live = withSeededMathRandom(createSeededRandom(seed), () => {
+      const session = createGameSimSession({ ...buildFixture(), isUserGame: false });
+      while (!session.simulation.possession.game.winner) {
+        advance(session, session.driveRecords.length % 2 === 0 ? 'play' : 'drive');
+      }
+      return session;
     });
 
+    expect(batch.simGame.overtime).toBeGreaterThanOrEqual(3);
+    expect(live.simulation.possession.game).toEqual(batch.simGame);
+    expect(live.driveRecords).toEqual(drives.map(({ record }) => record));
+    expect(live.playRecords).toEqual(drives.flatMap(({ plays }) => plays));
+  });
+
+  it('opens the second half with a kickoff to the other team after a punt at the horn', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const session = createGameSimSession(buildFixture());
+    session.simulation.possession.game.quarter = 2;
+    session.simulation.possession.game.clockSecondsLeft = 1;
+
+    prepareFourthDown(session, 10);
+
+    const result = advance(session, 'play', { kind: 'special_teams', concept: 'punt' });
+
     expect(result.driveComplete).toBe(true);
-    expect(result.drive.result).toBe('end of half');
-    expect(session.context.simGame.quarter).toBe(3);
-    expect(session.context.currentOffense?.id).toBe(2);
-    expect(session.context.nextOffenseIsTeamA).toBe(false);
+    expect(result.drive.result).toBe('punt');
+    expect(session.simulation.possession.game.quarter).toBe(3);
+    expect(session.simulation.driveState.drive).toMatchObject({ offenseId: 2, startingFP: 25 });
   });
 
   it('finalizes one terminal regulation session without duplicate records', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const session = createGameSimSession(buildFixture());
-    session.context.simGame.quarter = 4;
-    session.context.simGame.clockSecondsLeft = 1;
-    session.context.simGame.scoreA = 7;
-    session.context.simGame.scoreB = 0;
-    session.context.driveStartQuarter = 4;
+    session.simulation.possession.game.quarter = 4;
+    session.simulation.possession.game.clockSecondsLeft = 1;
+    session.simulation.possession.game.scoreA = 7;
+    session.simulation.possession.game.scoreB = 0;
 
     const result = advance(session, 'play', {
       kind: 'offense',
@@ -260,8 +285,7 @@ describe('interactive game simulation session', () => {
       driveComplete: true,
       gameComplete: true,
     });
-    expect(session.complete).toBe(true);
-    expect(session.context.simGame.winner?.id).toBe(1);
+    expect(session.simulation.possession.game.winner?.id).toBe(1);
     expect(probabilityTimeline(session)[1]).toEqual({
       clock: { period: 'regulation', quarter: 4, secondsLeft: 0 },
       probabilityA: 1,
@@ -279,47 +303,70 @@ describe('interactive game simulation session', () => {
     expect(session.playRecords).toHaveLength(1);
   });
 
-  it('runs paired overtime possessions before opening the next round', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  it.each([
+    [0.5, 'made field goal', 3],
+    [0.999, 'missed field goal', 0],
+  ] as const)('answers an opening %s kick draw with a tying or winning field goal', (
+    firstKickDraw,
+    firstResult,
+    firstScore,
+  ) => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const session = createGameSimSession(buildFixture());
-    session.context.inOvertime = true;
-    session.context.otPossession = 0;
-    session.context.simGame.overtime = 1;
-    session.context.simGame.scoreA = 0;
-    session.context.simGame.scoreB = 0;
-    prepareFourthDown(session, 75);
+    enterOvertime(session);
+    prepareFourthDown(session, 75, 10);
+    random.mockReturnValueOnce(firstKickDraw);
 
-    const first = advance(session, 'play', {
-      kind: 'special_teams',
-      concept: 'field_goal',
-    });
+    const first = advance(session, 'play');
+    expect(first.drive.result).toBe(firstResult);
     expect(first.gameComplete).toBe(false);
-    expect(session.context.otPossession).toBe(1);
-    expect(session.context.currentOffense?.id).toBe(2);
-    expect(session.context.simGame.scoreA).toBe(3);
+    expect(session.simulation.possession.overtimePossession).toBe(1);
+    expect(session.simulation.possession.game.scoreA).toBe(firstScore);
 
     prepareFourthDown(session, 75);
-    const second = advance(session, 'play', {
-      kind: 'special_teams',
-      concept: 'field_goal',
-    });
-    expect(second.gameComplete).toBe(false);
-    expect(session.context.simGame.scoreB).toBe(3);
-    expect(session.context.simGame.overtime).toBe(2);
-    expect(session.context.otPossession).toBe(0);
-    expect(session.context.currentOffense?.id).toBe(1);
+    const reply = advance(session, 'play');
+    expect(reply.drive.result).toBe('made field goal');
+    const { game, overtimePossession } = session.simulation.possession;
+    expect(game.scoreB).toBe(3);
+    if (firstScore === 3) {
+      expect(reply.gameComplete).toBe(false);
+      expect(game.overtime).toBe(2);
+      expect(overtimePossession).toBe(0);
+    } else {
+      expect(reply.gameComplete).toBe(true);
+      expect(game.winner?.id).toBe(2);
+    }
+  });
+
+  it('goes for fourth down when the opening offense scored a touchdown and extra point', () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.25);
+    const session = createGameSimSession(buildFixture());
+    enterOvertime(session);
+    session.simulation.driveState.fieldPosition = 99;
+
+    const touchdown = advance(session, 'play', { kind: 'offense', concept: 'inside_run' });
+    expect(touchdown.plays[0].result).toBe('touchdown');
+    advance(session, 'play', { kind: 'try', attempt: 'extra_point' });
+    expect(session.simulation.possession.game.scoreA).toBe(7);
+    expect(session.simulation.possession.overtimePossession).toBe(1);
+
+    random.mockReturnValue(0.999);
+    prepareFourthDown(session, 75, 10);
+    const reply = advance(session, 'play');
+
+    expect(reply.plays[0].call.kind).toBe('scrimmage');
+    expect(reply.drive.result).toBe('turnover on downs');
+    expect(reply.gameComplete).toBe(true);
+    expect(session.simulation.possession.game.winner?.id).toBe(1);
   });
 
   it('starts third overtime as paired two-point shootout tries', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.999);
     const session = createGameSimSession(buildFixture());
-    session.context.inOvertime = true;
-    session.context.otPossession = 1;
-    session.context.simGame.overtime = 2;
-    session.context.simGame.scoreA = 0;
-    session.context.simGame.scoreB = 0;
-    session.context.currentOffense = session.context.simGame.teamB;
-    session.context.currentDefense = session.context.simGame.teamA;
+    enterOvertime(session);
+    session.simulation.possession.game.overtime = 2;
+    prepareFourthDown(session, 75);
+    advance(session, 'play', { kind: 'special_teams', concept: 'field_goal' });
     prepareFourthDown(session, 75);
 
     const result = advance(session, 'play', {
@@ -328,10 +375,10 @@ describe('interactive game simulation session', () => {
     });
 
     expect(result.gameComplete).toBe(false);
-    expect(session.context.simGame.overtime).toBe(3);
-    expect(session.context.otPossession).toBe(0);
-    expect(session.context.currentOffense?.id).toBe(1);
-    expect(session.context.currentDriveState).toMatchObject({
+    expect(session.simulation.possession.game.overtime).toBe(3);
+    expect(session.simulation.possession.overtimePossession).toBe(0);
+    expect(session.simulation.possession.offense.id).toBe(1);
+    expect(session.simulation.driveState).toMatchObject({
       phase: 'try',
       tryOrigin: 'overtime_shootout',
       fieldPosition: TRY_FIELD_POSITION,

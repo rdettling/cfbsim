@@ -1,7 +1,9 @@
 import type { Team } from '../../types/domain';
 import type { PlayParticipants, PlayRecord } from '../../types/db';
-import type { StartersCache } from '../../types/sim';
-import { CONCEPT_LABELS } from './concepts';
+import type { InterceptionOutcome, StartersCache } from '../../types/sim';
+import { CONCEPT_LABELS, isPassConcept } from './concepts';
+import { fieldGoalDistance } from './fieldGoals';
+import type { resolvePunt } from './punts';
 
 const PASS_PHRASES = {
   quick_pass: { indefinite: 'a quick pass', possessive: 'quick pass' },
@@ -54,6 +56,36 @@ const participantName = (
   const player = starters.byId.get(playerId);
   if (!player) throw new Error(`Play ${play.id} references missing starter ${playerId}.`);
   return `${player.first} ${player.last}`;
+};
+
+export const formatPuntText = (
+  play: PlayRecord,
+  starters: StartersCache,
+  { nextFieldPosition, touchback }: ReturnType<typeof resolvePunt>,
+) => {
+  const punter = participantName(play, starters, 'punterId');
+  play.text = touchback
+    ? `${punter} punted for a touchback`
+    : `${punter} punted for ${100 - play.startingFP - nextFieldPosition} net yards`;
+};
+
+export const formatInterceptionText = (
+  play: PlayRecord,
+  starters: StartersCache,
+  { returnYards, touchback }: InterceptionOutcome,
+) => {
+  if (play.call.kind !== 'scrimmage' || !isPassConcept(play.call.offense)) {
+    throw new Error(`Play ${play.id} has no interception pass concept.`);
+  }
+  const passer = participantName(play, starters, 'passerId');
+  const target = participantName(play, starters, 'targetId');
+  const interceptor = participantName(play, starters, 'interceptorId');
+  const phrase = PASS_PHRASES[play.call.offense].possessive;
+  const description = `${passer}'s ${phrase} intended for ${target} was intercepted by ${interceptor}`;
+  if (touchback) play.text = `${description} in the end zone for a touchback`;
+  else if (returnYards > 0) {
+    play.text = `${description}, who returned it for ${returnYards} ${returnYards === 1 ? 'yard' : 'yards'}`;
+  } else play.text = description;
 };
 
 export const formatPlayText = (
@@ -128,12 +160,16 @@ export const formatPlayText = (
       : play.call.offense === 'outside_run'
         ? 'ran outside'
         : 'ran inside';
-    if (play.result === 'fumble') {
+    if (play.result === 'fumble recovered by offense') {
+      const forcer = participantName(play, starters, 'forcedFumbleById');
+      play.text = `${runner} ${runPhrase} for ${play.yardsGained} yards and recovered their own fumble after a hit by ${forcer}`;
+      if (play.timing.kind === 'regulation' && play.timing.outOfBounds) play.text += ' before going out of bounds';
+    } else if (play.result === 'fumble') {
       const forcer = participantName(play, starters, 'forcedFumbleById');
       const recovery = participantName(play, starters, 'fumbleRecoveryById');
       play.text = forcer === recovery
-        ? `${runner} ${runPhrase} and fumbled; ${forcer} forced and recovered the fumble`
-        : `${runner} ${runPhrase} and fumbled; ${forcer} forced it and ${recovery} recovered`;
+        ? `${runner} ${runPhrase} for ${play.yardsGained} yards and fumbled; ${forcer} forced and recovered the fumble`
+        : `${runner} ${runPhrase} for ${play.yardsGained} yards and fumbled; ${forcer} forced it and ${recovery} recovered`;
     } else if (play.result === 'touchdown') {
       play.text = `${runner} ${runPhrase} for ${play.yardsGained} yards and a touchdown`;
     } else {
@@ -155,9 +191,7 @@ export const formatPlayText = (
       const sacker = participantName(play, starters, 'sackerId');
       play.text = `${passer} was sacked by ${sacker} while attempting ${phrase.indefinite} for a loss of ${Math.abs(play.yardsGained)} yards`;
     } else if (play.result === 'interception') {
-      const target = participantName(play, starters, 'targetId');
-      const interceptor = participantName(play, starters, 'interceptorId');
-      play.text = `${passer}'s ${phrase.possessive} intended for ${target} was intercepted by ${interceptor}`;
+      throw new Error(`Play ${play.id} requires the interception result to format its text.`);
     } else if (play.result === 'incomplete pass') {
       const target = participantName(play, starters, 'targetId');
       play.text = `${passer}'s ${phrase.possessive} intended for ${target} was incomplete`;
@@ -174,14 +208,13 @@ export const formatPlayText = (
     }
   } else if (play.playType === 'field goal') {
     const kicker = participantName(play, starters, 'kickerId');
-    const distance = 100 - play.startingFP + 17;
+    const distance = fieldGoalDistance(play.startingFP);
     if (play.result === 'made field goal') {
       play.text = `${kicker}'s ${distance} yard field goal is good`;
     } else {
       play.text = `${kicker}'s ${distance} yard field goal is no good`;
     }
-  } else if (play.playType === 'punt') {
-    const punter = participantName(play, starters, 'punterId');
-    play.text = `${punter} punted`;
+  } else {
+    throw new Error(`Play ${play.id} requires a dedicated text formatter for ${play.playType}.`);
   }
 };

@@ -37,7 +37,7 @@ export const TEAM_STAT_COLUMNS: TeamStatColumn[] = [
   { key: 'first_downs_pass', label: 'Pass', mobileLabel: 'Passing first downs', group: 'First Downs', width: 72 },
   { key: 'first_downs_rush', label: 'Rush', mobileLabel: 'Rushing first downs', group: 'First Downs', width: 72 },
   { key: 'first_downs_total', label: 'Total', mobileLabel: 'Total first downs', group: 'First Downs', width: 72 },
-  { key: 'fumbles', label: 'FUM', mobileLabel: 'Fumbles', group: 'Turnovers', width: 72 },
+  { key: 'fumbles', label: 'FUM', mobileLabel: 'Fumbles lost / game', group: 'Turnovers', width: 72 },
   { key: 'interceptions', label: 'INT', mobileLabel: 'Interceptions', group: 'Turnovers', width: 72 },
   { key: 'turnovers', label: 'TO', mobileLabel: 'Total turnovers', group: 'Turnovers', width: 72 },
 ];

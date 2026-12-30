@@ -3,6 +3,10 @@ import { Box, FormControl, InputLabel, ListItemButton, NativeSelect, Paper, Typo
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 
 const releases = [
+  {
+    date: '2026-12-30',
+    notes: 'Added a 2027 start year and a customizable 24-team playoff. Improved game simulation logic.',
+  },
   { date: '2026-12-18', notes: 'Added the ability to redshirt players.' },
 ];
 

@@ -7,6 +7,7 @@ import type {
 } from '../../types/db';
 import type { Team } from '../../types/domain';
 import type { SimGame, StartersCache } from '../../types/sim';
+import { isRushingFumble } from './fumbles';
 
 const createEmptyLog = (player: PlayerRecord, gameId: number): GameLogRecord => ({
   playerId: player.id,
@@ -86,11 +87,13 @@ export const createGameLogsFromPlays = (
       runner.rush_attempts += 1;
       runner.rush_yards += play.yardsGained;
       if (play.result === 'touchdown') runner.rush_touchdowns += 1;
-      if (play.result === 'fumble') runner.fumbles += 1;
+      if (isRushingFumble(play.result)) {
+        runner.fumbles += 1;
+        requiredLog(play, 'forcedFumbleById').fumbles_forced += 1;
+      }
       const tackler = optionalLog(play, 'tacklerId');
       if (tackler) tackler.tackles += 1;
       if (play.result === 'fumble') {
-        requiredLog(play, 'forcedFumbleById').fumbles_forced += 1;
         requiredLog(play, 'fumbleRecoveryById').fumbles_recovered += 1;
       }
       continue;

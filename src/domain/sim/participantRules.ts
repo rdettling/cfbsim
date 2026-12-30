@@ -1,4 +1,5 @@
-import type { PlayCall, PlayParticipants } from '../../types/db';
+import type { PlayCall, PlayParticipants, PlayRecord } from '../../types/db';
+import { isRushingFumble } from './fumbles';
 
 export type ParticipantRole = keyof PlayParticipants;
 
@@ -15,7 +16,7 @@ export const PARTICIPANT_ROLES: ParticipantRole[] = [
   'punterId',
 ];
 
-export const PARTICIPANT_ROLE_RULES: Record<
+const PARTICIPANT_ROLE_RULES: Record<
   ParticipantRole,
   { side: 'offense' | 'defense'; positions: string[] }
 > = {
@@ -31,7 +32,7 @@ export const PARTICIPANT_ROLE_RULES: Record<
   punterId: { side: 'offense', positions: ['p'] },
 };
 
-export const participantPositionsForPlay = (
+const participantPositionsForPlay = (
   call: PlayCall,
   role: ParticipantRole,
 ) => {
@@ -53,8 +54,21 @@ export const participantPositionsForPlay = (
   return PARTICIPANT_ROLE_RULES[role].positions;
 };
 
+export const participantRuleForPlay = (
+  play: Pick<PlayRecord, 'call' | 'result'>,
+  role: ParticipantRole,
+) => {
+  if (role === 'fumbleRecoveryById' && play.result === 'fumble recovered by offense') {
+    return { side: 'offense', positions: participantPositionsForPlay(play.call, 'rusherId') };
+  }
+  return {
+    side: PARTICIPANT_ROLE_RULES[role].side,
+    positions: participantPositionsForPlay(play.call, role),
+  };
+};
+
 export const requiredParticipantRoles = (
-  play: Pick<import('../../types/db').PlayRecord, 'playType' | 'result' | 'call'>,
+  play: Pick<PlayRecord, 'playType' | 'result' | 'call'>,
 ): Set<ParticipantRole> => {
   const { playType, result } = play;
   if (play.call.kind === 'clock_management') {
@@ -82,7 +96,7 @@ export const requiredParticipantRoles = (
   if (playType === 'run') {
     const roles: ParticipantRole[] = ['rusherId'];
     if (result !== 'touchdown') roles.push('tacklerId');
-    if (result === 'fumble') {
+    if (isRushingFumble(result)) {
       roles.push('forcedFumbleById', 'fumbleRecoveryById');
     }
     return new Set(roles);
@@ -98,4 +112,14 @@ export const requiredParticipantRoles = (
   if (playType === 'field goal') return new Set(['kickerId']);
   if (playType === 'punt') return new Set(['punterId']);
   return new Set();
+};
+
+export const hasCoherentFumbleParticipants = (
+  play: Pick<PlayRecord, 'result' | 'participants'>,
+) => {
+  const { result, participants } = play;
+  if (!isRushingFumble(result) && result !== 'failed two point fumble') return true;
+  return participants.tacklerId === participants.forcedFumbleById
+    && (result !== 'fumble recovered by offense'
+      || participants.fumbleRecoveryById === participants.rusherId);
 };

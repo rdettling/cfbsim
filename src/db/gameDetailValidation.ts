@@ -12,8 +12,8 @@ import type {
 import { PLAYER_SEASON_STAT_KEYS } from '../domain/league/gameDetails';
 import {
   PARTICIPANT_ROLES,
-  PARTICIPANT_ROLE_RULES,
-  participantPositionsForPlay,
+  hasCoherentFumbleParticipants,
+  participantRuleForPlay,
   requiredParticipantRoles,
 } from '../domain/sim/participantRules';
 import { isPlayCall, validatePlayCall } from '../domain/sim/concepts';
@@ -62,6 +62,7 @@ const PLAY_RESULTS: readonly PlayResult[] = [
   'interception',
   'incomplete pass',
   'fumble',
+  'fumble recovered by offense',
   'touchdown',
   'made field goal',
   'missed field goal',
@@ -232,6 +233,7 @@ const playResultMatchesCall = (play: GameDetailRecord['drives'][number]['plays']
   if (play.playType === 'run') {
     return play.result === 'run'
       || play.result === 'fumble'
+      || play.result === 'fumble recovered by offense'
       || play.result === 'touchdown';
   }
   return play.playType === 'pass' && (
@@ -426,11 +428,15 @@ const assertDetailSemantics = (detail: GameDetailRecord) => {
       if (!playResultMatchesCall(play)) {
         fail('Saved game detail has a result that disagrees with its play call.');
       }
+      if (play.result === 'fumble'
+        && (play !== drive.plays[drive.plays.length - 1] || drive.result !== 'fumble')) {
+        fail('Saved game detail continues a drive after a lost fumble.');
+      }
       if ((play.call.kind === 'try') !== (play.timing.kind === 'try')) {
         fail('Saved game detail has incoherent try call and timing.');
       }
       if (play.timing.kind !== 'try' && play.timing.outOfBounds && !(
-        (play.playType === 'run' && play.result === 'run')
+        (play.playType === 'run' && (play.result === 'run' || play.result === 'fumble recovered by offense'))
         || (play.playType === 'pass' && play.result === 'pass')
       )) fail('Saved game detail has incoherent out-of-bounds timing.');
 
@@ -561,8 +567,7 @@ const assertDetailSemantics = (detail: GameDetailRecord) => {
           fail('Saved game detail has incoherent participant roles.');
         }
       }
-      if ((play.result === 'fumble' || play.result === 'failed two point fumble')
-        && play.participants.tacklerId !== play.participants.forcedFumbleById) {
+      if (!hasCoherentFumbleParticipants(play)) {
         fail('Saved game detail has incoherent fumble participants.');
       }
     }
@@ -677,12 +682,12 @@ export const assertGameDetailReferences = ({
           const teamId = season?.teamId ?? current?.teamId;
           const position = season?.position ?? current?.pos ?? historical?.pos;
           const starter = season?.starter ?? current?.starter;
-          const rule = PARTICIPANT_ROLE_RULES[role];
+          const rule = participantRuleForPlay(play, role);
           const expectedTeamId = rule.side === 'offense'
             ? drive.offenseId
             : drive.defenseId;
           if (teamId !== expectedTeamId || starter !== true || !position
-            || !participantPositionsForPlay(play.call, role).includes(position)) {
+            || !rule.positions.includes(position)) {
             fail(`Saved game detail ${detail.gameId} has an invalid participant role.`);
           }
         }

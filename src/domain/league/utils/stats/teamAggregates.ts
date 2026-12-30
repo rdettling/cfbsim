@@ -8,6 +8,7 @@ import type {
   TeamAggregateStats,
   TeamAggregateTotals,
 } from '../../../../types/stats';
+import { isRushingFumble } from '../../../sim/fumbles';
 import { average, percentage } from '../../utils/statMath';
 
 const TURNOVER_KEYS: TeamAggregateStatKey[] = [
@@ -76,15 +77,12 @@ export const accumulateTeamAggregateTotals = (
     } else if (play.playType === 'run') {
       playCount += 1;
       rushYards += play.yardsGained;
-      if (play.result === 'run') {
+      if (play.result === 'run' || play.result === 'touchdown' || isRushingFumble(play.result)) {
         rushAtt += 1;
-      } else if (play.result === 'touchdown') {
-        rushAtt += 1;
-        rushTd += 1;
-      } else if (play.result === 'fumble') {
-        fumbles += 1;
       }
-      if (play.yardsGained >= play.yardsLeft) firstDownsRush += 1;
+      if (play.result === 'touchdown') rushTd += 1;
+      if (play.result === 'fumble') fumbles += 1;
+      else if (play.yardsGained >= play.yardsLeft) firstDownsRush += 1;
     }
   });
 

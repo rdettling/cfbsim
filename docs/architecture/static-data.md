@@ -315,7 +315,9 @@ finish therefore never affects its historical starting tier.
 - seed `20260812`;
 - 1,000 games at each rating difference;
 - rating differences `0..100`;
-- 101,000 simulations in total.
+- 101,000 simulations with distinct game IDs for game- and play-keyed sampling;
+- reference-rated kickers and punters on both teams, so the table isolates the
+  team-rating difference.
 
 Each row contains complementary favorite/underdog win probabilities and the
 corresponding spreads and moneylines. The generator constants and exact key

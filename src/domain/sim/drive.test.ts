@@ -1,17 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Team } from '../../types/domain';
-import type { LeagueState } from '../../types/league';
 import type { InteractivePlayChoice, SimContext, SimGame } from '../../types/sim';
 import { buildTestPlayer } from '../../test/fixtures';
 import { createSeededRandom, withSeededMathRandom } from '../utils/random';
 import {
   MAX_PLAYS_PER_DRIVE,
-  simDrive,
-  simOvertimeShootoutDrive,
   startInteractiveDrive,
   startOvertimeShootoutDrive,
   stepInteractiveDrive,
 } from './drive';
+import * as outcomes from './outcomes';
 import { buildStartersCacheFromPlayers } from './statistics';
 import { OFFENSIVE_CONCEPTS } from './concepts';
 import { AUTO_STEP_INSTRUCTION } from './clockManagement';
@@ -62,7 +60,10 @@ const buildTeam = (id: number): Team => ({
   next_game: null,
 });
 
-const buildContext = (clockEnabled = false): SimContext => {
+const buildContext = (
+  overtimePossession: SimContext['overtimePossession'] = 0,
+  kickerRating = 80,
+): SimContext => {
   const teamA = buildTeam(1);
   const teamB = buildTeam(2);
   const game: SimGame = {
@@ -109,22 +110,21 @@ const buildContext = (clockEnabled = false): SimContext => {
       first: team.abbreviation,
       last: position.toUpperCase(),
       pos: position,
+      ...(position === 'k' ? { rating: kickerRating } : {}),
       starter: true,
     }),
   ));
   return {
-    league: { teams: [teamA, teamB] } as LeagueState,
     game,
     starters: buildStartersCacheFromPlayers(players),
     offense: teamA,
     defense: teamB,
-    clockEnabled,
-    overtimePossession: clockEnabled ? null : 0,
+    overtimePossession,
   };
 };
 
 const buildFieldGoalCloseoutContext = (scoreA = 24, scoreB = 24) => {
-  const context = buildContext(true);
+  const context = buildContext(null);
   context.game.quarter = 4;
   context.game.clockSecondsLeft = 33;
   context.game.clockRunning = false;
@@ -138,67 +138,22 @@ afterEach(() => {
 });
 
 describe('drive resolution', () => {
-  it('matches a batch drive when the same drive is stepped automatically', () => {
-    const batch = withSeededMathRandom(
-      createSeededRandom(2468),
-      () => simDrive(buildContext(), 25, 0),
-    );
+  it('resolves a shootout possession as an untimed two-point try', () => {
     const context = buildContext();
-    const stepped = withSeededMathRandom(createSeededRandom(2468), () => {
-      let state = startInteractiveDrive(context, 25, 0);
-      const plays = [];
-      while (true) {
-        const result = stepInteractiveDrive(context, state, instruction());
-        state = result.state;
-        plays.push(result.play);
-        if (result.driveComplete) {
-          return {
-            record: state.drive,
-            plays,
-            nextFieldPosition: result.nextFieldPosition ?? 25,
-          };
-        }
-      }
-    });
+    context.game.overtime = 3;
 
-    expect(stepped).toEqual(batch);
-    expect(batch.plays.every(play => play.timing.kind === 'overtime')).toBe(true);
-  });
+    const result = stepInteractiveDrive(context, startOvertimeShootoutDrive(context, 4), instruction());
 
-  it('resolves an overtime shootout try identically in batch and live paths', () => {
-    const batchContext = buildContext();
-    batchContext.game.overtime = 3;
-    batchContext.overtimePossession = 0;
-    const batch = withSeededMathRandom(
-      createSeededRandom(9917),
-      () => simOvertimeShootoutDrive(batchContext, 4),
-    );
-    const liveContext = buildContext();
-    liveContext.game.overtime = 3;
-    liveContext.overtimePossession = 0;
-    const live = withSeededMathRandom(createSeededRandom(9917), () => {
-      const result = stepInteractiveDrive(
-        liveContext,
-        startOvertimeShootoutDrive(liveContext, 4),
-        instruction(),
-      );
-      return {
-        record: result.state.drive,
-        plays: [result.play],
-        nextFieldPosition: result.nextFieldPosition ?? 97,
-      };
-    });
-
-    expect(live).toEqual(batch);
-    expect(batch.plays[0].call).toMatchObject({ kind: 'try', attempt: 'two_point' });
-    expect(batch.plays[0].timing).toEqual({ kind: 'try', context: 'overtime', period: 3 });
+    expect(result.driveComplete).toBe(true);
+    expect(result.play.call).toMatchObject({ kind: 'try', attempt: 'two_point' });
+    expect(result.play.timing).toEqual({ kind: 'try', context: 'overtime', period: 3 });
   });
 
   it.each(OFFENSIVE_CONCEPTS)(
     'resolves %s identically through repeated shared steps',
     concept => {
-      const firstContext = buildContext(true);
-      const secondContext = buildContext(true);
+      const firstContext = buildContext(null);
+      const secondContext = buildContext(null);
       const first = withSeededMathRandom(createSeededRandom(8492), () =>
         stepInteractiveDrive(
           firstContext,
@@ -239,8 +194,8 @@ describe('drive resolution', () => {
   });
 
   it('pairs a manual defensive intent with a hidden automatic offensive concept', () => {
-    const firstContext = buildContext(true);
-    const secondContext = buildContext(true);
+    const firstContext = buildContext(null);
+    const secondContext = buildContext(null);
     const first = withSeededMathRandom(createSeededRandom(1204), () =>
       stepInteractiveDrive(
         firstContext,
@@ -262,7 +217,7 @@ describe('drive resolution', () => {
   });
 
   it('rejects defensive intent when the automatic fourth-down call is special teams', () => {
-    const context = buildContext();
+    const context = buildContext(null);
     const state = startInteractiveDrive(context, 25, 0);
     state.down = 4;
     state.yardsLeft = 10;
@@ -284,13 +239,16 @@ describe('drive resolution', () => {
   });
 
   it.each([
-    [20, 40],
-    [50, 10],
-    [60, 20],
-    [65, 20],
-  ])('places a punt from field position %i at %i', (fieldPosition, expected) => {
+    [0, 20, 30, '50 net yards'],
+    [1, 55, 20, 'a touchback'],
+  ] as const)('resolves punt %i from field position %i to the receiving %i', (
+    driveNum,
+    fieldPosition,
+    expected,
+    description,
+  ) => {
     const context = buildContext();
-    const state = startInteractiveDrive(context, fieldPosition, 0);
+    const state = startInteractiveDrive(context, fieldPosition, driveNum);
     state.down = 4;
     state.yardsLeft = 10;
 
@@ -301,7 +259,106 @@ describe('drive resolution', () => {
     );
 
     expect(result.play.result).toBe('punt');
+    expect(result.play.yardsGained).toBe(0);
+    expect(result.play.text).toContain(description);
     expect(result.nextFieldPosition).toBe(expected);
+  });
+
+  it.each([
+    [50, 'missed field goal'],
+    [95, 'made field goal'],
+  ] as const)('uses the credited kicker’s %i rating to resolve a 54-yard attempt', (rating, expected) => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const context = buildContext(null, rating);
+    const result = stepInteractiveDrive(
+      context,
+      startInteractiveDrive(context, 63, 0),
+      instruction({ kind: 'special_teams', concept: 'field_goal' }),
+    );
+
+    expect(result.play.result).toBe(expected);
+    expect(context.starters.byId.get(result.play.participants.kickerId!)).toMatchObject({
+      rating,
+      pos: 'k',
+    });
+    expect(result.play.text).toContain('54 yard field goal');
+  });
+
+  it.each([
+    ['simPass', 'quick_pass', 'interception', 0, 65],
+    ['simRun', 'inside_run', 'fumble', 6, 48],
+  ] as const)('uses the turnover spot separately from offensive yards on a %s', (
+    resolveOutcome,
+    concept,
+    outcome,
+    yards,
+    turnoverSpot,
+  ) => {
+    vi.spyOn(outcomes, resolveOutcome).mockReturnValue(outcome === 'interception'
+      ? { outcome, yards: 0, turnoverSpot, returnYards: 12, touchback: false }
+      : { outcome, yards, turnoverSpot });
+    const context = buildContext(null);
+    const state = startInteractiveDrive(context, 30, 0);
+    const result = stepInteractiveDrive(context, state, instruction({ kind: 'offense', concept }));
+
+    expect(result.play).toMatchObject({ result: outcome, yardsGained: yards });
+    expect(result.state.drive.result).toBe(outcome);
+    expect(result.nextFieldPosition).toBe(100 - turnoverSpot);
+    if (outcome === 'interception') expect(result.play.text).toContain('returned it for 12 yards');
+  });
+
+  it('starts the next drive at the 20 after an end-zone interception', () => {
+    vi.spyOn(Math, 'random')
+      .mockReturnValueOnce(0.99)
+      .mockReturnValueOnce(0.99)
+      .mockReturnValueOnce(0);
+    const context = buildContext(null);
+    const result = stepInteractiveDrive(
+      context,
+      startInteractiveDrive(context, 95, 0),
+      instruction({ kind: 'offense', concept: 'deep_pass' }),
+    );
+
+    expect(result.play).toMatchObject({ result: 'interception', yardsGained: 0 });
+    expect(result.play.text).toContain('in the end zone for a touchback');
+    expect(result.nextFieldPosition).toBe(20);
+  });
+
+  it.each([
+    [2, 10, false],
+    [4, 1, false],
+    [4, 20, true],
+  ] as const)('resolves an offensive fumble recovery on down %i with %i to go', (
+    down,
+    yardsLeft,
+    endsOnDowns,
+  ) => {
+    const random = vi.spyOn(Math, 'random')
+      .mockReturnValueOnce(0.018)
+      .mockReturnValueOnce(0.5)
+      .mockReturnValueOnce(0.25);
+    const context = buildContext(null);
+    const state = startInteractiveDrive(context, 40, 0);
+    state.down = down;
+    state.yardsLeft = yardsLeft;
+    const result = stepInteractiveDrive(
+      context, state, instruction({ kind: 'offense', concept: 'inside_run' }),
+    );
+
+    const { play } = result;
+    expect(play.result).toBe('fumble recovered by offense');
+    expect(play.participants.fumbleRecoveryById).toBe(play.participants.rusherId);
+    expect(play.text).toContain('recovered their own fumble');
+    expect(random).toHaveBeenCalledTimes(3);
+    expect(result.driveComplete).toBe(endsOnDowns);
+    if (endsOnDowns) {
+      expect(result.state.drive.result).toBe('turnover on downs');
+      expect(result.nextFieldPosition).toBe(60 - play.yardsGained);
+    } else {
+      expect(result.state.fieldPosition).toBe(40 + play.yardsGained);
+      expect(result.state.down).toBe(play.yardsGained >= yardsLeft ? 1 : down + 1);
+      expect(play.timing).toMatchObject({ kind: 'regulation', end: { running: true } });
+    }
   });
 
   it('resolves touchdowns, first downs, turnovers, and field goals', () => {
@@ -360,6 +417,8 @@ describe('drive resolution', () => {
       instruction({ kind: 'offense', concept: 'inside_run' }),
     );
     expect(fumble.state.drive.result).toBe('fumble');
+    expect(fumble.nextFieldPosition).toBe(60 - fumble.play.yardsGained);
+    expect(fumble.play.participants.fumbleRecoveryById).not.toBe(fumble.play.participants.rusherId);
 
     vi.mocked(Math.random).mockReturnValue(0.5);
     const fieldGoalContext = buildContext();
@@ -377,8 +436,7 @@ describe('drive resolution', () => {
   it('rejects illegal try calls and clock management during an untimed try', () => {
     const context = buildContext();
     context.game.overtime = 2;
-    context.overtimePossession = 0;
-    const state = startInteractiveDrive(context, 75, 0);
+      const state = startInteractiveDrive(context, 75, 0);
     state.phase = 'try';
     state.tryOrigin = 'touchdown';
     state.tryTiming = { kind: 'try', context: 'overtime', period: 2 };
@@ -406,7 +464,7 @@ describe('drive resolution', () => {
 
   it('ends a drive when halftime is reached', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    const context = buildContext(true);
+    const context = buildContext(null);
     context.game.quarter = 2;
     context.game.clockSecondsLeft = 1;
 
@@ -422,7 +480,7 @@ describe('drive resolution', () => {
 
   it('kicks the winning field goal instead of running out the final clock', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.001);
-    const context = buildContext(true);
+    const context = buildContext(null);
     context.game.quarter = 4;
     context.game.clockSecondsLeft = 3;
     context.game.clockRunning = true;
@@ -445,7 +503,6 @@ describe('drive resolution', () => {
     expect(context.game.scoreA).toBe(27);
     expect(context.game.scoreB).toBe(26);
     expect(result.driveComplete).toBe(true);
-    expect(result.gameComplete).toBe(true);
   });
 
   it('runs one field-goal setup play, drains to three seconds, and kicks', () => {
@@ -485,7 +542,7 @@ describe('drive resolution', () => {
     });
     expect(kick.state.automaticOffenseIntent).toBe('standard');
     expect(context.game.scoreA).toBe(27);
-    expect(kick.gameComplete).toBe(true);
+    expect(kick.driveComplete).toBe(true);
   });
 
   it('keeps the coordinated closeout plan for a defensive-only instruction', () => {
@@ -623,13 +680,13 @@ describe('drive resolution', () => {
   });
 
   it.each([
-    [0.001, 'made field goal', 24, false],
-    [0.999, 'missed field goal', 21, true],
+    [0.001, 'made field goal', 24],
+    [0.999, 'missed field goal', 21],
   ] as const)(
     'resolves a final field goal that can force overtime (random %s)',
-    (random, expectedResult, expectedScoreA, expectedGameComplete) => {
+    (random, expectedResult, expectedScoreA) => {
       vi.spyOn(Math, 'random').mockReturnValue(random);
-      const context = buildContext(true);
+      const context = buildContext(null);
       context.game.quarter = 4;
       context.game.clockSecondsLeft = 3;
       context.game.clockRunning = false;
@@ -644,7 +701,7 @@ describe('drive resolution', () => {
 
       expect(result.play.result).toBe(expectedResult);
       expect(context.game.scoreA).toBe(expectedScoreA);
-      expect(result.gameComplete).toBe(expectedGameComplete);
+      expect(result.driveComplete).toBe(true);
       expect(result.play.timing).toMatchObject({
         kind: 'regulation',
         eventAfter: 'end_of_regulation',
@@ -653,7 +710,7 @@ describe('drive resolution', () => {
   );
 
   it('resolves participant-linked spikes without accepting fewer than three seconds', () => {
-    const context = buildContext(true);
+    const context = buildContext(null);
     context.game.quarter = 4;
     context.game.clockSecondsLeft = 3;
     context.game.clockRunning = true;
@@ -670,7 +727,7 @@ describe('drive resolution', () => {
     expect(result.play.participants.targetId).toBeNull();
     expect(result.play.timing).toMatchObject({ kind: 'regulation', tempo: 'hurry_up' });
 
-    const illegal = buildContext(true);
+    const illegal = buildContext(null);
     illegal.game.quarter = 4;
     illegal.game.clockSecondsLeft = 2;
     illegal.game.clockRunning = true;
@@ -682,7 +739,7 @@ describe('drive resolution', () => {
   });
 
   it('charges a defensive timeout after a kneel and turns over a fourth-down kneel', () => {
-    const context = buildContext(true);
+    const context = buildContext(null);
     context.game.quarter = 4;
     context.game.clockSecondsLeft = 80;
     context.game.scoreA = 3;
@@ -705,7 +762,7 @@ describe('drive resolution', () => {
     });
     expect(context.game.timeoutsRemainingB).toBe(2);
 
-    const fourthContext = buildContext(true);
+    const fourthContext = buildContext(null);
     fourthContext.game.quarter = 4;
     fourthContext.game.clockSecondsLeft = 80;
     const fourth = startInteractiveDrive(fourthContext, 60, 0);

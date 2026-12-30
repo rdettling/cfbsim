@@ -3,7 +3,6 @@ import { buildTestPlayTiming, buildTestPlayer, buildTestTeam } from '../../test/
 import type { PlayRecord, PlayResult, PlayType } from '../../types/db';
 import type { SimGame } from '../../types/sim';
 import { emptyPlayParticipants, selectPlayParticipants } from './participants';
-import { formatPlayText } from './plays';
 import { buildStartersCacheFromPlayers, createGameLogsFromPlays } from './statistics';
 
 const teamA = buildTestTeam({ id: 1, name: 'Alpha' });
@@ -60,7 +59,6 @@ const linkedPlay = (
     timing: buildTestPlayTiming(),
   };
   play.participants = selectPlayParticipants(play, starters, teamA, teamB);
-  formatPlayText(play, starters);
   return play;
 };
 
@@ -73,7 +71,6 @@ describe('participant-linked game logs', () => {
     extraPoint.call = { kind: 'try', attempt: 'extra_point' };
     extraPoint.timing = { kind: 'try', context: 'regulation', quarter: 1, secondsLeft: 400 };
     extraPoint.participants = selectPlayParticipants(extraPoint, starters, teamA, teamB);
-    formatPlayText(extraPoint, starters);
     const twoPoint = linkedPlay(13, 'pass', 'pass', 3, starters);
     twoPoint.startingFP = 97;
     twoPoint.yardsLeft = 3;
@@ -86,7 +83,6 @@ describe('participant-linked game logs', () => {
     };
     twoPoint.timing = { kind: 'try', context: 'regulation', quarter: 1, secondsLeft: 400 };
     twoPoint.participants = selectPlayParticipants(twoPoint, starters, teamA, teamB);
-    formatPlayText(twoPoint, starters);
     const plays = [
       linkedPlay(1, 'run', 'run', 5, starters),
       linkedPlay(2, 'run', 'fumble', 0, starters),
@@ -101,6 +97,7 @@ describe('participant-linked game logs', () => {
       linkedPlay(11, 'run', 'kneel', -1, starters),
       extraPoint,
       twoPoint,
+      linkedPlay(14, 'run', 'fumble recovered by offense', 4, starters),
     ];
     const random = vi.spyOn(Math, 'random');
 
@@ -115,16 +112,16 @@ describe('participant-linked game logs', () => {
     expect(total('pass_yards')).toBe(32);
     expect(total('pass_touchdowns')).toBe(1);
     expect(total('pass_interceptions')).toBe(1);
-    expect(total('rush_attempts')).toBe(3);
-    expect(total('rush_yards')).toBe(4);
-    expect(total('fumbles')).toBe(1);
+    expect(total('rush_attempts')).toBe(4);
+    expect(total('rush_yards')).toBe(8);
+    expect(total('fumbles')).toBe(2);
     expect(total('receiving_catches')).toBe(2);
     expect(total('receiving_yards')).toBe(32);
     expect(total('receiving_touchdowns')).toBe(1);
-    expect(total('tackles')).toBe(3);
+    expect(total('tackles')).toBe(4);
     expect(total('sacks')).toBe(1);
     expect(total('interceptions')).toBe(1);
-    expect(total('fumbles_forced')).toBe(1);
+    expect(total('fumbles_forced')).toBe(2);
     expect(total('fumbles_recovered')).toBe(1);
     expect(total('field_goals_attempted')).toBe(1);
     expect(total('field_goals_made')).toBe(1);

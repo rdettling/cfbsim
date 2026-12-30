@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  buildTestLeague,
   buildTestPlayParticipants,
   buildTestPlayer,
   buildTestTeam,
@@ -208,12 +207,6 @@ describe('current game-detail validation', () => {
   it('accepts a complete detail emitted by the production simulation path', () => {
     const teamA = buildTestTeam({ id: 1, name: 'Alpha' });
     const teamB = buildTestTeam({ id: 2, name: 'Beta', abbreviation: 'BET' });
-    const base = buildTestLeague('season');
-    const league = buildTestLeague('season', {
-      teams: [teamA, teamB],
-      conferences: [{ ...base.conferences[0], teams: [teamA, teamB] }],
-      idCounters: { game: 2, player: 1000 },
-    });
     const positions = ['qb', 'rb', 'wr', 'te', 'k', 'p', 'dl', 'lb', 'cb', 's'];
     const roster = [teamA, teamB].flatMap((team, teamIndex) =>
       positions.map((pos, index) => buildTestPlayer({
@@ -241,11 +234,14 @@ describe('current game-detail validation', () => {
       return randomState / 0x1_0000_0000;
     });
     try {
-      const drives = simGame(league, simulated, starters);
+      const drives = simGame(simulated, starters);
       const driveRecords = drives.map(drive => drive.record);
       const plays = drives.flatMap(drive => drive.plays);
       const logs = createGameLogsFromPlays(simulated, plays, starters);
       const detail = buildGameDetail(1, 2026, driveRecords, plays, logs);
+      const retained = detail.drives.flatMap(drive => drive.plays)
+        .find(play => play.result === 'fumble recovered by offense');
+      expect(retained).toBeDefined();
       const game = completedGame({
         winnerId: simulated.winner!.id,
         resultA: simulated.resultA,
@@ -259,6 +255,13 @@ describe('current game-detail validation', () => {
         games: [game],
         currentPlayers: roster,
       })).not.toThrow();
+
+      retained!.participants.fumbleRecoveryById = retained!.participants.tacklerId;
+      expect(() => assertGameDetailReferences({
+        details: [detail],
+        games: [game],
+        currentPlayers: roster,
+      })).toThrow('incoherent fumble participants');
     } finally {
       random.mockRestore();
     }

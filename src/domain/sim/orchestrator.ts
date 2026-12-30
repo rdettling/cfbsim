@@ -330,7 +330,7 @@ export const advanceWeeks = async (destWeek: number) => {
 
     unplayed.forEach(gameRecord => {
       const simGameObj = hydrateGame(gameRecord, teamsById);
-      const simDrives = simGame(league, simGameObj, starters);
+      const simDrives = simGame(simGameObj, starters);
       simGames.push(simGameObj);
 
       const driveRecords = simDrives.map(drive => drive.record);
