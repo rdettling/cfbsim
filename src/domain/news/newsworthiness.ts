@@ -13,7 +13,9 @@ export type NewsworthinessDimension =
 export const NEWSWORTHINESS_COMPONENTS = {
   'base:regular_season': { dimension: 'consequence', points: 10 },
   'base:bowl': { dimension: 'consequence', points: 45 },
+  'base:postseason_rivalry': { dimension: 'consequence', points: 28 },
   'base:conference_championship': { dimension: 'consequence', points: 70 },
+  'base:playoff_second_round': { dimension: 'consequence', points: 75 },
   'base:playoff_first_round': { dimension: 'consequence', points: 75 },
   'base:playoff_quarterfinal': { dimension: 'consequence', points: 80 },
   'base:playoff_semifinal': { dimension: 'consequence', points: 85 },

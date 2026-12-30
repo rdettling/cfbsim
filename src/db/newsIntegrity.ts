@@ -111,7 +111,7 @@ const assertRankingReferences = (
     item.storylines[0] !== item.primaryAngle ||
     item.featuredTeamIds.some(id => !teamIds.has(id)) ||
     (isField
-      ? (item.week !== 15 || ![2, 4, 12].includes(item.featuredTeamIds.length))
+      ? (item.week !== 15 || ![2, 4, 12, 24].includes(item.featuredTeamIds.length))
       : (item.week < 1 || item.week > 14))
   ) throw new NewsDataIntegrityError();
   rankingWeeks.add(weekKey);

@@ -154,8 +154,8 @@ describe('base data cache lifecycle', () => {
     );
 
     expect(fetchImpl.mock.calls.map(([input]) => String(input))).toEqual([
-      '/data/historical-games/index.json?v=20',
-      '/data/historical-games/2025.json?v=20',
+      `/data/historical-games/index.json?v=${STATIC_DATA_VERSION}`,
+      `/data/historical-games/2025.json?v=${STATIC_DATA_VERSION}`,
     ]);
     const db = await getDb();
     expect(await db.getAllKeys('baseData')).toEqual([
@@ -194,8 +194,8 @@ describe('base data cache lifecycle', () => {
     );
 
     expect(fetchImpl.mock.calls.map(([input]) => String(input))).toEqual([
-      '/data/historical-games/index.json?v=20',
-      '/data/historical-games/by-team/Alpha%20State.json?v=20',
+      `/data/historical-games/index.json?v=${STATIC_DATA_VERSION}`,
+      `/data/historical-games/by-team/Alpha%20State.json?v=${STATIC_DATA_VERSION}`,
     ]);
     const db = await getDb();
     expect(await db.get('baseData', 'historical-games:team:Alpha State'))

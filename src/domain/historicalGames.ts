@@ -1,3 +1,4 @@
+import { getLastWeekByPlayoffTeams } from './league/postseason';
 import type {
   HistoricalGame,
   HistoricalGamesForTeam,
@@ -66,7 +67,7 @@ const isHistoricalGame = (value: unknown): value is HistoricalGame =>
   Number(value.year) >= FIRST_GAME_HISTORY_YEAR &&
   Number.isInteger(value.weekPlayed) &&
   Number(value.weekPlayed) >= 1 &&
-  Number(value.weekPlayed) <= 19 &&
+  Number(value.weekPlayed) <= getLastWeekByPlayoffTeams(24) &&
   (value.seasonType === 'regular' || value.seasonType === 'postseason') &&
   typeof value.homeTeam === 'string' &&
   value.homeTeam.length > 0 &&
@@ -261,7 +262,7 @@ const isHistoricalTeamGame = (value: unknown) =>
   Number(value.year) >= FIRST_GAME_HISTORY_YEAR &&
   Number.isInteger(value.weekPlayed) &&
   Number(value.weekPlayed) >= 1 &&
-  Number(value.weekPlayed) <= 19 &&
+  Number(value.weekPlayed) <= getLastWeekByPlayoffTeams(24) &&
   typeof value.opponent === 'string' &&
   value.opponent.length > 0 &&
   (value.location === 'Home' ||

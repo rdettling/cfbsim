@@ -14,6 +14,7 @@ import type { RandomSource } from '../utils/random';
 import {
   initializeRivalryHostSeeds,
   resolveRivalries,
+  withoutPostselectionRivalry,
   resolveRivalrySite,
   type RivalriesData,
 } from '../rivalryScheduling';
@@ -95,7 +96,7 @@ export const initializeNonConScheduling = async (
   );
   const rivalryResolution = resolveRivalries({
     teams: league.teams,
-    rivalries,
+    rivalries: withoutPostselectionRivalry(rivalries, league.seasonSettings.playoff.teams),
     existingGames: [],
     year: league.info.currentYear,
   });
@@ -127,7 +128,6 @@ export const prepareSeasonReset = async (
   league: LeagueState,
   data?: SeasonResetData,
 ) => {
-  league.resumeSnapshot = null;
   league.conferences.forEach(conference => {
     conference.championship = null;
     conference.finalStandings = null;

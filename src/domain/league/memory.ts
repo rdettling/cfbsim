@@ -6,7 +6,7 @@ import type {
   PlayerSeasonStats,
 } from '../../types/db';
 import type { AwardDisplayEntry } from '../../types/awards';
-import type { LeagueState } from '../../types/league';
+import type { LeagueState, PlayoffGameSlot } from '../../types/league';
 import type {
   AwardStatLineStats,
   SeasonMemory,
@@ -16,6 +16,7 @@ import { SeasonMemoryDataIntegrityError } from '../../types/memory';
 import { buildAwards } from './awards';
 import { AWARD_SCORING_POLICY } from './awardScoringConfig';
 import { buildPlayerSeasons, flattenGameDetail } from './gameDetails';
+import { PLAYOFF_ROUNDS, resolvePlayoffParticipant } from './postseason';
 import { isNy6Bowl } from './utils/bowlSelection';
 import { aggregatePlayerLogs } from './utils/stats/playerAggregates';
 import { buildTeamAggregateTotalTables } from './utils/stats/teamAggregates';
@@ -40,7 +41,7 @@ const buildPlayoffArchive = (
   gamesById: Map<number, GameRecord>,
 ): SeasonPlayoffArchive => {
   const year = league.info.currentYear;
-  const format = league.settings.playoffTeams;
+  const format = league.seasonSettings.playoff.teams;
   if (league.playoff.seeds.length !== format) {
     throw new SeasonMemoryDataIntegrityError(
       `Season ${year} has an incomplete ${format}-team playoff field.`,
@@ -55,157 +56,32 @@ const buildPlayoffArchive = (
       `Season ${year} has an invalid ${format}-team playoff field.`,
     );
   }
-  const autobids = league.settings.playoffAutobids ?? 0;
-  if (!Number.isInteger(autobids) || autobids < 0 || autobids > format) {
-    throw new SeasonMemoryDataIntegrityError(
-      `Season ${year} has an invalid playoff autobid count.`,
-    );
-  }
-  const base = {
-    seeds: league.playoff.seeds.slice(),
-    autobids,
-    conferenceChampionsReceiveTopSeeds:
-      league.settings.conferenceChampionsReceiveTopSeeds ?? false,
-  };
-  const requireGame = (
-    gameId: number | undefined,
-    label: string,
-    gameType: GameRecord['gameType'],
-  ) => {
-    const game = completedGame(gamesById, gameId, year, label);
-    if (game.gameType !== gameType) {
-      throw new SeasonMemoryDataIntegrityError(
-        `Season ${year} has an invalid ${label} game type.`,
+  const winners = new Map<PlayoffGameSlot, number>();
+  const gameIds = new Map<PlayoffGameSlot, number>();
+  for (const round of PLAYOFF_ROUNDS[format]) {
+    for (const { slot, participants } of round.matchups) {
+      const game = completedGame(gamesById, league.playoff[slot], year, round.label);
+      const [home, away] = participants.map(participant =>
+        resolvePlayoffParticipant(participant, league.playoff.seeds, winners),
       );
+      if (
+        game.gameType !== round.gameType ||
+        game.teamAId !== home ||
+        game.teamBId !== away ||
+        (game.winnerId !== home && game.winnerId !== away)
+      ) {
+        throw new SeasonMemoryDataIntegrityError(
+          `Season ${year} has an invalid ${round.label} matchup.`,
+        );
+      }
+      winners.set(slot, game.winnerId!);
+      gameIds.set(slot, game.id);
     }
-    return game;
-  };
-  const requireMatchup = (
-    game: GameRecord,
-    teamAId: number,
-    teamBId: number,
-    label: string,
-  ) => {
-    const participants = new Set([game.teamAId, game.teamBId]);
-    if (
-      participants.size !== 2 ||
-      !participants.has(teamAId) ||
-      !participants.has(teamBId)
-    ) {
-      throw new SeasonMemoryDataIntegrityError(
-        `Season ${year} has an invalid ${label} matchup.`,
-      );
-    }
-    return game;
-  };
-  const seeds = league.playoff.seeds;
-
-  if (format === 2) {
-    const championship = requireMatchup(
-      requireGame(league.playoff.natty, 'national championship', 'national_championship'),
-      seeds[0],
-      seeds[1],
-      'national championship',
-    );
-    return {
-      ...base,
-      format,
-      games: {
-        championship: championship.id,
-      },
-    };
   }
-  if (format === 4) {
-    const leftSemifinal = requireMatchup(
-      requireGame(league.playoff.left_semi, 'left semifinal', 'playoff_semifinal'),
-      seeds[0],
-      seeds[3],
-      'left semifinal',
-    );
-    const rightSemifinal = requireMatchup(
-      requireGame(league.playoff.right_semi, 'right semifinal', 'playoff_semifinal'),
-      seeds[1],
-      seeds[2],
-      'right semifinal',
-    );
-    const championship = requireMatchup(
-      requireGame(league.playoff.natty, 'national championship', 'national_championship'),
-      leftSemifinal.winnerId!,
-      rightSemifinal.winnerId!,
-      'national championship',
-    );
-    return {
-      ...base,
-      format,
-      games: {
-        leftSemifinal: leftSemifinal.id,
-        rightSemifinal: rightSemifinal.id,
-        championship: championship.id,
-      },
-    };
-  }
-
-  const leftFirstRound1 = requireMatchup(
-    requireGame(league.playoff.left_r1_1, 'left first-round 1', 'playoff_first_round'),
-    seeds[7], seeds[8], 'left first-round 1',
-  );
-  const leftFirstRound2 = requireMatchup(
-    requireGame(league.playoff.left_r1_2, 'left first-round 2', 'playoff_first_round'),
-    seeds[4], seeds[11], 'left first-round 2',
-  );
-  const rightFirstRound1 = requireMatchup(
-    requireGame(league.playoff.right_r1_1, 'right first-round 1', 'playoff_first_round'),
-    seeds[6], seeds[9], 'right first-round 1',
-  );
-  const rightFirstRound2 = requireMatchup(
-    requireGame(league.playoff.right_r1_2, 'right first-round 2', 'playoff_first_round'),
-    seeds[5], seeds[10], 'right first-round 2',
-  );
-  const leftQuarterfinal1 = requireMatchup(
-    requireGame(league.playoff.left_quarter_1, 'left quarterfinal 1', 'playoff_quarterfinal'),
-    seeds[0], leftFirstRound1.winnerId!, 'left quarterfinal 1',
-  );
-  const leftQuarterfinal2 = requireMatchup(
-    requireGame(league.playoff.left_quarter_2, 'left quarterfinal 2', 'playoff_quarterfinal'),
-    seeds[3], leftFirstRound2.winnerId!, 'left quarterfinal 2',
-  );
-  const rightQuarterfinal1 = requireMatchup(
-    requireGame(league.playoff.right_quarter_1, 'right quarterfinal 1', 'playoff_quarterfinal'),
-    seeds[1], rightFirstRound1.winnerId!, 'right quarterfinal 1',
-  );
-  const rightQuarterfinal2 = requireMatchup(
-    requireGame(league.playoff.right_quarter_2, 'right quarterfinal 2', 'playoff_quarterfinal'),
-    seeds[2], rightFirstRound2.winnerId!, 'right quarterfinal 2',
-  );
-  const leftSemifinal = requireMatchup(
-    requireGame(league.playoff.left_semi, 'left semifinal', 'playoff_semifinal'),
-    leftQuarterfinal1.winnerId!, leftQuarterfinal2.winnerId!, 'left semifinal',
-  );
-  const rightSemifinal = requireMatchup(
-    requireGame(league.playoff.right_semi, 'right semifinal', 'playoff_semifinal'),
-    rightQuarterfinal1.winnerId!, rightQuarterfinal2.winnerId!, 'right semifinal',
-  );
-  const championship = requireMatchup(
-    requireGame(league.playoff.natty, 'national championship', 'national_championship'),
-    leftSemifinal.winnerId!, rightSemifinal.winnerId!, 'national championship',
-  );
-
   return {
-    ...base,
-    format,
-    games: {
-      leftFirstRound1: leftFirstRound1.id,
-      leftFirstRound2: leftFirstRound2.id,
-      rightFirstRound1: rightFirstRound1.id,
-      rightFirstRound2: rightFirstRound2.id,
-      leftQuarterfinal1: leftQuarterfinal1.id,
-      leftQuarterfinal2: leftQuarterfinal2.id,
-      rightQuarterfinal1: rightQuarterfinal1.id,
-      rightQuarterfinal2: rightQuarterfinal2.id,
-      leftSemifinal: leftSemifinal.id,
-      rightSemifinal: rightSemifinal.id,
-      championship: championship.id,
-    },
+    configuration: structuredClone(league.seasonSettings.playoff),
+    seeds: league.playoff.seeds.slice(),
+    games: { ...Object.fromEntries(gameIds), natty: gameIds.get('natty')! },
   };
 };
 
@@ -252,6 +128,15 @@ const buildSeasonMemory = (
   const conferenceChampions = league.conferences
     .filter(conference => conference.confName !== 'Independent')
     .map(conference => {
+      if (playoff.configuration.teams === 24) {
+        const champion = conference.finalStandings?.entries[0];
+        if (!champion || conference.championship !== null) {
+          throw new SeasonMemoryDataIntegrityError(
+            `Season ${year} has no standings champion for ${conference.confName}.`,
+          );
+        }
+        return { conferenceName: conference.confName, teamId: champion.teamId, championshipGameId: null };
+      }
       if (conference.championship === null || conference.finalStandings === null) {
         throw new SeasonMemoryDataIntegrityError(
           `Season ${year} has no ${conference.confName} championship.`,

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getAllGames, getGameById, getGameDetailsByYear } from '../../../db/simRepo';
+import { getAllGames, getGameDetailsByYear } from '../../../db/simRepo';
 import {
   buildTestLeague,
   buildTestTeam,
@@ -85,10 +85,13 @@ const buildLeagueWithTeams = (count: number, playoffTeams: PlayoffTeamCount = 12
       finalStandings: null,
       teams,
     }],
-    settings: {
-      ...buildTestLeague('season').settings,
-      playoffTeams,
-      playoffAutobids: playoffTeams === 12 ? 1 : 0,
+    seasonSettings: {
+      ...buildTestLeague('season').seasonSettings,
+      playoff: {
+        teams: playoffTeams,
+        selection: playoffTeams === 12 ? { type: 'conference-champions', autobids: 1 } : { type: 'at-large' },
+        seeding: { type: 'straight' },
+      },
     },
     playoff: { seeds: [] },
   });
@@ -99,7 +102,6 @@ describe('postseason page loaders', () => {
     vi.resetAllMocks();
     vi.mocked(loadLeagueOrThrow).mockResolvedValue(buildLeagueWithTeams(30));
     vi.mocked(getAllGames).mockResolvedValue([]);
-    vi.mocked(getGameById).mockResolvedValue(undefined);
     vi.mocked(getGameDetailsByYear).mockResolvedValue([]);
     vi.mocked(loadOddsContext).mockResolvedValue(buildOddsContext(TEST_BETTING_ODDS_DATA));
   });
@@ -115,8 +117,7 @@ describe('postseason page loaders', () => {
   it('shows a projected spread only for the favorite in hypothetical matchups', async () => {
     const result = await loadPlayoffBracket();
 
-    if (!('left_bracket' in result.bracket)) throw new Error('Expected a 12-team bracket.');
-    expect(result.bracket.left_bracket.first_round[1]).toMatchObject({
+    expect(result.bracket.rounds[0].matchups[1]).toMatchObject({
       team1: 'Team 5',
       team2: 'Team 12',
       spread1: '-3',
@@ -134,8 +135,7 @@ describe('postseason page loaders', () => {
 
     const result = await loadPlayoffBracket();
 
-    if (!('championship' in result.bracket)) throw new Error('Expected a playoff bracket.');
-    expect(result.bracket.championship).toMatchObject({
+    expect(result.bracket.rounds[0].matchups[0]).toMatchObject({
       team1: 'Team 1',
       team2: 'Team 2',
       spread1: '-7',
@@ -158,13 +158,11 @@ describe('postseason page loaders', () => {
       spreadB: '-7',
     };
     vi.mocked(loadLeagueOrThrow).mockResolvedValue(league);
-    vi.mocked(getGameById).mockImplementation(async id =>
-      id === scheduledGame.id ? scheduledGame : undefined);
+    vi.mocked(getAllGames).mockResolvedValue([scheduledGame]);
 
     const result = await loadPlayoffBracket();
 
-    if (!('left_bracket' in result.bracket)) throw new Error('Expected a 12-team bracket.');
-    expect(result.bracket.left_bracket.first_round[1]).toMatchObject({
+    expect(result.bracket.rounds[0].matchups[1]).toMatchObject({
       game_id: 200,
       team1: 'Team 5',
       team2: 'Team 12',
@@ -172,6 +170,41 @@ describe('postseason page loaders', () => {
       spread2: '-7',
     });
     expect(loadOddsContext).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { format: 2, roundSizes: [1] },
+    { format: 4, roundSizes: [2, 1] },
+    { format: 12, roundSizes: [4, 4, 2, 1] },
+    { format: 24, roundSizes: [8, 8, 4, 2, 1] },
+  ] as const)('projects each round of the $format-team bracket', async ({ format, roundSizes }) => {
+    vi.mocked(loadLeagueOrThrow).mockResolvedValue(buildLeagueWithTeams(30, format));
+
+    const { bracket } = await loadPlayoffBracket();
+
+    expect(bracket.rounds.map(round => round.matchups.length)).toEqual(roundSizes);
+  });
+
+  it('fills a future quarterfinal from a completed first-round upset', async () => {
+    const league = buildLeagueWithTeams(30);
+    league.playoff.seeds = league.teams.slice(0, 12).map(team => team.id);
+    league.playoff.left_r1_2 = 200;
+    vi.mocked(loadLeagueOrThrow).mockResolvedValue(league);
+    vi.mocked(getAllGames).mockResolvedValue([{
+      ...buildGame(200, 5, 12, 12),
+      gameType: 'playoff_first_round',
+      scoreA: 17,
+      scoreB: 24,
+    }]);
+
+    const { bracket } = await loadPlayoffBracket();
+
+    expect(bracket.rounds[0].matchups[1]).toMatchObject({
+      id: 'left_r1_2', game_id: 200, score1: 17, score2: 24, winner: 'Team 12',
+    });
+    expect(bracket.rounds[1].matchups[1]).toMatchObject({
+      id: 'left_quarter_2', team1: 'Team 4', team2: 'Team 12', seed1: 4, seed2: 12, winner: null,
+    });
   });
 
   it('returns every team with presentation-ready resume context', async () => {
@@ -233,7 +266,7 @@ describe('postseason page loaders', () => {
     league.teams[0].ranking = 30;
     league.teams[0].poll_score = 1;
     league.teams[0].totalLosses = 5;
-    league.settings.playoffTeams = 4;
+    league.seasonSettings.playoff.teams = 4;
     vi.mocked(loadLeagueOrThrow).mockResolvedValue(league);
 
     const result = await loadResumeComparison();

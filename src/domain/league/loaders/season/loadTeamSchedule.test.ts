@@ -148,7 +148,7 @@ describe('loadTeamSchedule', () => {
     });
     vi.mocked(getSeasonData).mockResolvedValue({
       year: 2025,
-      playoff: { teams: 12, conf_champ_autobids: 5, conf_champ_top_4: false },
+      playoff: { teams: 12, selection: { type: 'conference-champions', autobids: 5 }, seeding: { type: 'straight' } },
       conferences: {},
       independents: [],
       results: null,

@@ -1,3 +1,6 @@
+import { isArmyNavy } from '../utils/cfpQualification';
+import { planLeagueSchedule } from '../seasonInitialization';
+import { VALIDATION_SCHEDULE_SEED } from '../../schedule/constants';
 import { commitPreseasonSchedule } from '../../../db/simRepo';
 import {
   getOpponentEligibility,
@@ -21,6 +24,7 @@ import {
   resolveRivalrySite,
   rivalryKey,
   withoutDeclinedRivalries,
+  withoutPostselectionRivalry,
 } from '../../rivalryScheduling';
 import { requireNonConferenceScheduling } from './preseasonScheduling';
 
@@ -64,6 +68,9 @@ export const scheduleNonConGame = async ({
     throw new Error(`${opponentName} is not available for scheduling.`);
   }
 
+  if (league.seasonSettings.playoff.teams === 24 && isArmyNavy(userTeam, opponent)) {
+    throw new Error('Army–Navy is played after CFP selection.');
+  }
   const existingGames = await getCurrentYearGames(league);
   const schedule = buildUserScheduleFromGames(
     userTeam,
@@ -82,7 +89,7 @@ export const scheduleNonConGame = async ({
       unavailableOpponentMessage(eligibility.reason, opponent.name, week),
     );
   }
-  const rivalries = await getRivalriesData();
+  const rivalries = withoutPostselectionRivalry(await getRivalriesData(), league.seasonSettings.playoff.teams);
   const rivalry = rivalries.rivalries.find(
     rivalry =>
       (rivalry.teamA === userTeam.name && rivalry.teamB === opponent.name) ||
@@ -177,5 +184,8 @@ export const scheduleNonConGame = async ({
     );
   }
 
+  if (league.seasonSettings.playoff.teams === 24) {
+    await planLeagueSchedule(structuredClone(league), [...existingGames, gameRecord], VALIDATION_SCHEDULE_SEED);
+  }
   await commitPreseasonSchedule({ preseason, league, gameToSave: gameRecord });
 };

@@ -1,0 +1,201 @@
+{
+  "year": 2027,
+  "playoff": {
+    "teams": 24,
+    "selection": { "type": "official-cfp" },
+    "seeding": { "type": "straight" }
+  },
+  "conferences": {
+    "Big Ten": {
+      "games": 9,
+      "teams": [
+        "Indiana",
+        "Ohio State",
+        "Oregon",
+        "USC",
+        "Michigan",
+        "Iowa",
+        "Washington",
+        "Illinois",
+        "Penn State",
+        "Northwestern",
+        "Minnesota",
+        "Rutgers",
+        "Nebraska",
+        "Wisconsin",
+        "Maryland",
+        "Michigan State",
+        "UCLA",
+        "Purdue"
+      ]
+    },
+    "SEC": {
+      "games": 9,
+      "teams": [
+        "Georgia",
+        "Ole Miss",
+        "Texas A&M",
+        "Oklahoma",
+        "Alabama",
+        "Vanderbilt",
+        "Texas",
+        "Missouri",
+        "Tennessee",
+        "LSU",
+        "Auburn",
+        "South Carolina",
+        "Florida",
+        "Arkansas",
+        "Kentucky",
+        "Mississippi State"
+      ]
+    },
+    "Big 12": {
+      "games": 9,
+      "teams": [
+        "Texas Tech",
+        "BYU",
+        "Utah",
+        "Arizona",
+        "Texas Christian",
+        "Iowa State",
+        "Arizona State",
+        "Houston",
+        "Kansas State",
+        "Cincinnati",
+        "Kansas",
+        "Baylor",
+        "Central Florida",
+        "Colorado",
+        "West Virginia",
+        "Oklahoma State"
+      ]
+    },
+    "ACC": {
+      "games": 9,
+      "teams": [
+        "Miami",
+        "Virginia",
+        "Georgia Tech",
+        "Southern Methodist",
+        "Louisville",
+        "Pittsburgh",
+        "NC State",
+        "Duke",
+        "Clemson",
+        "Florida State",
+        "Wake Forest",
+        "California",
+        "Virginia Tech",
+        "Stanford",
+        "North Carolina",
+        "Boston College",
+        "Syracuse"
+      ]
+    },
+    "American": {
+      "games": 8,
+      "teams": [
+        "Tulane",
+        "Navy",
+        "North Texas",
+        "South Florida",
+        "East Carolina",
+        "Memphis",
+        "Texas San Antonio",
+        "Army",
+        "Temple",
+        "Florida Atlantic",
+        "Tulsa",
+        "Rice",
+        "Alabama Birmingham",
+        "Charlotte"
+      ]
+    },
+    "Sun Belt": {
+      "games": 8,
+      "teams": [
+        "James Madison",
+        "Old Dominion",
+        "Troy",
+        "Marshall",
+        "Southern Miss",
+        "Arkansas State",
+        "Georgia Southern",
+        "Louisiana",
+        "Coastal Carolina",
+        "South Alabama",
+        "Appalachian State",
+        "Georgia State",
+        "Louisiana Monroe",
+        "Louisiana Tech"
+      ]
+    },
+    "MAC": {
+      "games": 8,
+      "teams": [
+        "Toledo",
+        "Western Michigan",
+        "Ohio",
+        "Miami Ohio",
+        "Central Michigan",
+        "Buffalo",
+        "Kent State",
+        "Bowling Green",
+        "Akron",
+        "Eastern Michigan",
+        "Ball State",
+        "Massachusetts",
+        "Sacramento State"
+      ]
+    },
+    "Pac-12": {
+      "games": 7,
+      "teams": [
+        "Boise State",
+        "Colorado State",
+        "Fresno State",
+        "San Diego State",
+        "Texas State",
+        "Utah State",
+        "Oregon State",
+        "Washington State"
+      ]
+    },
+    "MWC": {
+      "games": 8,
+      "teams": [
+        "New Mexico",
+        "UNLV",
+        "Hawaii",
+        "Air Force",
+        "Wyoming",
+        "San Jose State",
+        "Nevada",
+        "Northern Illinois",
+        "North Dakota State",
+        "Texas El Paso"
+      ]
+    },
+    "CUSA": {
+      "games": 8,
+      "teams": [
+        "Kennesaw State",
+        "Western Kentucky",
+        "Jacksonville State",
+        "Missouri State",
+        "Florida International",
+        "Liberty",
+        "Delaware",
+        "New Mexico State",
+        "Middle Tennessee State",
+        "Sam Houston State"
+      ]
+    }
+  },
+  "independents": [
+    "Notre Dame",
+    "Connecticut"
+  ],
+  "results": null
+}

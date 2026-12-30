@@ -83,11 +83,12 @@ describe('standings presentation', () => {
 
     const data = (championship: NonNullable<StandingsPageData['championship']>): StandingsPageData => ({
       info: buildTestLeague('season').info,
-      playoffTeams: buildTestLeague('season').settings.playoffTeams,
+      playoffTeams: buildTestLeague('season').seasonSettings.playoff.teams,
       team: alpha,
       conference: 'Test Conference',
       teams: [standingTeam, { ...standingTeam, ...beta, tiebreaker: null }],
       championship,
+      standingsChampion: null,
       conferences: [conference],
     });
     const projectedMarkup = renderToStaticMarkup(
@@ -143,11 +144,12 @@ describe('standings presentation', () => {
     });
     const data: StandingsPageData = {
       info: buildTestLeague('season').info,
-      playoffTeams: buildTestLeague('season').settings.playoffTeams,
+      playoffTeams: buildTestLeague('season').seasonSettings.playoff.teams,
       team: independent,
       conference: 'Independent',
       teams: [{ ...standingTeam, ...independent, tiebreaker: null }],
       championship: null,
+      standingsChampion: null,
       conferences: [conference],
     };
 

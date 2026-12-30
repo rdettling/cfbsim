@@ -69,7 +69,9 @@ constants to create conference championships, bowls, and subsequent rounds:
 - 2 teams: conference championships, bowls, national championship;
 - 4 teams: conference championships, semifinals, bowls, championship;
 - 12 teams: conference championships, first round, quarterfinals, semifinals,
-  bowls, championship.
+  bowls, championship;
+- 24 teams: standings championships, Army–Navy when both teams are active,
+  two campus rounds, quarterfinals, semifinals, bowls, and championship.
 
 Round creation is idempotent and requires the preceding winners. Catch-up
 checks create a missing eligible round when advancement has moved beyond its
@@ -79,11 +81,12 @@ Conference championship creation is a single league-wide freeze point. It
 does nothing until every current-year regular-season game through Week 14 is
 complete and the Week 14 poll has been finalized. Before allocating a game ID,
 it validates that every non-independent conference has at least two members.
-It then atomically freezes every conference's ordered standings and creates
-exactly one neutral-site Week 15 championship between positions 1 and 2. A
-two-team conference deliberately receives a rematch. Participants never
-change after creation, and a mathematically clinched berth never causes an
-early persisted game.
+Formats with championship games atomically freeze standings and stage neutral
+Week 15 games between positions 1 and 2. In the 24-team format, standings
+freeze at selection and award titles directly. With official CFP selection,
+the generated regular season requires at least ten qualifying games for each
+CFP conference member.
+Army–Navy runs after selection in addition to the two teams' regular slates.
 
 ## Invariants
 
@@ -95,9 +98,9 @@ early persisted game.
 - Game IDs come from the league counter and remain unique.
 - Completed games are never simulated twice.
 - Postseason creators use persisted IDs to prevent duplicate rounds.
-- Every non-independent conference has at least two members and receives one
-  Week 15 championship; Independents receive none.
-- A conference championship ID and its final-standings snapshot are both null
+- Each non-independent conference has at least two members. A conference
+  champion is backed by a title game or frozen standings according to format.
+- In formats with title games, the championship ID and standings snapshot are both null
   before the freeze and both present afterward.
 - The season enters `summary` only after the national championship and every
   other current-year game resolve.

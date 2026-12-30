@@ -63,11 +63,9 @@ const memory: SeasonMemory = buildTestSeasonMemory({
   ],
   postseason: {
     playoff: {
-      format: 2,
+      configuration: { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
       seeds: [1, 2],
-      autobids: 0,
-      conferenceChampionsReceiveTopSeeds: false,
-      games: { championship: 3 },
+      games: { natty: 3 },
     },
     conferenceChampions: [{
       conferenceName: 'Test Conference',

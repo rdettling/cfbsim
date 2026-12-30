@@ -12,7 +12,8 @@ acceptance contracts.
 | Surface | Authority | Runtime path | Mutation rule |
 | --- | --- | --- | --- |
 | Simulation tuning | `src/domain/sim/tuning.json` | Imported as `SIM_TUNING` by simulation modules | Deliberate tracked model change only |
-| Next-season settings | `NextSeasonConfiguration` on `LeagueState` | Historical resolution and offseason commands | Stage-gated command in `realignment` |
+| Active season settings | `LeagueState.seasonSettings` | Schedule, standings, playoff, and league views | New League and realignment advancement |
+| Next-season draft | `LeagueState.nextSeason` | Historical resolution and offseason commands | Stage-gated command in `realignment` |
 | Recruiting and AI rules | `src/domain/recruiting/config.ts` | Pure recruiting engine and AI planners | Deliberate tracked product or balance change |
 | Roster shape | `src/domain/rosterConfig.ts` | Bootstrap, recruiting, cuts, and starter selection | Deliberate tracked product change |
 | Team-rating formula | `src/domain/rosterRatings.ts` | Bootstrap, program entry, annual finalization, odds, rankings, and game resolution | Deliberate tracked balance change |
@@ -59,17 +60,17 @@ denominators, accepted values, hard gates, and benchmark refresh behavior.
 
 ### League topology
 
-`DEFAULT_NEXT_SEASON_CONFIGURATION` initializes the fully required persisted
-settings. The stage-gated update command accepts current user choices only in
-`realignment`. Preview and advancement share the historical resolver for
-`currentYear + 1`, and advancement verifies that the persisted settings still
-match those used for calculation.
+New League initializes the active settings and draft together. The stage-gated
+update command edits the draft in `realignment`. Preview and advancement share
+the historical resolver for `currentYear + 1`. The advancement transaction
+verifies the draft used for planning before activating the resolved season
+settings.
 
-Supported postseason topology is 2, 4, or 12 teams. Twelve-team settings may
-configure automatic bids and conference-champion top seeds; smaller formats
-normalize those fields off. Historical source resolution may use the closest
-bundled year when no exact year exists; that is current product behavior, not a
-schema fallback.
+Supported fields contain 2, 4, 12, or 24 teams. The 12- and 24-team formats
+both support custom champion bids and priority seeds. The 24-team format also
+offers official CFP selection, which checks for the required conferences and
+uses the CFP scheduling standards. The year file supplies the historical
+default. Historical source resolution may use the closest bundled year.
 
 [Season State Machine](../architecture/season-state-machine.md) owns transition
 guards, and [Rankings, Playoff, and Awards](../systems/rankings-playoff-and-awards.md)
@@ -107,7 +108,7 @@ tracked JSON is a model or data change requiring review of the resulting diff.
 | One bounded tuning value | Medium | Targeted tests, typecheck, and relevant seeded audit |
 | Cross-surface simulation tuning | High | Full simulation audit and stability review |
 | Recruiting or roster balance | High | Recruiting evaluation and lifecycle scenarios |
-| League/postseason topology | High | Lifecycle and 2/4/12 postseason scenarios |
+| League/postseason topology | High | Lifecycle and 2/4/12/24 postseason scenarios |
 | Persisted schema | High | Exact validators, repository tests, destructive epoch bump |
 | Canonical or generated data | Medium–High | Static-data build/check and affected domain tests |
 

@@ -45,6 +45,7 @@ const POSTSEASON_PRIORITY: Record<ArchivedPostseasonGameType, number> = {
   national_championship: 6,
   playoff_semifinal: 5,
   playoff_quarterfinal: 4,
+  playoff_second_round: 3,
   playoff_first_round: 3,
   conference_championship: 2,
   bowl: 1,
@@ -109,7 +110,7 @@ export const buildTeamAccomplishments = (
 ): MemoryAccomplishment[] => {
   const results: MemoryAccomplishment[] = [];
   const championship = gamesById.get(
-    memory.postseason.playoff.games.championship,
+    memory.postseason.playoff.games.natty,
   );
   if (championship && includesTeam(championship, teamId)) {
     results.push(

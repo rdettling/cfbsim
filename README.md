@@ -13,7 +13,7 @@ how your version of college football changes over time.
 Start in any season from 2000 through 2026 and take control of one of the
 programs active in that season. You can use that era's conference alignment and
 postseason format or reshape the sport with custom conferences and a 2-, 4-,
-or 12-team playoff.
+12-, or 24-team playoff.
 
 Once the season begins, you decide how quickly and closely to follow the action.
 Simulate an entire week, select a game to watch, or step through a live game by

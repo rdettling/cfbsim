@@ -57,7 +57,9 @@ uses `advanceWeeks` once the season is active.
   edits are guarded by Set Starters, and schedule edits are guarded by
   Non-Conference Scheduling. `initializeSeason` atomically locks the lineup
   and persists season simulation data.
-- Realignment commits guard the exact persisted next-season configuration.
+- Realignment edits write the next-season draft. Advancement guards the exact
+  draft used for planning and commits the resolved active settings, new year,
+  and cleared postseason state together.
 - Progression and recruiting initialization are one transaction: player
   progression (including redshirts), recruiting generation, and the stage update commit together.
 - Recruiting Summary to Roster Cuts requires a finalized same-year round-six

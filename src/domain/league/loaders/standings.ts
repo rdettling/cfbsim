@@ -52,7 +52,10 @@ export const loadStandings = async (conferenceName: string) => {
   });
 
   let championship = null;
-  if (conference) {
+  const standingsChampion = league.seasonSettings.playoff.teams === 24 && conference?.finalStandings
+    ? standings[0]?.team ?? null
+    : null;
+  if (conference && league.seasonSettings.playoff.teams !== 24) {
     const champion = resolveConferenceChampion({ conference, standings, games });
     const projectedTeamA = standings[0]?.team;
     const projectedTeamB = standings[1]?.team;
@@ -100,11 +103,12 @@ export const loadStandings = async (conferenceName: string) => {
 
   return {
     info: league.info,
-    playoffTeams: league.settings.playoffTeams,
+    playoffTeams: league.seasonSettings.playoff.teams,
     team: league.teams.find(entry => entry.name === league.info.team) ?? league.teams[0],
     conference: conference?.confName ?? 'Independent',
     teams: rankedTeams,
     championship,
+    standingsChampion,
     conferences: league.conferences,
   };
 };

@@ -96,7 +96,7 @@ describe('commitOffseasonTransition', () => {
     await seedLeague(source);
     const db = await getDb();
     const changed = structuredClone(source);
-    changed.settings.conferencePolicy = 'current';
+    changed.nextSeason.conferencePolicy = 'current';
     await db.put('league', { key: 'current', value: changed });
 
     const destination = structuredClone(source);
@@ -106,7 +106,7 @@ describe('commitOffseasonTransition', () => {
     await expect(
       commitOffseasonTransition({
         expectedStage: 'realignment',
-        expectedSettings: source.settings,
+        expectedNextSeason: source.nextSeason,
         league: destination,
       }),
     ).rejects.toBeInstanceOf(OffseasonConfigurationConflictError);
@@ -117,7 +117,7 @@ describe('commitOffseasonTransition', () => {
       currentYear: 2025,
     });
     expect(
-      (persisted?.value as LeagueState).settings.conferencePolicy,
+      (persisted?.value as LeagueState).nextSeason.conferencePolicy,
     ).toBe('current');
   });
 
@@ -150,7 +150,7 @@ describe('commitOffseasonTransition', () => {
 
     await commitOffseasonTransition({
       expectedStage: 'realignment',
-      expectedSettings: source.settings,
+      expectedNextSeason: source.nextSeason,
       league: destination,
       players: [player],
       playerOrigins: [origin],
@@ -187,7 +187,7 @@ describe('commitOffseasonTransition', () => {
 
     await expect(commitOffseasonTransition({
       expectedStage: 'realignment',
-      expectedSettings: source.settings,
+      expectedNextSeason: source.nextSeason,
       league: destination,
       players: [player],
       playerOrigins: [{
@@ -248,11 +248,9 @@ describe('commitOffseasonTransition', () => {
       ],
       postseason: {
         playoff: {
-          format: 2,
+          configuration: { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
           seeds: [1, 2],
-          autobids: 0,
-          conferenceChampionsReceiveTopSeeds: false,
-          games: { championship: 3 },
+          games: { natty: 3 },
         },
         conferenceChampions: [],
         bowls: [],

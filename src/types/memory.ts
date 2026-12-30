@@ -1,48 +1,19 @@
 import type { GameLogRecord } from './db';
 import type { TeamAggregateTotals } from './stats';
 
-interface SeasonPlayoffArchiveBase {
-  seeds: number[];
-  autobids: number;
-  conferenceChampionsReceiveTopSeeds: boolean;
-}
+import type { PlayoffConfiguration } from './domain';
+import type { PlayoffGameSlot } from './league';
 
-export type SeasonPlayoffArchive =
-  | SeasonPlayoffArchiveBase & {
-      format: 2;
-      games: {
-        championship: number;
-      };
-    }
-  | SeasonPlayoffArchiveBase & {
-      format: 4;
-      games: {
-        leftSemifinal: number;
-        rightSemifinal: number;
-        championship: number;
-      };
-    }
-  | SeasonPlayoffArchiveBase & {
-      format: 12;
-      games: {
-        leftFirstRound1: number;
-        leftFirstRound2: number;
-        rightFirstRound1: number;
-        rightFirstRound2: number;
-        leftQuarterfinal1: number;
-        leftQuarterfinal2: number;
-        rightQuarterfinal1: number;
-        rightQuarterfinal2: number;
-        leftSemifinal: number;
-        rightSemifinal: number;
-        championship: number;
-      };
-    };
+export interface SeasonPlayoffArchive {
+  configuration: PlayoffConfiguration;
+  seeds: number[];
+  games: { natty: number } & Partial<Record<PlayoffGameSlot, number>>;
+}
 
 export interface SeasonConferenceChampion {
   conferenceName: string;
   teamId: number;
-  championshipGameId: number;
+  championshipGameId: number | null;
 }
 
 export interface SeasonBowlArchive {

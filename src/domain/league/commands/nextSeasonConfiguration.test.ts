@@ -4,7 +4,7 @@ import { getDb } from '../../../db/db';
 import { buildTestLeague } from '../../../test/fixtures';
 import type { LeagueState } from '../../../types/league';
 import {
-  normalizeNextSeasonConfiguration,
+  validateNextSeasonConfiguration,
   updateNextSeasonConfiguration,
 } from './nextSeasonConfiguration';
 
@@ -25,21 +25,15 @@ describe('next-season configuration', () => {
   });
 
   it.each([2, 4] as const)(
-    'normalizes the %s-team playoff format',
+    'rejects champion bids for the %s-team playoff format',
     playoffTeams => {
-      expect(
-        normalizeNextSeasonConfiguration({
+      expect(() =>
+        validateNextSeasonConfiguration({
           conferencePolicy: 'current',
           postseasonPolicy: 'custom',
-          playoffTeams,
-          playoffAutobids: 8,
-          conferenceChampionsReceiveTopSeeds: true,
+          playoff: { teams: playoffTeams, selection: { type: 'conference-champions', autobids: 8 }, seeding: { type: 'champions-first', count: 4 } },
         }),
-      ).toMatchObject({
-        playoffTeams,
-        playoffAutobids: 0,
-        conferenceChampionsReceiveTopSeeds: false,
-      });
+      ).toThrow('selection rule is invalid');
     },
   );
 
@@ -48,39 +42,50 @@ describe('next-season configuration', () => {
       updateNextSeasonConfiguration({
         conferencePolicy: 'current',
         postseasonPolicy: 'custom',
-        playoffTeams: 4,
+        playoff: { teams: 4, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
       }),
     ).resolves.toMatchObject({
       conferencePolicy: 'current',
       postseasonPolicy: 'custom',
-      playoffTeams: 4,
-      playoffAutobids: 0,
-      conferenceChampionsReceiveTopSeeds: false,
+      playoff: { teams: 4, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
     });
 
     const db = await getDb();
     const persisted = await db.get('league', 'current');
-    expect((persisted?.value as LeagueState).settings).toMatchObject({
+    expect((persisted?.value as LeagueState).nextSeason).toMatchObject({
       conferencePolicy: 'current',
       postseasonPolicy: 'custom',
-      playoffTeams: 4,
-      playoffAutobids: 0,
-      conferenceChampionsReceiveTopSeeds: false,
+      playoff: { teams: 4, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
     });
   });
 
   it('serializes simultaneous partial updates without losing unrelated fields', async () => {
     await Promise.all([
       updateNextSeasonConfiguration({ conferencePolicy: 'current' }),
-      updateNextSeasonConfiguration({ postseasonPolicy: 'custom' }),
+      updateNextSeasonConfiguration({ postseasonPolicy: 'custom', playoff: { teams: 12, selection: { type: 'at-large' }, seeding: { type: 'straight' } } }),
     ]);
 
     const db = await getDb();
     const persisted = await db.get('league', 'current');
-    expect((persisted?.value as LeagueState).settings).toMatchObject({
+    expect((persisted?.value as LeagueState).nextSeason).toMatchObject({
       conferencePolicy: 'current',
       postseasonPolicy: 'custom',
     });
+  });
+
+  it('persists a custom 24-team rule set with independent bid and priority counts', async () => {
+    const playoff = {
+      teams: 24,
+      selection: { type: 'conference-champions', autobids: 6 },
+      seeding: { type: 'champions-first', count: 4 },
+    } as const;
+    await expect(updateNextSeasonConfiguration({
+      postseasonPolicy: 'custom',
+      playoff,
+    })).resolves.toMatchObject({ playoff });
+    const db = await getDb();
+    const persisted = await db.get('league', 'current');
+    expect((persisted?.value as LeagueState).nextSeason.playoff).toEqual(playoff);
   });
 
   it('rejects invalid input and off-stage updates without persistence', async () => {
@@ -89,10 +94,9 @@ describe('next-season configuration', () => {
 
     await expect(
       updateNextSeasonConfiguration({
-        playoffTeams: 12,
-        playoffAutobids: 11,
+        playoff: { teams: 12, selection: { type: 'conference-champions', autobids: 11 }, seeding: { type: 'straight' } },
       }),
-    ).rejects.toThrow('between 0 and 10');
+    ).rejects.toThrow('between 1 and 10');
     expect(await db.get('league', 'current')).toEqual(before);
 
     await seedLeague(buildTestLeague('summary'));

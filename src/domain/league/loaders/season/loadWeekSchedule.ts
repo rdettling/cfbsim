@@ -37,7 +37,7 @@ export const loadWeekSchedule = async (week: number) => {
 
   return {
     info: league.info,
-    playoffTeams: league.settings.playoffTeams,
+    playoffTeams: league.seasonSettings.playoff.teams,
     team: getUserTeam(league),
     games: weekGames,
     conferences: league.conferences,

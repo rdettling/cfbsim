@@ -26,8 +26,8 @@ const makeDataRoot = async (years = [2025]) => {
       year,
       playoff: {
         teams: 12,
-        conf_champ_autobids: 5,
-        conf_champ_top_4: true,
+        selection: { type: 'at-large' },
+        seeding: { type: 'straight' },
       },
       conferences: {
         Test: { games: 12, teams },

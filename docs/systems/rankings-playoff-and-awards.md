@@ -52,18 +52,18 @@ as season weeks advance.
   game only its winner is the actual champion.
 - Final playoff selection publishes one `playoff_field` rankings item in the
   same transaction as the selected seeds, league state, and first playoff
-  games for every supported field size. Final selection waits for an actual
-  winner from every conference championship, while projection views may use
-  projected champions.
+  games for every supported field size. Final selection uses conference
+  championship winners or frozen standings champions according to format.
+  Early views may use projected champions.
 - `finalizeCompletedSeasonIfReady(...)` applies final postseason ranking normalization and atomically persists completed-season artifacts with the `summary` stage when a national-championship winner exists.
 
 3. **Playoff presentation path**
 - Route-specific postseason loaders compose the bracket, résumé comparison,
   and single current bowl slate from shared selection context.
-- Twelve-team leagues expose the dedicated bracket. Two- and four-team leagues
-  fold their projected and scheduled playoff matchups into Bowl Games instead;
-  their postseason navigation starts with Bowl Games, followed by Resume
-  Comparison.
+- The live bracket and League History share a round projection from the
+  same bracket definition used for game creation and archive validation.
+- Twelve- and 24-team leagues expose the live bracket. Two- and four-team
+  leagues show their playoff matchups in Bowl Games.
 - Playoff bracket matchups show the point spread beside only the favorite.
 - Projected and scheduled bowl matchups show the neutral-site or persisted point
   spread beside only the favorite; completed bowls show final scores instead.
@@ -158,6 +158,22 @@ flowchart TD
   - Conference champions autobid logic and top-4 champion-bye option alter seed order materially.
   - First-round games are played on campus with seeds 5–8 hosting seeds 12–9;
     quarterfinals, semifinals, and the national championship use neutral sites.
+- **Custom 12- and 24-team selection**:
+  - At-large selection takes the highest-ranked teams. Conference-champion
+    selection takes the configured number of highest-ranked conference
+    champions and fills the rest from the national ranking.
+  - Straight seeding orders the selected field by national ranking. Champion
+    priority assigns the configured number of top seeds to the highest-ranked
+    automatically qualified conference champions. Four teams receive byes in
+    a 12-team field and eight in a 24-team field.
+- **24-team CFP ordering**:
+  - The ACC, Big Ten, Big 12, and SEC standings champions and the highest-ranked
+    Group of Six team qualify automatically. The 19 highest-ranked remaining
+    teams complete the field. The historical 2027 configuration uses straight seeding.
+  - Seeds 1–8 skip the opening round and host the second round. Seeds 9–16
+    host the first round. Six CFP bowls host the quarterfinals and semifinals.
+  - The same bracket definition drives game creation, winner advancement,
+    playoff length, and archive validation.
 - **Postseason idempotence**:
   - Round creators exit when round IDs already populated, preventing duplicate bracket creation.
 - **Awards from logs, not roster ratings alone**:
@@ -171,9 +187,9 @@ flowchart TD
 - Ranking and record updates depend on completed game outcomes; unplayed games are excluded.
 - Poll Scores are finite and remain on the inclusive `0–100` scale.
 - Postseason creation uses persistent playoff ID fields; bracket state is durable across reloads.
-- Every non-independent conference stages exactly one championship between its
-  frozen top two teams, created only after the regular season and Week 14 poll
-  are complete.
+- Final conference standings freeze after the regular season and Week 14 poll
+  are complete. In the 24-team format the first-place team is champion. Other
+  formats schedule a championship between the frozen top two teams.
 - Awards only include completed regular-season and conference-championship games from the current year.
 - Final postseason ranking pass preserves model scores while ensuring
   champion/runner-up placement.
@@ -181,8 +197,8 @@ flowchart TD
 ## Incomplete-State Handling
 
 - Playoff projections label each conference leader or first-seeded title-game
-  participant as projected. Final playoff fields remain unset until every
-  title game has an actual winner.
+  participant as projected. Selection uses frozen standings champions in the
+  24-team CFP and title-game winners in the other formats.
 - If postseason round prerequisites are incomplete, next round creation is deferred.
 - If natty does not resolve, stage remains non-summary and summary-specific outputs are withheld.
 - Award pages can show empty/fewer outputs early when insufficient games/logs exist.
@@ -201,7 +217,7 @@ flowchart TD
 - `src/domain/league/utils/standings.ts`
   - authoritative conference ordering, final snapshot, and champion resolution
 - `src/domain/league/postseason.ts`
-  - postseason week constants and `lastWeek` mapping by playoff size
+  - postseason week constants and the bracket definition by playoff size
 - `src/domain/league/loaders/postseason/`
   - route-specific bracket, résumé, and bowl view composition
 - `src/domain/league/utils/bowlSelection.ts`

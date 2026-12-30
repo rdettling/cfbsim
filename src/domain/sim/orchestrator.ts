@@ -78,7 +78,7 @@ export const completeRankingsForWeek = (
   const updates = updateRankings(
     league.info,
     league.teams,
-    league.settings,
+    league.seasonSettings.playoff.teams,
     buildPerformanceIndexMap(
       league.teams,
       games.filter(game => game.year === league.info.currentYear),

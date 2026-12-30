@@ -216,7 +216,7 @@ const storyTemplates = (
 }));
 
 const regular = (group: string, requirements: readonly StoryTemplateRequirement[], variants: readonly Variant[]) =>
-  storyTemplates(group, ['regular_season'], requirements, variants);
+  storyTemplates(group, ['regular_season', 'postseason_rivalry'], requirements, variants);
 const title = (group: string, requirements: readonly StoryTemplateRequirement[], variants: readonly Variant[]) =>
   storyTemplates(group, ['national_championship', 'conference_championship'], requirements, variants);
 const national = (group: string, requirements: readonly StoryTemplateRequirement[], variants: readonly Variant[]) =>
@@ -224,7 +224,7 @@ const national = (group: string, requirements: readonly StoryTemplateRequirement
 const conference = (group: string, requirements: readonly StoryTemplateRequirement[], variants: readonly Variant[]) =>
   storyTemplates(group, ['conference_championship'], requirements, variants);
 const playoff = (group: string, requirements: readonly StoryTemplateRequirement[], variants: readonly Variant[]) =>
-  storyTemplates(group, ['playoff_first_round', 'playoff_quarterfinal', 'playoff_semifinal'], requirements, variants);
+  storyTemplates(group, ['playoff_first_round', 'playoff_second_round', 'playoff_quarterfinal', 'playoff_semifinal'], requirements, variants);
 const bowl = (group: string, requirements: readonly StoryTemplateRequirement[], variants: readonly Variant[]) =>
   storyTemplates(group, ['bowl'], requirements, variants);
 

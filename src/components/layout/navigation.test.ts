@@ -86,7 +86,7 @@ describe('application navigation', () => {
       team: seasonLeague.teams[0],
       info: seasonLeague.info,
       conferences: seasonLeague.conferences,
-      playoffTeams: seasonLeague.settings.playoffTeams,
+      playoffTeams: seasonLeague.seasonSettings.playoff.teams,
     });
     expect(season.kind).toBe('season');
 
@@ -96,7 +96,7 @@ describe('application navigation', () => {
       team: summaryLeague.teams[0],
       info: summaryLeague.info,
       conferences: summaryLeague.conferences,
-      playoffTeams: summaryLeague.settings.playoffTeams,
+      playoffTeams: summaryLeague.seasonSettings.playoff.teams,
     });
     expect(offseason).toMatchObject({
       kind: 'offseason',
@@ -110,7 +110,7 @@ describe('application navigation', () => {
       team: nextLeague.teams[0],
       info: nextLeague.info,
       conferences: nextLeague.conferences,
-      playoffTeams: nextLeague.settings.playoffTeams,
+      playoffTeams: nextLeague.seasonSettings.playoff.teams,
     });
     expect(preseason).toEqual({
       kind: 'preseason',
@@ -151,7 +151,7 @@ describe('application navigation', () => {
       team: league.teams[0],
       info: league.info,
       conferences: league.conferences,
-      playoffTeams: league.settings.playoffTeams,
+      playoffTeams: league.seasonSettings.playoff.teams,
     });
 
     expect(navigation.entries[0]).toEqual({
@@ -167,7 +167,7 @@ describe('application navigation', () => {
       team: league.teams[0],
       info: league.info,
       conferences: league.conferences,
-      playoffTeams: league.settings.playoffTeams,
+      playoffTeams: league.seasonSettings.playoff.teams,
     });
 
     expect(navigation.entries.map(entry =>
@@ -212,7 +212,7 @@ describe('application navigation', () => {
       team: league.teams[0],
       info: league.info,
       conferences: league.conferences,
-      playoffTeams: league.settings.playoffTeams,
+      playoffTeams: league.seasonSettings.playoff.teams,
     });
     const leagueGroup = navigation.entries.find(
       (entry): entry is NavigationGroup => entry.type === 'group' && entry.id === 'league'
@@ -252,7 +252,7 @@ describe('application navigation', () => {
       team: league.teams[0],
       info: league.info,
       conferences: league.conferences,
-      playoffTeams: league.settings.playoffTeams,
+      playoffTeams: league.seasonSettings.playoff.teams,
     });
     const postseason = navigation.entries.find(
       (entry): entry is NavigationGroup => entry.type === 'group' && entry.id === 'postseason'
@@ -268,7 +268,7 @@ describe('application navigation', () => {
 
   it.each([2, 4] as const)('removes the bracket destination for a %i-team playoff', format => {
     const league = buildTestLeague('season');
-    league.settings.playoffTeams = format;
+    league.seasonSettings.playoff.teams = format;
 
     const navigation = buildNavigationModel({
       team: league.teams[0],
@@ -292,7 +292,7 @@ describe('application navigation', () => {
       team: league.teams[0],
       info: league.info,
       conferences: league.conferences,
-      playoffTeams: league.settings.playoffTeams,
+      playoffTeams: league.seasonSettings.playoff.teams,
     });
     const teamGroup = navigation.entries.find(
       (entry): entry is NavigationGroup => entry.type === 'group' && entry.id === 'team'
@@ -308,7 +308,7 @@ describe('application navigation', () => {
       team: league.teams[0],
       info: league.info,
       conferences: league.conferences,
-      playoffTeams: league.settings.playoffTeams,
+      playoffTeams: league.seasonSettings.playoff.teams,
     });
     const team = navigation.entries.find(
       (entry): entry is NavigationGroup => entry.type === 'group' && entry.id === 'team'
@@ -334,7 +334,7 @@ describe('application navigation', () => {
       team: viewedTeam,
       info: league.info,
       conferences: league.conferences,
-      playoffTeams: league.settings.playoffTeams,
+      playoffTeams: league.seasonSettings.playoff.teams,
     };
 
     const teamPageName = getTeamContextName(data, '/Georgia/stats');

@@ -87,7 +87,7 @@ export const buildPlayoffFieldAuditEntry = ({
 }: {
   auditId: string;
   rootSeed: number;
-  size: 2 | 4 | 12;
+  size: 2 | 4 | 12 | 24;
   teamsById: Map<number, Team>;
 }): RankingNewsAuditEntry => {
   const selectedTeamIds = [...teamsById.values()]
@@ -149,7 +149,7 @@ export const evaluateRankingNewsAudit = (
       entry.item.featuredTeamIds.length !== new Set(entry.item.featuredTeamIds).size
     ) fail('invalid_ranking_trace', entry.auditId);
     if (entry.item.primaryAngle === 'playoff_field') {
-      if (![2, 4, 12].includes(entry.item.featuredTeamIds.length) || entry.item.week !== 15) {
+      if (![2, 4, 12, 24].includes(entry.item.featuredTeamIds.length) || entry.item.week !== 15) {
         fail('invalid_playoff_field_story', entry.auditId);
       }
     } else {

@@ -1,7 +1,8 @@
+import { describePlayoffRules } from '../../components/postseason/PlayoffRulesEditor';
 import { Box, Divider, Stack, Typography } from '@mui/material';
 import { ConferenceMove } from '../../components/team/ConferenceMove';
 import { TeamLogo } from '../../components/team/TeamLogo';
-import type { ConferenceChange, PlayoffTeamCount } from '../../types/domain';
+import type { ConferenceChange, PlayoffConfiguration } from '../../types/domain';
 import type { AlignmentMode } from './types';
 
 export const NewLeagueSummary = ({
@@ -12,9 +13,7 @@ export const NewLeagueSummary = ({
   alignmentMode,
   moves,
   manualTargets,
-  playoffTeams,
-  playoffAutobids,
-  topSeeds,
+  playoff,
 }: {
   selectedYear: string;
   selectedTeam: string | null;
@@ -23,9 +22,7 @@ export const NewLeagueSummary = ({
   alignmentMode: AlignmentMode;
   moves: ConferenceChange[];
   manualTargets: Array<{ name: string; games: number }>;
-  playoffTeams: PlayoffTeamCount;
-  playoffAutobids: number;
-  topSeeds: boolean;
+  playoff: PlayoffConfiguration;
 }) => (
   <Stack spacing={1.5} divider={<Divider flexItem />}>
     <Box>
@@ -51,11 +48,9 @@ export const NewLeagueSummary = ({
 
     <Box>
       <Typography component="h3" variant="subtitle2">Postseason</Typography>
-      <Typography variant="body2">{playoffTeams}-team playoff</Typography>
+      <Typography variant="body2">{playoff.teams}-team playoff</Typography>
       <Typography variant="body2" color="text.secondary">
-        {playoffTeams === 12
-          ? `${playoffAutobids} automatic ${playoffAutobids === 1 ? 'bid' : 'bids'}${topSeeds ? ' · top four seeds to champions' : ''}`
-          : 'At-large selection'}
+        {describePlayoffRules(playoff)}
       </Typography>
     </Box>
 

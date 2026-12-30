@@ -133,7 +133,7 @@ const addDynastyHonors = (
 
     const championship = requireCompletedGame(
       gamesById,
-      playoff.games.championship,
+      playoff.games.natty,
       memory,
     );
     honors(championship.winnerId!, memory).nationalTitles += 1;

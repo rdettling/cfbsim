@@ -118,7 +118,7 @@ describe('database startup lifecycle', () => {
   it('deletes the database when the current league is malformed', async () => {
     const db = await getDb();
     const malformed = buildTestLeague('season');
-    delete (malformed as Partial<LeagueState>).settings;
+    delete (malformed as Partial<LeagueState>).seasonSettings;
     await db.put('league', { key: 'current', value: malformed });
     await db.put('players', buildTestPlayer());
     await db.put('baseData', { key: 'marker', value: 'discarded' });

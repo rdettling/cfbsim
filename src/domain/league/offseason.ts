@@ -1,7 +1,6 @@
-import type { LeagueState } from '../../types/league';
+import { NextSeasonConfigurationError, type LeagueState } from '../../types/league';
 import type {
   Conference,
-  PlayoffTeamCount,
   Team,
 } from '../../types/domain';
 import type { SeasonData, TeamsData, ConferencesData } from '../../types/baseData';
@@ -12,6 +11,9 @@ import {
   getTeamsData,
 } from '../../db/baseData';
 import { getLastWeekByPlayoffTeams } from './postseason';
+import { planLeagueSchedule } from './seasonInitialization';
+import { VALIDATION_SCHEDULE_SEED } from '../schedule/constants';
+import { getPlayoffAlignmentIssue } from './utils/playoffConfiguration';
 import { calculateStartingPrestiges } from './prestige';
 import {
   resolveHistoricalData,
@@ -25,7 +27,7 @@ const applyRealignment = (
   conferencesData: ConferencesData,
   startingPrestiges: Readonly<Record<string, number>>,
 ) => {
-  if (league.settings.conferencePolicy === 'current') return [];
+  if (league.seasonSettings.conferencePolicy === 'current') return [];
 
   const teamsByName = new Map(league.teams.map(team => [team.name, team]));
   const conferencesByName = new Map(league.conferences.map(conf => [conf.confName, conf]));
@@ -187,33 +189,6 @@ const applyRealignment = (
   return addedTeams;
 };
 
-const refreshPlayoffFormat = (league: LeagueState, yearData: SeasonData, updateFormat: boolean) => {
-  if (updateFormat) {
-    const playoffConfig = yearData.playoff;
-    const historicalTeams = playoffConfig.teams;
-    const nextTeams: PlayoffTeamCount =
-      historicalTeams === 2 ||
-      historicalTeams === 4 ||
-      historicalTeams === 12
-        ? historicalTeams
-        : league.settings.playoffTeams;
-    let nextAutobids = playoffConfig.conf_champ_autobids;
-    let nextTop4 = playoffConfig.conf_champ_top_4;
-
-    if (nextTeams === 2 || nextTeams === 4) {
-      nextAutobids = 0;
-      nextTop4 = false;
-    }
-
-    league.settings.playoffTeams = nextTeams;
-    league.settings.playoffAutobids = nextAutobids;
-    league.settings.conferenceChampionsReceiveTopSeeds = nextTop4;
-  }
-
-  league.info.lastWeek = getLastWeekByPlayoffTeams(league.settings.playoffTeams);
-  league.playoff = { seeds: [] };
-};
-
 export const applyRealignmentAndPlayoff = async (
   league: LeagueState,
   historicalData?: ResolvedHistoricalData,
@@ -223,6 +198,9 @@ export const applyRealignmentAndPlayoff = async (
     historicalData ??
     (await resolveHistoricalData(targetYear, league.info.startYear));
 
+  const { conferencePolicy, postseasonPolicy, playoff: customPlayoff } = league.nextSeason;
+  const playoff = postseasonPolicy === 'historical' ? resolved.yearData.playoff : customPlayoff;
+  league.seasonSettings = { conferencePolicy, playoff: structuredClone(playoff) };
   league.info.currentYear = targetYear;
   league.info.currentWeek = 1;
 
@@ -260,7 +238,21 @@ export const applyRealignmentAndPlayoff = async (
     conference.finalStandings = null;
   });
 
-  const updateFormat = league.settings.postseasonPolicy === 'historical';
-  refreshPlayoffFormat(league, typedYearData, updateFormat);
+  const issue = getPlayoffAlignmentIssue(playoff, league.teams);
+  if (issue) throw new NextSeasonConfigurationError(issue);
+  league.info.lastWeek = getLastWeekByPlayoffTeams(playoff.teams);
+  league.playoff = { seeds: [] };
+  league.resumeSnapshot = null;
+  league.nextSeason = { conferencePolicy, postseasonPolicy, playoff };
+
+  if (playoff.teams === 24) {
+    try {
+      await planLeagueSchedule(structuredClone(league), [], VALIDATION_SCHEDULE_SEED);
+    } catch (error) {
+      throw new NextSeasonConfigurationError(
+        error instanceof Error ? error.message : 'This alignment cannot produce a 24-team CFP schedule.',
+      );
+    }
+  }
   return addedTeams;
 };

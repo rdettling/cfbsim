@@ -1,22 +1,22 @@
 import {
   clearBaseDataCache,
-  getSeasonData,
   getSeasonIndex,
 } from '../../../db/baseData';
 import { commitNewLeague } from '../../../db/newLeagueRepo';
-import type { Info, PlayoffTeamCount } from '../../../types/domain';
+import type { Info, SeasonSettings } from '../../../types/domain';
 import type {
   LeagueState,
   StartNewLeagueInput,
 } from '../../../types/league';
 import {
-  DEFAULT_NEXT_SEASON_CONFIGURATION,
   NewLeagueConfigurationError,
 } from '../../../types/league';
 import { buildTeamsAndConferences } from '../../baseData';
 import { prepareInitialRosters } from '../../rosterBootstrap';
 import { buildInitialRosterOrigins } from '../../playerOrigins';
 import { getLastWeekByPlayoffTeams } from '../postseason';
+import { getCfpScheduleOptions } from '../utils/cfpQualification';
+import { getPlayoffAlignmentIssue, getPlayoffConfigurationIssue } from '../utils/playoffConfiguration';
 import { initializeNonConScheduling } from '../seasonReset';
 import {
   applyResolvedConferenceAlignment,
@@ -30,9 +30,6 @@ import { VALIDATION_SCHEDULE_SEED } from '../../schedule/constants';
 import {
   buildAcceptedRivalryGames,
 } from '../../rivalryScheduling';
-
-const isPlayoffTeamCount = (value: number): value is PlayoffTeamCount =>
-  value === 2 || value === 4 || value === 12;
 
 const validateBasicInput = (input: StartNewLeagueInput) => {
   if (!input.year.trim()) {
@@ -49,11 +46,8 @@ const validateBasicInput = (input: StartNewLeagueInput) => {
       'Choose era-accurate or custom conference alignment.',
     );
   }
-  if (!isPlayoffTeamCount(input.playoff.teams)) {
-    throw new NewLeagueConfigurationError(
-      'The playoff must contain 2, 4, or 12 teams.',
-    );
-  }
+  const issue = getPlayoffConfigurationIssue(input.playoff);
+  if (issue) throw new NewLeagueConfigurationError(issue);
 };
 
 export const startNewLeague = async (
@@ -70,11 +64,7 @@ export const startNewLeague = async (
   }
 
   const year = input.year;
-  const [yearData, teamsAndConferences] = await Promise.all([
-    getSeasonData(year),
-    buildTeamsAndConferences(year),
-  ]);
-  const { teams, conferences } = teamsAndConferences;
+  const { teams, conferences } = await buildTeamsAndConferences(year);
   if (input.conferenceSetup.mode === 'custom') {
     const resolved = resolveConferencePlan(
       teams,
@@ -98,59 +88,9 @@ export const startNewLeague = async (
     throw new NewLeagueConfigurationError(`The ${year} season is invalid.`);
   }
 
-  const yearPlayoff = yearData.playoff;
-  const resolvedPlayoffTeams = input.playoff.teams;
-  const resolvedPlayoffAutobids = resolvedPlayoffTeams === 12
-    ? input.playoff.autobids ?? yearPlayoff.conf_champ_autobids
-    : undefined;
-  const resolvedPlayoffTop4 = resolvedPlayoffTeams === 12
-    ? input.playoff.conferenceChampionsReceiveTopSeeds ??
-      yearPlayoff.conf_champ_top_4
-    : false;
-
-  if (resolvedPlayoffTeams === 12) {
-    if (
-      resolvedPlayoffAutobids === undefined ||
-      !Number.isInteger(resolvedPlayoffAutobids) ||
-      resolvedPlayoffAutobids < 0 ||
-      resolvedPlayoffAutobids > 10
-    ) {
-      throw new NewLeagueConfigurationError(
-        'A 12-team playoff must use between 0 and 10 automatic bids.',
-      );
-    }
-    if (resolvedPlayoffTop4 && resolvedPlayoffAutobids < 4) {
-      throw new NewLeagueConfigurationError(
-        'Top-four conference champion seeding requires at least four automatic bids.',
-      );
-    }
-    const eligibleConferences = conferences.filter(
-      conference =>
-        conference.confName !== 'Independent' &&
-        conference.teams.length >= 2,
-    ).length;
-    if (
-      input.conferenceSetup.mode === 'custom' &&
-      resolvedPlayoffAutobids > eligibleConferences
-    ) {
-      throw new NewLeagueConfigurationError(
-        `Automatic bids cannot exceed the ${eligibleConferences} eligible conferences.`,
-      );
-    }
-    if (
-      input.conferenceSetup.mode === 'custom' &&
-      resolvedPlayoffTop4 &&
-      eligibleConferences < 4
-    ) {
-      throw new NewLeagueConfigurationError(
-        'Top-four conference champion seeding requires at least four eligible conferences.',
-      );
-    }
-  }
-
-  const normalizedPlayoffAutobids =
-    resolvedPlayoffTeams === 12 ? resolvedPlayoffAutobids : undefined;
-  const normalizedPlayoffTop4 = resolvedPlayoffTeams === 12 ? resolvedPlayoffTop4 : false;
+  const { playoff } = input;
+  const alignmentIssue = getPlayoffAlignmentIssue(playoff, teams);
+  if (alignmentIssue) throw new NewLeagueConfigurationError(alignmentIssue);
 
   const info: Info = {
     currentWeek: 1,
@@ -159,7 +99,12 @@ export const startNewLeague = async (
     startYear,
     stage: 'set_starters',
     team: userTeam.name,
-    lastWeek: getLastWeekByPlayoffTeams(resolvedPlayoffTeams),
+    lastWeek: getLastWeekByPlayoffTeams(playoff.teams),
+  };
+
+  const seasonSettings: SeasonSettings = {
+    conferencePolicy: input.conferenceSetup.mode === 'custom' ? 'current' : 'historical',
+    playoff,
   };
 
   const league: LeagueState = {
@@ -172,14 +117,8 @@ export const startNewLeague = async (
     lineupOrder: {},
     scheduleBuilt: false,
     simInitialized: false,
-    settings: {
-      ...DEFAULT_NEXT_SEASON_CONFIGURATION,
-      conferencePolicy:
-        input.conferenceSetup.mode === 'custom' ? 'current' : 'historical',
-      playoffTeams: resolvedPlayoffTeams,
-      playoffAutobids: normalizedPlayoffAutobids ?? 0,
-      conferenceChampionsReceiveTopSeeds: normalizedPlayoffTop4,
-    },
+    seasonSettings,
+    nextSeason: { ...structuredClone(seasonSettings), postseasonPolicy: 'historical' },
     playoff: { seeds: [] },
     resumeSnapshot: null,
     idCounters: {
@@ -193,7 +132,7 @@ export const startNewLeague = async (
 
   const { gamesToSave, rivalryResolution } =
     await initializeNonConScheduling(league);
-  if (input.conferenceSetup.mode === 'custom') {
+  if (input.conferenceSetup.mode === 'custom' || playoff.teams === 24) {
     const validationTeams = structuredClone(league.teams);
     const validationUserTeam = validationTeams.find(team => team.name === userTeam.name);
     if (!validationUserTeam) {
@@ -208,6 +147,7 @@ export const startNewLeague = async (
           year: startYear,
           seed: VALIDATION_SCHEDULE_SEED,
           requireComplete: true,
+          ...getCfpScheduleOptions(league),
           requiredGames: buildAcceptedRivalryGames(
             rivalryResolution,
             validationTeams,

@@ -110,7 +110,7 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
           },
           {
             title: 'See who gets in',
-            text: 'The configured 2-, 4-, or 12-team format determines the playoff path. In a 12-team field, the automatic-bid and seeding settings can affect who qualifies and where they land. Use Postseason to see the bracket and bowl pairings as each round is set.',
+            text: 'The configured 2-, 4-, 12-, or 24-team format determines the playoff path. A custom 12-team field supports editable automatic bids and seeding. The 24-team CFP uses fixed bids and crowns conference champions from the standings. Use Postseason to see the bracket and bowl pairings as each round is set.',
           },
           {
             title: 'Review the completed season',

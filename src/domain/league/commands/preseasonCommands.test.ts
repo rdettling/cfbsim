@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearBaseDataCache } from '../../../db/baseData';
 import { getDb } from '../../../db/db';
 import { assertCurrentLeagueState } from '../../../db/leagueStateValidation';
 import type { GameRecord } from '../../../types/db';
@@ -16,6 +18,7 @@ import {
   TEST_NAMES_DATA,
   TEST_STATES_DATA,
 } from '../../../test/fixtures';
+import { applyRealignmentAndPlayoff } from '../offseason';
 import { initializeSeason } from './season';
 import { changePreseasonStep } from './changePreseasonStep';
 import { advanceWeeks } from '../../sim/orchestrator';
@@ -48,9 +51,9 @@ vi.mock('../../utils/randomSeed', () => ({
 const yearData = (teams: 2 | 4 | 12 = 12, year = 2025) => ({
   year,
   playoff: {
-    teams,
-    conf_champ_autobids: teams === 12 ? 5 : 0,
-    conf_champ_top_4: teams === 12,
+    teams: teams,
+    selection: { type: 'at-large' },
+    seeding: { type: 'straight' },
   },
   conferences: {
     'Test Conference': {
@@ -255,9 +258,9 @@ const buildInput = (
   year: '2025',
   conferenceSetup: { mode: 'historical' },
   playoff: {
-    teams,
-    autobids: teams === 12 ? 5 : undefined,
-    conferenceChampionsReceiveTopSeeds: teams === 12,
+    teams: teams,
+    selection: { type: 'at-large' },
+    seeding: { type: 'straight' },
   },
 });
 
@@ -308,8 +311,8 @@ const rivalryInput = (): StartNewLeagueInput => ({
   conferenceSetup: { mode: 'historical' },
   playoff: {
     teams: 12,
-    autobids: 2,
-    conferenceChampionsReceiveTopSeeds: false,
+    selection: { type: 'conference-champions', autobids: 2 },
+    seeding: { type: 'straight' },
   },
 });
 
@@ -394,6 +397,20 @@ describe('loadNewLeagueData', () => {
     expect(data.preview?.playoff.teams).toBe(12);
   });
 
+  it('keeps 2026 as the default when a newer season is available', async () => {
+    responses.set('/data/seasons/index.json', { years: ['2027', '2026', '2025'] });
+    responses.set('/data/seasons/2026.json', yearData(12, 2026));
+    responses.set('/data/seasons/2027.json', yearData(12, 2027));
+
+    await expect(loadNewLeagueData()).resolves.toMatchObject({
+      years: ['2027', '2026', '2025'],
+      selectedYear: '2026',
+    });
+    await expect(loadNewLeagueData('2027')).resolves.toMatchObject({
+      selectedYear: '2027',
+    });
+  });
+
   it('preserves supported-year order and returns lean sorted preview records', async () => {
     const data = await loadNewLeagueData('2024');
 
@@ -434,6 +451,56 @@ describe('loadNewLeagueData', () => {
 });
 
 describe('startNewLeague', () => {
+  it('creates the bundled 2027 CFP season and resolves it on rollover from 2026', async () => {
+    for (const path of ['seasons/index', 'seasons/2026', 'seasons/2027', 'teams', 'conferences', 'history', 'rivalries']) {
+      responses.set(`/data/${path}.json`, JSON.parse(readFileSync(`public/data/${path}.json`, 'utf8')));
+    }
+    await clearBaseDataCache();
+    const data = await loadNewLeagueData('2027');
+    expect(data.preview?.playoff).toMatchObject({ teams: 24, selection: { type: 'official-cfp' }, seeding: { type: 'straight' } });
+    await startNewLeague({
+      teamName: 'Clemson',
+      year: '2027',
+      conferenceSetup: { mode: 'historical' },
+      playoff: { teams: 24, selection: { type: 'official-cfp' }, seeding: { type: 'straight' } },
+    });
+    const db = await getDb();
+    const league = (await db.get('league', 'current'))!.value;
+    assertCurrentLeagueState(league);
+    expect(league.info).toMatchObject({ currentYear: 2027, lastWeek: 20 });
+    expect(league.seasonSettings).toMatchObject({ playoff: { teams: 24, selection: { type: 'official-cfp' }, seeding: { type: 'straight' } } });
+    expect((await db.getAll('games')).some(game => game.rivalryKey === 'Army::Navy')).toBe(false);
+
+    const prior = structuredClone(league);
+    prior.info.currentYear = 2026;
+    prior.info.startYear = 2026;
+    prior.seasonSettings.playoff = { teams: 12, selection: { type: 'at-large' }, seeding: { type: 'straight' } };
+    prior.nextSeason.postseasonPolicy = 'historical';
+    await applyRealignmentAndPlayoff(prior);
+    expect(prior.info).toMatchObject({ currentYear: 2027, lastWeek: 20 });
+    expect(prior.seasonSettings).toMatchObject({ playoff: { teams: 24, selection: { type: 'official-cfp' }, seeding: { type: 'straight' } } });
+
+    const customPlayoff = {
+      teams: 24,
+      selection: { type: 'conference-champions', autobids: 6 },
+      seeding: { type: 'champions-first', count: 4 },
+    } as const;
+    await startNewLeague({
+      teamName: 'Clemson',
+      year: '2027',
+      conferenceSetup: { mode: 'historical' },
+      playoff: customPlayoff,
+    });
+    const customLeague = (await db.get('league', 'current'))!.value;
+    assertCurrentLeagueState(customLeague);
+    expect(customLeague.seasonSettings.playoff).toEqual(customPlayoff);
+  }, 30_000);
+
+  it('rejects the 24-team CFP when the alignment cannot supply its fixed bids', async () => {
+    await expect(startNewLeague({ ...buildInput(), playoff: { teams: 24, selection: { type: 'official-cfp' }, seeding: { type: 'straight' } } }))
+      .rejects.toThrow('requires at least 24 active teams');
+  });
+
   it('locks a manual starter choice and retains the redshirted senior through recruiting', async () => {
     await startNewLeague(buildInput());
     const db = await getDb();
@@ -509,13 +576,13 @@ describe('startNewLeague', () => {
     });
 
     await expect(startNewLeague(buildInput())).rejects.toThrow(
-      'Season 2025: playoff has invalid fields',
+      'Season 2025: The playoff must contain 2, 4, 12, or 24 teams.',
     );
   });
 
   it('keeps season loaders read-only and initializes the season by command', async () => {
     await startNewLeague(buildInput());
-    expect(fetch).toHaveBeenCalledWith('/data/history.json?v=20');
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/data/history.json?'));
     const before = await snapshotSave();
 
     await loadDashboard();
@@ -590,14 +657,14 @@ describe('startNewLeague', () => {
       },
       playoff: {
         teams: 12,
-        autobids: 1,
-        conferenceChampionsReceiveTopSeeds: false,
+        selection: { type: 'conference-champions', autobids: 1 },
+        seeding: { type: 'straight' },
       },
     });
 
     const db = await getDb();
     const created = (await db.get('league', 'current'))?.value as LeagueState;
-    expect(created.settings.conferencePolicy).toBe('current');
+    expect(created.seasonSettings.conferencePolicy).toBe('current');
     expect(created.conferences).toHaveLength(1);
     await changePreseasonStep('set_starters', 2025);
     await initializeSeason(2025);
@@ -1144,12 +1211,10 @@ describe('startNewLeague', () => {
         currentYear: 2025,
         lastWeek,
       });
-      expect(league.settings).toMatchObject({
+      expect(league.nextSeason).toEqual({ ...league.seasonSettings, postseasonPolicy: 'historical' });
+      expect(league.seasonSettings).toMatchObject({
         conferencePolicy: 'historical',
-        postseasonPolicy: 'historical',
-        playoffTeams: teams,
-        playoffAutobids: teams === 12 ? 5 : 0,
-        conferenceChampionsReceiveTopSeeds: teams === 12,
+        playoff: { teams: teams, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
       });
       expect(league.idCounters.player).toBeGreaterThan(1);
       expect(await db.getAll('players')).not.toEqual([
@@ -1196,23 +1261,23 @@ describe('startNewLeague', () => {
         ...buildInput(),
         playoff: { ...buildInput().playoff, teams: 8 },
       } as unknown as StartNewLeagueInput,
-      message: 'The playoff must contain 2, 4, or 12 teams.',
+      message: 'The playoff must contain 2, 4, 12, or 24 teams.',
     },
     {
       name: 'too many automatic bids',
       input: {
         ...buildInput(),
-        playoff: { ...buildInput().playoff, autobids: 11 },
-      },
-      message: 'between 0 and 10 automatic bids',
+        playoff: { teams: 12, selection: { type: 'conference-champions', autobids: 11 }, seeding: { type: 'straight' } },
+      } satisfies StartNewLeagueInput,
+      message: 'between 1 and 10 conference champion automatic bids',
     },
     {
       name: 'top seeds without four automatic bids',
       input: {
         ...buildInput(),
-        playoff: { ...buildInput().playoff, autobids: 3 },
-      },
-      message: 'requires at least four automatic bids',
+        playoff: { teams: 12, selection: { type: 'conference-champions', autobids: 3 }, seeding: { type: 'champions-first', count: 4 } },
+      } satisfies StartNewLeagueInput,
+      message: 'cannot exceed the available byes',
     },
   ])('rejects $name without replacing the existing league', async ({ input, message }) => {
     await seedExistingLeague();

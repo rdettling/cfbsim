@@ -18,8 +18,7 @@ export type BowlGameEntry = {
 };
 
 export type PlayoffMatchup = {
-  id?: string;
-  next_game?: string;
+  id: string;
   game_id?: number;
   team1: string;
   team2: string;
@@ -32,28 +31,12 @@ export type PlayoffMatchup = {
   winner: string | null;
 };
 
-export type TwoTeamPlayoffBracket = {
-  championship: PlayoffMatchup;
+export type PlayoffBracketRound = {
+  id: string;
+  label: string;
+  matchups: PlayoffMatchup[];
 };
 
-export type FourTeamPlayoffBracket = {
-  semifinals: PlayoffMatchup[];
-  championship: PlayoffMatchup;
+export type PlayoffBracket = {
+  rounds: PlayoffBracketRound[];
 };
-
-type TwelveTeamBracketSide = {
-  first_round: PlayoffMatchup[];
-  quarterfinals: PlayoffMatchup[];
-  semifinal: PlayoffMatchup;
-};
-
-export type TwelveTeamPlayoffBracket = {
-  left_bracket: TwelveTeamBracketSide;
-  right_bracket: TwelveTeamBracketSide;
-  championship: PlayoffMatchup;
-};
-
-export type PlayoffBracket =
-  | TwoTeamPlayoffBracket
-  | FourTeamPlayoffBracket
-  | TwelveTeamPlayoffBracket;

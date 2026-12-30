@@ -1,5 +1,4 @@
 import type { Info, PlayoffTeamCount, Team } from '../../types/domain';
-import type { LeagueState } from '../../types/league';
 import type { GameRecord } from '../../types/db';
 import { BOWL_WEEK } from '../league/postseason';
 import {
@@ -10,12 +9,11 @@ import {
   getWeeklyPollScore,
 } from './rankingScores';
 
-const getRankingFreezeWeeks = (playoffTeams: PlayoffTeamCount) =>
-  playoffTeams === 4
-    ? [BOWL_WEEK]
-    : playoffTeams === 12
-      ? [BOWL_WEEK, BOWL_WEEK + 1, BOWL_WEEK + 2]
-      : [];
+const getRankingFreezeWeeks = (playoffTeams: PlayoffTeamCount) => {
+  if (playoffTeams === 24) return [BOWL_WEEK - 1, BOWL_WEEK, BOWL_WEEK + 1, BOWL_WEEK + 2, BOWL_WEEK + 3];
+  if (playoffTeams === 12) return [BOWL_WEEK, BOWL_WEEK + 1, BOWL_WEEK + 2];
+  return playoffTeams === 4 ? [BOWL_WEEK] : [];
+};
 
 const performanceFor = (
   performanceIndexes: ReadonlyMap<number, number>,
@@ -76,10 +74,9 @@ export interface RankingUpdate {
 export const updateRankings = (
   info: Info,
   teams: Team[],
-  settings: LeagueState['settings'],
+  playoffTeams: PlayoffTeamCount,
   performanceIndexes: ReadonlyMap<number, number>,
 ) => {
-  const playoffTeams = settings.playoffTeams;
   const skipWeeks = getRankingFreezeWeeks(playoffTeams);
   if (skipWeeks.includes(info.currentWeek)) {
     return [];

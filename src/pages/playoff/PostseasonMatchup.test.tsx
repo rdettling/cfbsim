@@ -4,6 +4,7 @@ import type { PlayoffMatchup } from '../../types/postseason';
 import { PostseasonMatchup } from './PostseasonMatchup';
 
 const matchup: PlayoffMatchup = {
+  id: 'first-round',
   team1: 'Favorite State',
   team2: 'Underdog Tech',
   seed1: 5,

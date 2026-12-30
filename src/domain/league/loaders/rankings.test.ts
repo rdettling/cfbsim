@@ -106,11 +106,9 @@ const buildLeague = (stage: LeagueStage = 'season') => {
     teams,
     conferences: [],
     playoff: { seeds: [2] },
-    settings: {
-      ...buildTestLeague(stage).settings,
-      playoffTeams: 4,
-      playoffAutobids: 0,
-      conferenceChampionsReceiveTopSeeds: false,
+    seasonSettings: {
+      ...buildTestLeague(stage).seasonSettings,
+      playoff: { teams: 4, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
     },
   });
 };

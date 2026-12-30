@@ -95,7 +95,7 @@ describe('loadAdvancedStats', () => {
       }),
     ];
     const league = buildTestLeague(stage, { teams, playoff: { seeds } });
-    league.settings.playoffTeams = 2;
+    league.seasonSettings.playoff.teams = 2;
     vi.mocked(loadLeagueOrThrow).mockResolvedValue(league);
 
     const result = await loadAdvancedStats();

@@ -108,14 +108,30 @@ export interface ScheduleGame {
 
 export type ConferenceStructurePolicy = 'historical' | 'current';
 export type PostseasonFormatPolicy = 'historical' | 'custom';
-export type PlayoffTeamCount = 2 | 4 | 12;
+export type PlayoffTeamCount = 2 | 4 | 12 | 24;
 
-export interface NextSeasonConfiguration {
+export type PlayoffSelectionRule =
+  | { type: 'at-large' }
+  | { type: 'conference-champions'; autobids: number }
+  | { type: 'official-cfp' };
+
+export type PlayoffSeedingRule =
+  | { type: 'straight' }
+  | { type: 'champions-first'; count: number };
+
+export interface PlayoffConfiguration {
+  teams: PlayoffTeamCount;
+  selection: PlayoffSelectionRule;
+  seeding: PlayoffSeedingRule;
+}
+
+export interface SeasonSettings {
   conferencePolicy: ConferenceStructurePolicy;
+  playoff: PlayoffConfiguration;
+}
+
+export interface NextSeasonConfiguration extends SeasonSettings {
   postseasonPolicy: PostseasonFormatPolicy;
-  playoffTeams: PlayoffTeamCount;
-  playoffAutobids: number;
-  conferenceChampionsReceiveTopSeeds: boolean;
 }
 
 export interface HistoricalDataResolution {
@@ -133,11 +149,7 @@ export interface ConferenceChange {
 
 export interface NextSeasonPreview {
   dataSource: HistoricalDataResolution;
-  historicalPostseason: {
-    playoffTeams: PlayoffTeamCount;
-    playoffAutobids: number;
-    conferenceChampionsReceiveTopSeeds: boolean;
-  };
+  historicalPostseason: PlayoffConfiguration;
   conferenceChanges: ConferenceChange[];
 }
 
@@ -155,11 +167,7 @@ export interface PreviewData {
     floor: number;
     conferenceName: string | null;
   }>;
-  playoff: {
-    teams: PlayoffTeamCount;
-    conf_champ_autobids: number;
-    conf_champ_top_4: boolean;
-  };
+  playoff: PlayoffConfiguration;
 }
 
 export type ConferenceGameSetting =

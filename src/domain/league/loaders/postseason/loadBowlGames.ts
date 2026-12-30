@@ -9,16 +9,14 @@ import {
 } from '../../utils/bowlSelection';
 import { formatPostseasonRecord, loadPostseasonContext } from './context';
 
-const isIncludedGame = (game: GameRecord, playoffTeams: PlayoffTeamCount) =>
-  isBowlName(game.name) ||
-  (playoffTeams === 2
-    ? game.gameType === 'national_championship'
-    : playoffTeams === 4 &&
-      (game.gameType === 'playoff_semifinal' ||
-        game.gameType === 'national_championship'));
+const isIncludedGame = (game: GameRecord, playoffTeams: PlayoffTeamCount) => {
+  if (isBowlName(game.name)) return true;
+  if (game.gameType === 'national_championship') return playoffTeams !== 12;
+  return playoffTeams === 4 && game.gameType === 'playoff_semifinal';
+};
 
 const gameDisplayName = (game: GameRecord) => {
-  if (game.gameType === 'playoff_semifinal') return 'Playoff Semifinal';
+  if (game.gameType === 'playoff_semifinal' && !isBowlName(game.name)) return 'Playoff Semifinal';
   if (game.gameType === 'national_championship') return 'National Championship';
   return game.name ?? 'Bowl';
 };
@@ -67,7 +65,7 @@ export const loadBowlGames = async () => {
       const teamA = teamsById.get(game.teamAId);
       const teamB = teamsById.get(game.teamBId);
       const isFinal = game.winnerId !== null;
-      const isPlayoff = !isBowlName(game.name);
+      const isPlayoff = game.gameType !== 'bowl';
       return {
         gameId: game.id,
         name: gameDisplayName(game),

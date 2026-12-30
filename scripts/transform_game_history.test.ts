@@ -81,8 +81,8 @@ const yearData = (
   year: 2025,
   playoff: {
     teams: playoffTeams,
-    conf_champ_autobids: playoffTeams === 12 ? 5 : 0,
-    conf_champ_top_4: playoffTeams === 12,
+    selection: (playoffTeams === 12 ? { type: 'conference-champions', autobids: 5 } : { type: 'at-large' }),
+    seeding: (playoffTeams === 12 ? { type: 'champions-first', count: 4 } : { type: 'straight' }),
   },
   conferences: {
     'Big 12': { games: 9, teams: ['Texas Christian'] },
@@ -212,7 +212,7 @@ describe('game history generation', () => {
   it('maps postseason rounds into each app playoff format', () => {
     const game = (
       round: string | null,
-      playoffTeams: 2 | 4 | 12,
+      playoffTeams: 2 | 4 | 12 | 24,
     ) => getHistoricalWeek({
       id: 10,
       seasonType: 'postseason',
@@ -227,6 +227,11 @@ describe('game history generation', () => {
     expect(game('quarterfinal', 12)).toBe(17);
     expect(game('semifinal', 12)).toBe(18);
     expect(game('championship', 12)).toBe(19);
+    expect(game('first_round', 24)).toBe(16);
+    expect(game('second_round', 24)).toBe(17);
+    expect(game('quarterfinal', 24)).toBe(18);
+    expect(game('semifinal', 24)).toBe(19);
+    expect(game('championship', 24)).toBe(20);
   });
 
   it('orders a regular week before postseason games mapped to the same week', () => {

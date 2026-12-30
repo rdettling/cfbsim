@@ -11,8 +11,8 @@ const yearData = (): SeasonData => ({
   year: 2025,
   playoff: {
     teams: 12,
-    conf_champ_autobids: 5,
-    conf_champ_top_4: true,
+    selection: { type: 'conference-champions', autobids: 5 },
+    seeding: { type: 'champions-first', count: 4 },
   },
   conferences: {
     Test: {

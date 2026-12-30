@@ -39,6 +39,34 @@ const ROTATION_SEMIS: Array<[typeof NY6_BOWLS[number], typeof NY6_BOWLS[number]]
   ['Fiesta Bowl', 'Peach Bowl'],
 ];
 
+const CFP_SEMIFINAL_BOWLS: Record<number, readonly [string, string]> = {
+  2027: ['Orange Bowl', 'Cotton Bowl'],
+  2028: ['Fiesta Bowl', 'Peach Bowl'],
+  2029: ['Sugar Bowl', 'Cotton Bowl'],
+  2030: ['Fiesta Bowl', 'Peach Bowl'],
+};
+
+export const getExpandedCfpBowlNames = (year: number) => {
+  const semifinals = CFP_SEMIFINAL_BOWLS[year] ?? ROTATION_SEMIS[Math.abs(year) % ROTATION_SEMIS.length];
+  return { semifinals, quarterfinals: NY6_BOWLS.filter(bowl => !semifinals.includes(bowl)) };
+};
+
+const CFP_BOWL_VENUES: Record<string, string> = {
+  'Cotton Bowl': 'AT&T Stadium',
+  'Fiesta Bowl': 'State Farm Stadium',
+  'Orange Bowl': 'Hard Rock Stadium',
+  'Peach Bowl': 'Mercedes-Benz Stadium',
+  'Rose Bowl': 'Rose Bowl',
+  'Sugar Bowl': 'Caesars Superdome',
+};
+
+export const getExpandedCfpVenue = (year: number, bowlName?: string) => {
+  if (bowlName !== undefined) return CFP_BOWL_VENUES[bowlName] ?? null;
+  if (year === 2027) return 'Caesars Superdome';
+  if (year === 2028) return 'Raymond James Stadium';
+  return null;
+};
+
 const getAvailableNy6Bowls = (year: number, playoffTeams: PlayoffTeamCount) => {
   if (playoffTeams === 2) return [...NY6_BOWLS];
   const semis = ROTATION_SEMIS[Math.abs(year) % ROTATION_SEMIS.length];

@@ -4,7 +4,11 @@ import type { GameRecord } from '../../types/db';
 import {
   BOWL_WEEK,
   CONFERENCE_CHAMPIONSHIP_WEEK,
+  PLAYOFF_ROUNDS,
+  getPlayoffSelectionWeek,
+  resolvePlayoffParticipant,
 } from '../league/postseason';
+import { rivalryKey } from '../rivalryScheduling';
 import { REGULAR_SEASON_WEEKS } from '../schedule/constants';
 import { registerMatchup } from '../schedule/matchups';
 import { buildBaseLabel } from '../utils/gameLabels';
@@ -14,13 +18,12 @@ import { buildWatchability } from './games';
 import {
   getAllGames,
   getGameDetailsByYear,
-  getGameById,
   getGamesByWeek,
   saveGamesAndLeague,
 } from '../../db/simRepo';
 import { buildPlayoffSelection } from '../league/utils/playoffSelection';
 import { buildResumeComparisonSnapshot } from '../league/utils/resumeComparison';
-import { buildBowlMatchups } from '../league/utils/bowlSelection';
+import { buildBowlMatchups, getExpandedCfpBowlNames, getExpandedCfpVenue } from '../league/utils/bowlSelection';
 import {
   buildConferenceStandings,
   freezeConferenceStandings,
@@ -33,7 +36,7 @@ const setBowls = async (
   league: LeagueState,
   oddsContext: Awaited<ReturnType<typeof loadOddsContext>>
 ) => {
-  const playoffTeams = league.settings.playoffTeams;
+  const playoffTeams = league.seasonSettings.playoff.teams;
   const existing = (await getGamesByWeek(BOWL_WEEK)).filter(
     game => game.year === league.info.currentYear
   );
@@ -112,12 +115,11 @@ const createGameRecord = (
   return record;
 };
 
-const getPostseasonSelectionContext = async (
+const getPostseasonSelectionContext = (
   league: LeagueState,
   teamsById: Map<number, Team>,
-  requireActualChampions = false,
+  games: GameRecord[],
 ) => {
-  const games = await getAllGames();
   const champions: Team[] = [];
   for (const conference of league.conferences) {
     if (conference.confName === 'Independent') continue;
@@ -132,7 +134,7 @@ const getPostseasonSelectionContext = async (
     });
     const champion = resolveConferenceChampion({ conference, standings, games });
     if (!champion) continue;
-    if (requireActualChampions && champion.status !== 'actual') return null;
+    if (champion.status !== 'actual') return null;
     champions.push(teamsById.get(champion.team.id) ?? champion.team);
   }
 
@@ -218,337 +220,126 @@ const setConferenceChampionships = async (
   if (gamesToCreate.length) await saveGamesAndLeague(gamesToCreate, league);
 };
 
-const setPlayoffR1 = async (
+export const handleSpecialWeeks = async (
   league: LeagueState,
   oddsContext: Awaited<ReturnType<typeof loadOddsContext>>,
-  weekOverride?: number
 ) => {
-  if (league.playoff.left_r1_1 || league.playoff.left_r1_2 || league.playoff.right_r1_1 || league.playoff.right_r1_2) {
+  const { currentWeek, currentYear } = league.info;
+  const currentWeekGames = (await getGamesByWeek(currentWeek)).filter(
+    game => game.year === currentYear,
+  );
+  if (currentWeekGames.some(game => game.winnerId === null)) return;
+
+  const format = league.seasonSettings.playoff.teams;
+  if (currentWeek === REGULAR_SEASON_WEEKS && format !== 24) {
+    await setConferenceChampionships(league, oddsContext);
     return;
   }
-
-  const teamsById = new Map(league.teams.map(team => [team.id, team]));
-  const context = await getPostseasonSelectionContext(league, teamsById, true);
-  if (!context) return;
-  const { selection } = context;
-  const teams = selection.order;
-  applyPlayoffCommitteeRankings(teams);
-  const seeds = teams.slice(0, 12);
-  if (seeds.length < 12) return;
-
-  league.playoff.seeds = seeds.map(team => team.id);
-
-  const week = weekOverride ?? CONFERENCE_CHAMPIONSHIP_WEEK + 1;
-  const gamesToCreate = [
-    createGameRecord(league, seeds[7], seeds[8], week, 'Playoff round 1', oddsContext, { neutralSite: false, gameType: 'playoff_first_round' }),
-    createGameRecord(league, seeds[4], seeds[11], week, 'Playoff round 1', oddsContext, { neutralSite: false, gameType: 'playoff_first_round' }),
-    createGameRecord(league, seeds[6], seeds[9], week, 'Playoff round 1', oddsContext, { neutralSite: false, gameType: 'playoff_first_round' }),
-    createGameRecord(league, seeds[5], seeds[10], week, 'Playoff round 1', oddsContext, { neutralSite: false, gameType: 'playoff_first_round' }),
-  ];
-
-  league.playoff.left_r1_1 = gamesToCreate[0].id;
-  league.playoff.left_r1_2 = gamesToCreate[1].id;
-  league.playoff.right_r1_1 = gamesToCreate[2].id;
-  league.playoff.right_r1_2 = gamesToCreate[3].id;
-
-  const fieldStory = generatePlayoffFieldNews({
-    year: league.info.currentYear,
-    week: CONFERENCE_CHAMPIONSHIP_WEEK,
-    selectedTeamIds: league.playoff.seeds,
-    teamsById,
-  }).item;
-  await saveGamesAndLeague(gamesToCreate, league, [fieldStory]);
-};
-
-const setPlayoffQuarter = async (
-  league: LeagueState,
-  oddsContext: Awaited<ReturnType<typeof loadOddsContext>>,
-  weekOverride?: number
-) => {
-  if (league.playoff.left_quarter_1 || league.playoff.left_quarter_2 || league.playoff.right_quarter_1 || league.playoff.right_quarter_2) {
+  const selectionWeek = getPlayoffSelectionWeek(format);
+  if (currentWeek < selectionWeek) return;
+  if (currentWeek === selectionWeek && league.playoff.seeds.length === format) {
+    await setBowls(league, oddsContext);
+  }
+  const rounds = PLAYOFF_ROUNDS[format];
+  const roundIndex = rounds.findIndex(round =>
+    round.matchups.some(({ slot }) => league.playoff[slot] === undefined),
+  );
+  if (roundIndex < 0) {
+    await finalizeCompletedSeasonIfReady(league);
     return;
   }
+  const roundCreationWeek = roundIndex === 0 ? selectionWeek : CONFERENCE_CHAMPIONSHIP_WEEK + roundIndex;
+  if (currentWeek < roundCreationWeek || (roundIndex === 0 && currentWeek !== selectionWeek)) return;
 
-  const teamsById = new Map(league.teams.map(team => [team.id, team]));
-  const seeds = (league.playoff.seeds ?? [])
-    .map(id => teamsById.get(id))
-    .filter(Boolean) as Team[];
-  if (seeds.length < 4) return;
-
-  const r1Ids = [
-    league.playoff.left_r1_1,
-    league.playoff.left_r1_2,
-    league.playoff.right_r1_1,
-    league.playoff.right_r1_2,
-  ];
-  const r1Games = await Promise.all(r1Ids.map(id => (id ? getGameById(id) : null)));
-  if (r1Games.some(game => !game?.winnerId)) return;
-
-  const winners = r1Games.map(game => teamsById.get(game!.winnerId!)).filter(Boolean) as Team[];
-  if (winners.length < 4) return;
-
-  const week = weekOverride ?? CONFERENCE_CHAMPIONSHIP_WEEK + 2;
-  const gamesToCreate = [
-    createGameRecord(league, seeds[0], winners[0], week, 'Playoff quarterfinal', oddsContext, { neutralSite: true, gameType: 'playoff_quarterfinal' }),
-    createGameRecord(league, seeds[3], winners[1], week, 'Playoff quarterfinal', oddsContext, { neutralSite: true, gameType: 'playoff_quarterfinal' }),
-    createGameRecord(league, seeds[1], winners[2], week, 'Playoff quarterfinal', oddsContext, { neutralSite: true, gameType: 'playoff_quarterfinal' }),
-    createGameRecord(league, seeds[2], winners[3], week, 'Playoff quarterfinal', oddsContext, { neutralSite: true, gameType: 'playoff_quarterfinal' }),
-  ];
-
-  league.playoff.left_quarter_1 = gamesToCreate[0].id;
-  league.playoff.left_quarter_2 = gamesToCreate[1].id;
-  league.playoff.right_quarter_1 = gamesToCreate[2].id;
-  league.playoff.right_quarter_2 = gamesToCreate[3].id;
-
-  await saveGamesAndLeague(gamesToCreate, league);
-};
-
-const setPlayoffSemi = async (
-  league: LeagueState,
-  oddsContext: Awaited<ReturnType<typeof loadOddsContext>>,
-  weekOverride?: number
-) => {
-  if (league.playoff.left_semi || league.playoff.right_semi) {
-    return;
+  const { matchups, gameType, label, neutralSite } = rounds[roundIndex];
+  if (matchups.some(({ slot }) => league.playoff[slot] !== undefined)) {
+    throw new Error('Playoff round is only partially initialized.');
   }
-
-  const playoffTeams = league.settings.playoffTeams;
-  const week = weekOverride ?? (playoffTeams === 4
-    ? CONFERENCE_CHAMPIONSHIP_WEEK + 1
-    : CONFERENCE_CHAMPIONSHIP_WEEK + 3);
-
+  const games = await getAllGames();
+  const gamesById = new Map(games.map(game => [game.id, game]));
   const teamsById = new Map(league.teams.map(team => [team.id, team]));
-  const gamesToCreate: GameRecord[] = [];
-
-  if (playoffTeams === 4) {
-    const seeds = league.teams
-      .slice()
-      .sort((a, b) => a.ranking - b.ranking)
-      .slice(0, 4);
-    if (seeds.length < 4) return;
-    league.playoff.seeds = seeds.map(team => team.id);
-
-    gamesToCreate.push(
-      createGameRecord(league, seeds[0], seeds[3], week, 'Playoff semifinal', oddsContext, { neutralSite: true, gameType: 'playoff_semifinal' }),
-      createGameRecord(league, seeds[1], seeds[2], week, 'Playoff semifinal', oddsContext, { neutralSite: true, gameType: 'playoff_semifinal' })
-    );
-  } else {
-    const quarterIds = [
-      league.playoff.left_quarter_1,
-      league.playoff.left_quarter_2,
-      league.playoff.right_quarter_1,
-      league.playoff.right_quarter_2,
-    ];
-    const quarterGames = await Promise.all(quarterIds.map(id => (id ? getGameById(id) : null)));
-    if (quarterGames.some(game => !game?.winnerId)) return;
-
-    const winners = quarterGames.map(game => teamsById.get(game!.winnerId!)).filter(Boolean) as Team[];
-    if (winners.length < 4) return;
-
-    gamesToCreate.push(
-      createGameRecord(league, winners[0], winners[1], week, 'Playoff semifinal', oddsContext, { neutralSite: true, gameType: 'playoff_semifinal' }),
-      createGameRecord(league, winners[2], winners[3], week, 'Playoff semifinal', oddsContext, { neutralSite: true, gameType: 'playoff_semifinal' })
-    );
-  }
-
-  league.playoff.left_semi = gamesToCreate[0]?.id;
-  league.playoff.right_semi = gamesToCreate[1]?.id;
-
-  if (gamesToCreate.length) {
-    if (playoffTeams === 4) {
-      const fieldStory = generatePlayoffFieldNews({
-        year: league.info.currentYear,
-        week: CONFERENCE_CHAMPIONSHIP_WEEK,
-        selectedTeamIds: league.playoff.seeds,
-        teamsById,
-      }).item;
-      await saveGamesAndLeague(gamesToCreate, league, [fieldStory]);
-    } else {
-      await saveGamesAndLeague(gamesToCreate, league);
+  let fieldStory;
+  if (roundIndex === 0) {
+    const conferences = league.conferences.filter(conference => conference.confName !== 'Independent');
+    if (format === 24) {
+      if (league.info.lastRankingsWeek !== REGULAR_SEASON_WEEKS) return;
+      for (const conference of conferences) {
+        conference.finalStandings = freezeConferenceStandings(currentYear, buildConferenceStandings({
+          teams: league.teams.filter(team => team.conference === conference.confName),
+          games,
+          year: currentYear,
+        }));
+      }
+    } else if (conferences.some(({ championship }) =>
+      championship === null || !gamesById.get(championship)?.winnerId,
+    )) return;
+    const context = getPostseasonSelectionContext(league, teamsById, games);
+    if (!context) return;
+    const { champions, selection } = context;
+    const field = selection.order.slice(0, format);
+    if (field.length !== format) return;
+    if (league.resumeSnapshot === null) {
+      league.resumeSnapshot = buildResumeComparisonSnapshot({
+        league,
+        games,
+        details: await getGameDetailsByYear(currentYear),
+        selection,
+        championIds: new Set(champions.map(team => team.id)),
+      });
     }
-  }
-};
-
-const setNatty = async (
-  league: LeagueState,
-  oddsContext: Awaited<ReturnType<typeof loadOddsContext>>,
-  weekOverride?: number
-) => {
-  if (league.playoff.natty) {
-    return;
-  }
-
-  const playoffTeams = league.settings.playoffTeams;
-  const week = weekOverride ?? (playoffTeams === 2
-    ? CONFERENCE_CHAMPIONSHIP_WEEK + 1
-    : playoffTeams === 4
-      ? CONFERENCE_CHAMPIONSHIP_WEEK + 2
-      : CONFERENCE_CHAMPIONSHIP_WEEK + 4);
-
-  const teamsById = new Map(league.teams.map(team => [team.id, team]));
-  let teamA: Team | null = null;
-  let teamB: Team | null = null;
-
-  if (playoffTeams === 2) {
-    const seeds = league.teams
-      .slice()
-      .sort((a, b) => a.ranking - b.ranking)
-      .slice(0, 2);
-    league.playoff.seeds = seeds.map(team => team.id);
-    [teamA, teamB] = seeds;
-  } else {
-    const leftSemi = league.playoff.left_semi ? await getGameById(league.playoff.left_semi) : null;
-    const rightSemi = league.playoff.right_semi ? await getGameById(league.playoff.right_semi) : null;
-    if (!leftSemi?.winnerId || !rightSemi?.winnerId) return;
-    teamA = teamsById.get(leftSemi.winnerId) ?? null;
-    teamB = teamsById.get(rightSemi.winnerId) ?? null;
-  }
-
-  if (!teamA || !teamB) return;
-  const game = createGameRecord(league, teamA, teamB, week, 'National Championship', oddsContext, { neutralSite: true, gameType: 'national_championship' });
-  league.playoff.natty = game.id;
-  if (playoffTeams === 2) {
-    const fieldStory = generatePlayoffFieldNews({
-      year: league.info.currentYear,
+    if (format === 12) applyPlayoffCommitteeRankings(selection.order);
+    league.playoff.seeds = field.map(team => team.id);
+    fieldStory = generatePlayoffFieldNews({
+      year: currentYear,
       week: CONFERENCE_CHAMPIONSHIP_WEEK,
       selectedTeamIds: league.playoff.seeds,
       teamsById,
     }).item;
-    await saveGamesAndLeague([game], league, [fieldStory]);
-  } else {
-    await saveGamesAndLeague([game], league);
   }
-};
 
-export const handleSpecialWeeks = async (league: LeagueState, oddsContext: Awaited<ReturnType<typeof loadOddsContext>>) => {
-  const currentWeekGames = (await getGamesByWeek(league.info.currentWeek)).filter(
-    game => game.year === league.info.currentYear,
-  );
-  if (currentWeekGames.some(game => game.winnerId === null)) return;
+  const winners = new Map(rounds.slice(0, roundIndex).flatMap(round =>
+    round.matchups.flatMap(({ slot }) => {
+      const gameId = league.playoff[slot];
+      const winnerId = gameId === undefined ? null : gamesById.get(gameId)?.winnerId;
+      return winnerId == null ? [] : [[slot, winnerId] as const];
+    }),
+  ));
+  const participants = matchups.map(({ participants }) => participants.map(participant => {
+    const teamId = resolvePlayoffParticipant(participant, league.playoff.seeds, winners);
+    return teamId === undefined ? undefined : teamsById.get(teamId);
+  }));
+  if (participants.some(([home, away]) => !home || !away)) return;
 
-  const playoffTeams = league.settings.playoffTeams;
-  const baseWeek = REGULAR_SEASON_WEEKS;
-  const ccWeek = CONFERENCE_CHAMPIONSHIP_WEEK;
-  const specialActions: Record<number, Record<number, (league: LeagueState, oddsContext: Awaited<ReturnType<typeof loadOddsContext>>) => Promise<void>>> = {
-    2: {
-      [baseWeek]: setConferenceChampionships,
-      [ccWeek]: async (leagueState, context) => {
-        await setNatty(leagueState, context);
-        await setBowls(leagueState, context);
-      },
-    },
-    4: {
-      [baseWeek]: setConferenceChampionships,
-      [ccWeek]: async (leagueState, context) => {
-        await setPlayoffSemi(leagueState, context);
-        await setBowls(leagueState, context);
-      },
-      [ccWeek + 1]: setNatty,
-    },
-    12: {
-      [baseWeek]: setConferenceChampionships,
-      [ccWeek]: async (leagueState, context) => {
-        await setPlayoffR1(leagueState, context);
-        await setBowls(leagueState, context);
-      },
-      [ccWeek + 1]: setPlayoffQuarter,
-      [ccWeek + 2]: setPlayoffSemi,
-      [ccWeek + 3]: setNatty,
-    },
-  };
-
-  const action = specialActions[playoffTeams]?.[league.info.currentWeek];
-  if (action) {
-    if (league.info.currentWeek === ccWeek) {
-      const games = await getAllGames();
-      const gamesById = new Map(games.map(game => [game.id, game]));
-      const championshipConferences = league.conferences.filter(
-        conference => conference.confName !== 'Independent',
+  const week = Math.max(BOWL_WEEK, currentWeek === roundCreationWeek ? currentWeek + 1 : currentWeek);
+  const bowls = format === 24 ? getExpandedCfpBowlNames(currentYear) : null;
+  const bowlNames = gameType === 'playoff_quarterfinal' ? bowls?.quarterfinals
+    : gameType === 'playoff_semifinal' ? bowls?.semifinals
+      : undefined;
+  const gamesToCreate = participants.map(([home, away], index) => {
+    const game = createGameRecord(
+      league, home!, away!, week, bowlNames?.[index] ?? label, oddsContext, { neutralSite, gameType },
+    );
+    if (bowls && (bowlNames || gameType === 'national_championship')) {
+      game.venue = getExpandedCfpVenue(currentYear, bowlNames?.[index]);
+    }
+    return game;
+  });
+  if (format === 24 && roundIndex === 0) {
+    const army = league.teams.find(team => team.name === 'Army');
+    const navy = league.teams.find(team => team.name === 'Navy');
+    if (army && navy) {
+      const game = createGameRecord(
+        league, army, navy, CONFERENCE_CHAMPIONSHIP_WEEK, 'Army–Navy', oddsContext,
+        { neutralSite: true, gameType: 'postseason_rivalry' },
       );
-      const championshipIds = championshipConferences
-        .map(conference => conference.championship)
-        .filter((id): id is number => Boolean(id));
-      const championshipsComplete =
-        championshipIds.length === championshipConferences.length &&
-        championshipIds.every(id => gamesById.get(id)?.winnerId);
-      if (!championshipsComplete) return;
-      if (league.resumeSnapshot === null) {
-        const teamsById = new Map(league.teams.map(team => [team.id, team]));
-        const context = await getPostseasonSelectionContext(league, teamsById, true);
-        if (!context) return;
-        const { champions, selection } = context;
-        league.resumeSnapshot = buildResumeComparisonSnapshot({
-          league,
-          games,
-          details: await getGameDetailsByYear(league.info.currentYear),
-          selection,
-          championIds: new Set(champions.map(team => team.id)),
-        });
-      }
+      game.rivalryKey = rivalryKey(army.name, navy.name);
+      gamesToCreate.push(game);
     }
-    await action(league, oddsContext);
-    await finalizeCompletedSeasonIfReady(league);
-    return;
   }
-
-  const currentWeek = league.info.currentWeek;
-  if (playoffTeams === 12 && league.playoff) {
-    const r1Ids = [
-      league.playoff.left_r1_1,
-      league.playoff.left_r1_2,
-      league.playoff.right_r1_1,
-      league.playoff.right_r1_2,
-    ];
-    const quarterIds = [
-      league.playoff.left_quarter_1,
-      league.playoff.left_quarter_2,
-      league.playoff.right_quarter_1,
-      league.playoff.right_quarter_2,
-    ];
-    const semiIds = [league.playoff.left_semi, league.playoff.right_semi];
-
-    if (!quarterIds.some(Boolean)) {
-      const r1Games = await Promise.all(r1Ids.map(id => (id ? getGameById(id) : null)));
-      if (r1Games.every(game => game?.winnerId)) {
-        await setPlayoffQuarter(league, oddsContext, currentWeek);
-      }
-      await finalizeCompletedSeasonIfReady(league);
-      return;
-    }
-
-    if (!semiIds.some(Boolean)) {
-      const qGames = await Promise.all(quarterIds.map(id => (id ? getGameById(id) : null)));
-      if (qGames.every(game => game?.winnerId)) {
-        await setPlayoffSemi(league, oddsContext, currentWeek);
-      }
-      await finalizeCompletedSeasonIfReady(league);
-      return;
-    }
-
-    if (!league.playoff.natty) {
-      const sGames = await Promise.all(semiIds.map(id => (id ? getGameById(id) : null)));
-      if (sGames.every(game => game?.winnerId)) {
-        await setNatty(league, oddsContext, currentWeek);
-      }
-    }
-    await finalizeCompletedSeasonIfReady(league);
-    return;
-  }
-
-  if (playoffTeams === 4 && league.playoff) {
-    if (!league.playoff.left_semi && !league.playoff.right_semi) return;
-    if (!league.playoff.natty) {
-      const semiGames = await Promise.all([
-        league.playoff.left_semi ? getGameById(league.playoff.left_semi) : null,
-        league.playoff.right_semi ? getGameById(league.playoff.right_semi) : null,
-      ]);
-      if (semiGames.every(game => game?.winnerId)) {
-        await setNatty(league, oddsContext, currentWeek);
-      }
-    }
-    await finalizeCompletedSeasonIfReady(league);
-    return;
-  }
-
+  matchups.forEach(({ slot }, index) => {
+    league.playoff[slot] = gamesToCreate[index].id;
+  });
+  await saveGamesAndLeague(gamesToCreate, league, fieldStory ? [fieldStory] : undefined);
+  if (currentWeek === selectionWeek) await setBowls(league, oddsContext);
   await finalizeCompletedSeasonIfReady(league);
 };

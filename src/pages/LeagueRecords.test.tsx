@@ -13,7 +13,7 @@ const buildData = (): LeagueRecordsPageData => {
   const league = buildTestLeague('season');
   return {
     info: league.info,
-    playoffTeams: league.settings.playoffTeams,
+    playoffTeams: league.seasonSettings.playoff.teams,
     team: buildTestTeam(),
     conferences: league.conferences,
     coverage: {

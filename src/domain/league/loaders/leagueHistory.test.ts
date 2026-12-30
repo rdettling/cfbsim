@@ -130,11 +130,9 @@ describe('loadLeagueHistory', () => {
         ],
         postseason: {
           playoff: {
-            format: 2,
+            configuration: { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
             seeds: [1, 2],
-            autobids: 0,
-            conferenceChampionsReceiveTopSeeds: false,
-            games: { championship: 1 },
+            games: { natty: 1 },
           },
           conferenceChampions: [{
             conferenceName: 'Test Conference',
@@ -168,6 +166,17 @@ describe('loadLeagueHistory', () => {
 
     const result = await loadLeagueHistory(2025);
     expect(result.season).toMatchObject({
+      playoff: {
+        bracket: {
+          rounds: [{
+            id: 'national_championship',
+            matchups: [{
+              id: 'natty', game_id: 1, team1: 'Test State', team2: 'Other State',
+              seed1: 1, seed2: 2, score1: 31, score2: 24, spread1: null, spread2: null,
+            }],
+          }],
+        },
+      },
       championship: {
         gameId: 1,
         champion: { name: 'Test State' },

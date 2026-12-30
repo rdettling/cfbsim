@@ -263,7 +263,7 @@ export const resolveConferenceChampion = ({
   if (conference.confName === 'Independent') return null;
   if (conference.championship === null) {
     const leader = standings[0]?.team;
-    return leader ? { team: leader, status: 'projected' } : null;
+    return leader ? { team: leader, status: conference.finalStandings ? 'actual' : 'projected' } : null;
   }
   const game = games.find(candidate => candidate.id === conference.championship);
   if (!game) throw new Error(`${conference.confName} championship game is unavailable.`);

@@ -17,7 +17,7 @@ import {
   validateHistoricalGamesSeason,
 } from '../src/domain/historicalGames';
 import { canonicalCfbdTeamName } from './cfbd_team_names';
-import { getLastWeekByPlayoffTeams } from '../src/domain/league/postseason';
+import { BOWL_WEEK, PLAYOFF_ROUNDS } from '../src/domain/league/postseason';
 import { buildConferenceGameLabel } from '../src/domain/utils/gameLabels';
 import { validateSeasonData } from '../src/domain/seasonDataValidation';
 import type {
@@ -295,31 +295,13 @@ export const getHistoricalWeek = (
     throw new Error(`CFBD game ${String(sourceId)} has an invalid seasonType.`);
   }
   const round = getPlayoffField(raw.playoff, 'round');
-  let weekPlayed = 16;
-  if (playoffTeams === 4) {
-    if (round === 'championship') weekPlayed = 17;
-    else if (round !== null && round !== 'semifinal') {
-      throw new Error(`CFBD game ${String(sourceId)} has an unsupported playoff round.`);
-    }
-  } else if (playoffTeams === 12) {
-    const weeks: Record<string, number> = {
-      first_round: 16,
-      quarterfinal: 17,
-      semifinal: 18,
-      championship: 19,
-    };
-    if (round !== null) {
-      const mappedWeek = weeks[round];
-      if (mappedWeek === undefined) {
-        throw new Error(`CFBD game ${String(sourceId)} has an unsupported playoff round.`);
-      }
-      weekPlayed = mappedWeek;
-    }
+  if (round === null || playoffTeams === 2) return BOWL_WEEK;
+  const gameType = round === 'championship' ? 'national_championship' : `playoff_${round}`;
+  const index = PLAYOFF_ROUNDS[playoffTeams].findIndex(entry => entry.gameType === gameType);
+  if (index === -1) {
+    throw new Error(`CFBD game ${String(sourceId)} has an unsupported playoff round.`);
   }
-  if (weekPlayed > getLastWeekByPlayoffTeams(playoffTeams)) {
-    throw new Error(`CFBD game ${String(sourceId)} exceeds the configured season.`);
-  }
-  return weekPlayed;
+  return BOWL_WEEK + index;
 };
 
 const toHistoricalGame = (

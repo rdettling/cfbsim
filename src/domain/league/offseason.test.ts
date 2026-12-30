@@ -51,12 +51,10 @@ const buildHistoricalLeague = (
       lastWeek: 18,
     },
     teams,
-    settings: {
+    nextSeason: {
       conferencePolicy: 'historical',
       postseasonPolicy: 'historical',
-      playoffTeams: 4,
-      playoffAutobids: 0,
-      conferenceChampionsReceiveTopSeeds: false,
+      playoff: { teams: 4, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
     },
     idCounters: { game: 2, player: teams.length * 80 + 1 },
   });
@@ -114,7 +112,7 @@ describe('historical realignment', () => {
 
   it('does not add programs when conference alignment is fixed', async () => {
     const league = buildHistoricalLeague(2024, year2024 as unknown as SeasonData);
-    league.settings.conferencePolicy = 'current';
+    league.nextSeason.conferencePolicy = 'current';
     league.conferences[0].championship = 99;
     league.conferences[0].finalStandings = {
       year: 2024,
@@ -183,20 +181,18 @@ describe('historical realignment', () => {
         finalStandings: null,
         teams: [existing],
       }],
-      settings: {
+      nextSeason: {
         conferencePolicy: 'historical',
         postseasonPolicy: 'custom',
-        playoffTeams: 12,
-        playoffAutobids: 5,
-        conferenceChampionsReceiveTopSeeds: true,
+        playoff: { teams: 12, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
       },
     });
     const yearData: SeasonData = {
       year: 2024,
       playoff: {
         teams: 12,
-        conf_champ_autobids: 5,
-        conf_champ_top_4: true,
+        selection: { type: 'at-large' },
+        seeding: { type: 'straight' },
       },
       conferences: {
         CUSA: { games: 8, teams: ['Alabama', 'Delaware'] },

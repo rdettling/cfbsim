@@ -63,7 +63,7 @@ export const loadDashboard = async (): Promise<DashboardPageResult> => {
 
   return {
     info: league.info,
-    playoffTeams: league.settings.playoffTeams,
+    playoffTeams: league.seasonSettings.playoff.teams,
     prev_game: prevGame,
     curr_game: currGame,
     liveGameId: liveGames.find(game => String(game.id) === currGame?.id)?.id ?? null,

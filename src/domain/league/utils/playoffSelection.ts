@@ -1,5 +1,7 @@
 import type { Team } from '../../../types/domain';
 import type { LeagueState } from '../../../types/league';
+import { getChampionSeedCount } from './playoffConfiguration';
+import { CFP_CHAMPION_CONFERENCES, isCfpGroupOfSixTeam } from './cfpQualification';
 
 export type PlayoffSelection = {
   order: Team[];
@@ -10,48 +12,32 @@ export const buildPlayoffSelection = (
   league: LeagueState,
   conferenceChampions: Team[],
 ): PlayoffSelection => {
-  const format = league.settings.playoffTeams;
-  if (format === 2 || format === 4) {
-    return {
-      order: league.teams.slice().sort((a, b) => a.ranking - b.ranking),
-      autobidIds: new Set<number>(),
-    };
+  const playoff = league.seasonSettings.playoff;
+  const { teams, selection } = playoff;
+  const ranked = league.teams.slice().sort((a, b) => a.ranking - b.ranking || a.id - b.id);
+  const championIds = new Set(conferenceChampions.map(team => team.id));
+  const champions = ranked.filter(team => championIds.has(team.id));
+  const automatic = selection.type === 'conference-champions'
+    ? champions.slice(0, selection.autobids)
+    : selection.type === 'official-cfp'
+      ? champions.filter(team => CFP_CHAMPION_CONFERENCES.includes(team.conference))
+      : [];
+  if (selection.type === 'official-cfp') {
+    const groupQualifier = ranked.find(isCfpGroupOfSixTeam);
+    if (groupQualifier) automatic.push(groupQualifier);
   }
 
-  const autobids = conferenceChampions
-    .slice()
-    .sort((a, b) => a.ranking - b.ranking)
-    .slice(0, league.settings.playoffAutobids);
-  const autobidIds = new Set(autobids.map(team => team.id));
-  const wildCards = league.teams
-    .filter(team => !autobidIds.has(team.id))
-    .sort((a, b) => a.ranking - b.ranking);
-
-  const cutoff = 8 - (league.settings.playoffAutobids - 4);
-  const nonPlayoffTeams = wildCards.slice(cutoff);
-  const wildCardPool = wildCards.slice(0, cutoff);
-
-  let byes: Team[] = [];
-  let remainingAutobids: Team[] = [];
-  let remainingWildCards: Team[] = [];
-
-  if (league.settings.conferenceChampionsReceiveTopSeeds) {
-    byes = autobids.slice(0, 4);
-    remainingAutobids = autobids.slice(4);
-    remainingWildCards = wildCardPool.slice();
-  } else {
-    const allCandidates = [...autobids, ...wildCardPool]
-      .sort((a, b) => a.ranking - b.ranking);
-    byes = allCandidates.slice(0, 4);
-    const byeIds = new Set(byes.map(team => team.id));
-    remainingAutobids = autobids.filter(team => !byeIds.has(team.id));
-    remainingWildCards = wildCardPool.filter(team => !byeIds.has(team.id));
-  }
-
-  const seededRest = [...remainingWildCards, ...remainingAutobids]
-    .sort((a, b) => a.ranking - b.ranking);
+  const autobidIds = new Set(automatic.map(team => team.id));
+  const atLarge = ranked.filter(team => !autobidIds.has(team.id)).slice(0, teams - autobidIds.size);
+  const fieldIds = new Set([...autobidIds, ...atLarge.map(team => team.id)]);
+  const priority = champions.filter(team => autobidIds.has(team.id)).slice(0, getChampionSeedCount(playoff));
+  const priorityIds = new Set(priority.map(team => team.id));
   return {
-    order: [...byes, ...seededRest, ...nonPlayoffTeams],
+    order: [
+      ...priority,
+      ...ranked.filter(team => fieldIds.has(team.id) && !priorityIds.has(team.id)),
+      ...ranked.filter(team => !fieldIds.has(team.id)),
+    ],
     autobidIds,
   };
 };

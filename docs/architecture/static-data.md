@@ -211,8 +211,8 @@ supported starting season:
   "year": 2026,
   "playoff": {
     "teams": 12,
-    "conf_champ_top_4": false,
-    "conf_champ_autobids": 5
+    "selection": { "type": "conference-champions", "autobids": 5 },
+    "seeding": { "type": "straight" }
   },
   "conferences": {
     "Big Ten": {
@@ -228,17 +228,18 @@ supported starting season:
 The contract is:
 
 - `year` matches the filename and requested runtime year.
-- `playoff.teams` is 2, 4, or 12.
-- Two- and four-team formats use zero autobids and disable top-four conference
-  champion seeding.
-- Autobids are integers from 0 through 10. Top-four champion seeding in a
-  12-team format requires at least four autobids.
+- `playoff.teams` is 2, 4, 12, or 24.
+- `playoff.selection` is `at-large`, `conference-champions` with an integer
+  `autobids` count, or `official-cfp` for the 24-team format.
+- `playoff.seeding` is `straight` or `champions-first` with a `count` that fits
+  both the bracket's byes and its guaranteed champion bids. Two- and four-team
+  playoffs use at-large selection and straight seeding.
 - A conference's `games` is an integer from zero through the lesser of 12 and
   one fewer than its member count.
 - Every team belongs to exactly one conference or the `independents` array.
 - Conference `teams` and `independents` are exact arrays of canonical program
   names; duplicate and unknown names are rejected.
-- `results: null` means scheduled. Only the newest season may be scheduled.
+- `results: null` means scheduled. Scheduled seasons follow all completed seasons.
 - A completed `results` object covers the exact active-team universe.
 - Every result contains exactly `rank`, `wins`, and `losses`; records are
   nonnegative integers.
@@ -376,7 +377,7 @@ npm run data:check -- --scope historical-games
 
 - exact-schema validates every committed JSON family;
 - verifies that season filenames, embedded years, and the season index agree;
-- allows null results only on the newest season;
+- allows null results on starting seasons after the newest completed season;
 - checks program, conference, rivalry, and logo references;
 - requires historical games only for completed seasons and verifies program
   coverage;
@@ -534,7 +535,7 @@ Do not hand-edit a projection to make a check pass.
 1. Copy the newest season only as a structural starting point.
 2. Create `public/data/seasons/YYYY.json` with the new year, exact topology,
    playoff configuration, and `results: null`.
-3. Confirm it is the newest season and the only scheduled season.
+3. Confirm it follows all completed seasons. More than one scheduled season may be available.
 4. Run:
 
 ```text
@@ -625,8 +626,8 @@ conference data—decides the active universe.
 
 ### A scheduled-season check fails
 
-Only the numerically newest season may use `results: null`. All older seasons
-must have exact full-field results.
+Seasons with `results: null` must follow the newest completed season.
+Completed seasons require exact full-field results.
 
 ### A logo or catalog reference fails
 

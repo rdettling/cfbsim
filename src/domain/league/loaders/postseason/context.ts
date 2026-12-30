@@ -15,7 +15,7 @@ export const formatPostseasonRecord = (team: Team) =>
 export const loadPostseasonContext = async (loadedLeague?: LeagueState) => {
   const league = loadedLeague ?? await loadLeagueOrThrow();
   const games = await getAllGames();
-  const format = league.settings.playoffTeams;
+  const format = league.seasonSettings.playoff.teams;
   const teamsById = new Map(league.teams.map(team => [team.id, team]));
   const persistedTeams = league.playoff.seeds
     .map(id => teamsById.get(id))

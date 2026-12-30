@@ -2,8 +2,8 @@
   "year": 2022,
   "playoff": {
     "teams": 4,
-    "conf_champ_top_4": false,
-    "conf_champ_autobids": 0
+    "selection": { "type": "at-large" },
+    "seeding": { "type": "straight" }
   },
   "conferences": {
     "SEC": {

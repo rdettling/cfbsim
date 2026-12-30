@@ -79,7 +79,7 @@ export interface GeneratedGameNews {
 }
 
 const PLAYOFF_TYPES = new Set<GameType>([
-  'playoff_first_round',
+  'playoff_first_round', 'playoff_second_round',
   'playoff_quarterfinal',
   'playoff_semifinal',
 ]);

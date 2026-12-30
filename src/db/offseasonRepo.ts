@@ -23,7 +23,7 @@ type GenericOffseasonTransitionStage = Extract<
 
 export interface OffseasonTransitionCommit {
   expectedStage: GenericOffseasonTransitionStage;
-  expectedSettings?: NextSeasonConfiguration;
+  expectedNextSeason?: NextSeasonConfiguration;
   league: LeagueState;
   history?: HistoryData;
   detailPruning?: { year: number; retainedGameIds: Set<number> };
@@ -65,7 +65,7 @@ const assertProgramEntryRecords = (
 
 export const commitOffseasonTransition = async ({
   expectedStage,
-  expectedSettings,
+  expectedNextSeason,
   league,
   history,
   detailPruning,
@@ -103,9 +103,9 @@ export const commitOffseasonTransition = async ({
     }
 
     if (
-      expectedSettings &&
-      JSON.stringify(persistedLeague.settings) !==
-        JSON.stringify(expectedSettings)
+      expectedNextSeason &&
+      JSON.stringify(persistedLeague.nextSeason) !==
+        JSON.stringify(expectedNextSeason)
     ) {
       throw new OffseasonConfigurationConflictError();
     }

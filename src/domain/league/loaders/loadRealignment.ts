@@ -2,7 +2,6 @@ import { HistoricalDataError } from '../../../types/league';
 import { resolveHistoricalData } from '../historicalData';
 import { loadLeagueOrThrow } from '../leagueStore';
 import { buildNextSeasonPreview } from '../nextSeasonPreview';
-import { LAST_WEEK_BY_PLAYOFF_TEAMS } from '../postseason';
 import { buildLeagueNavigationEnvelope } from './navigationEnvelope';
 
 export const loadRealignment = async () => {
@@ -38,10 +37,8 @@ export const loadRealignment = async () => {
 
   return {
     ...envelope,
-    configuration: league.settings,
-    previousPlayoffTeams: Object.keys(LAST_WEEK_BY_PLAYOFF_TEAMS)
-      .map(Number)
-      .find(teams => LAST_WEEK_BY_PLAYOFF_TEAMS[teams] === league.info.lastWeek) ?? null,
+    configuration: league.nextSeason,
+    previousPlayoffTeams: league.seasonSettings.playoff.teams,
     preview,
     previewError,
   };

@@ -604,11 +604,7 @@ describe('buildAwards', () => {
     finalLeague.resumeSnapshot = {
       year: finalLeague.info.currentYear,
       frozenAfterWeek: 15,
-      playoff: {
-        teams: finalLeague.settings.playoffTeams,
-        autobids: finalLeague.settings.playoffAutobids,
-        conferenceChampionsReceiveTopSeeds: finalLeague.settings.conferenceChampionsReceiveTopSeeds,
-      },
+      playoff: finalLeague.seasonSettings.playoff,
       teams: teams.map(team => ({
         teamId: team.id,
         name: team.name,

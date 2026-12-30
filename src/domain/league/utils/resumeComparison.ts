@@ -6,7 +6,8 @@ import type {
   ResumeSnapshotResult,
   ResumeSnapshotTeam,
 } from '../../../types/league';
-import { CONFERENCE_CHAMPIONSHIP_WEEK } from '../postseason';
+import { getPlayoffSelectionWeek } from '../postseason';
+import { getPlayoffByeCount } from './playoffConfiguration';
 import type { PlayoffSelection } from './playoffSelection';
 import { formatRecord } from '../../sim/teamRecords';
 import { comparePollOrder, getResumeScore } from '../../sim/rankingScores';
@@ -38,7 +39,7 @@ export const buildResumeComparisonTeams = ({
 }: ResumeComparisonInput): ResumeSnapshotTeam[] => {
   const currentYearGames = games.filter(game => game.year === league.info.currentYear);
   const teamsById = new Map(league.teams.map(team => [team.id, team]));
-  const selectedTeams = selection.order.slice(0, league.settings.playoffTeams);
+  const selectedTeams = selection.order.slice(0, league.seasonSettings.playoff.teams);
   const selectionById = new Map(selectedTeams.map((team, index) => [team.id, index + 1]));
   const resumeScores = new Map(league.teams.map(team => [team.id, getResumeScore(team)]));
   const performanceIndexes = buildPerformanceIndexMap(
@@ -131,7 +132,7 @@ export const buildResumeComparisonTeams = ({
         worstLoss: toResult(results.worstLoss),
         seed,
         isAutobid: selection.autobidIds.has(team.id),
-        hasBye: league.settings.playoffTeams === 12 && seed !== null && seed <= 4,
+        hasBye: seed !== null && seed <= getPlayoffByeCount(league.seasonSettings.playoff.teams),
         isChampion: championIds.has(team.id),
       };
     });
@@ -141,12 +142,7 @@ export const buildResumeComparisonSnapshot = (
   input: ResumeComparisonInput,
 ): ResumeComparisonSnapshot => ({
   year: input.league.info.currentYear,
-  frozenAfterWeek: CONFERENCE_CHAMPIONSHIP_WEEK,
-  playoff: {
-    teams: input.league.settings.playoffTeams,
-    autobids: input.league.settings.playoffAutobids,
-    conferenceChampionsReceiveTopSeeds:
-      input.league.settings.conferenceChampionsReceiveTopSeeds,
-  },
+  frozenAfterWeek: getPlayoffSelectionWeek(input.league.seasonSettings.playoff.teams),
+  playoff: structuredClone(input.league.seasonSettings.playoff),
   teams: buildResumeComparisonTeams(input),
 });

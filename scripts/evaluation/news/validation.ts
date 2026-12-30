@@ -157,7 +157,7 @@ const validateReaderLanguage = (entry: NewsAuditEntry) => {
 const validateStorylines = (entry: NewsAuditEntry) => {
   const facts = entry.trace.facts;
   const storylines = new Set(entry.item.storylines);
-  const playoff = facts.gameType === 'playoff_first_round' ||
+  const playoff = facts.gameType === 'playoff_first_round' || facts.gameType === 'playoff_second_round' ||
     facts.gameType === 'playoff_quarterfinal' ||
     facts.gameType === 'playoff_semifinal';
   return (!storylines.has('championship') || facts.gameType === 'national_championship' || facts.gameType === 'conference_championship') &&
@@ -294,8 +294,12 @@ export const buildNewsAuditViolations = (entries: NewsAuditEntry[]) => {
   if (invalidRankReferences.length) violations.push(notice('ranking_reference_outside_top_25', 'Reader-facing copy references a ranking outside the top 25.', invalidRankReferences.map(entry => entry.auditId)));
   const missingScores = entries.filter(entry => !scoreIsVisible(entry));
   if (missingScores.length) violations.push(notice('missing_final_score', 'A story does not expose its final score in the headline or deck.', missingScores.map(entry => entry.auditId)));
-  const coveredGameTypes = new Set(natural.map(entry => entry.trace.facts.gameType));
-  const missingGameTypes = GAME_TYPES.filter(type => !coveredGameTypes.has(type));
+  const simulatedGameTypes = new Set(natural.map(entry => entry.trace.facts.gameType));
+  const scenarioGameTypes = new Set(scenarios.map(entry => entry.trace.facts.gameType));
+  const missingGameTypes = GAME_TYPES.filter(type =>
+    !simulatedGameTypes.has(type) &&
+    !((type === 'playoff_second_round' || type === 'postseason_rivalry') && scenarioGameTypes.has(type)),
+  );
   if (missingGameTypes.length) violations.push(notice('missing_game_type_coverage', `Corpus is missing game types: ${missingGameTypes.join(', ')}.`));
   const coveredScenarioAngles = new Set(scenarios.map(entry => entry.item.primaryAngle));
   const missingAngles = GAME_STORY_ANGLES.filter(angle => !coveredScenarioAngles.has(angle));

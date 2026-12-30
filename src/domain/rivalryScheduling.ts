@@ -36,6 +36,9 @@ export const withoutDeclinedRivalries = (
   };
 };
 
+export const withoutPostselectionRivalry = (rivalries: RivalriesData, playoffTeams: number) =>
+  playoffTeams === 24 ? withoutDeclinedRivalries(rivalries, [rivalryKey('Army', 'Navy')]) : rivalries;
+
 export const rivalryWarningKey = (warning: RivalryPlanWarning) =>
   `${warning.code}:${rivalryKey(warning.teamA, warning.teamB)}`;
 

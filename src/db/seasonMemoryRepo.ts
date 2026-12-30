@@ -1,3 +1,4 @@
+import { isPlayoffConfiguration } from '../domain/league/utils/playoffConfiguration';
 import type {
   GameRecord,
   HistoricalPlayerRecord,
@@ -14,11 +15,11 @@ import {
   type SeasonPostseasonArchive,
   type SeasonTeamSnapshot,
 } from '../types/memory';
-import type { LeagueState } from '../types/league';
+import type { LeagueState, PlayoffGameSlot } from '../types/league';
 import {
   getArchivedPlayoffGameIds,
-  getArchivedPostseasonGameType,
 } from '../domain/league/postseasonArchive';
+import { getPlayoffGameSlots, PLAYOFF_ROUNDS, resolvePlayoffParticipant } from '../domain/league/postseason';
 import { PLAYER_SEASON_STAT_KEYS } from '../domain/league/gameDetails';
 import { getDb } from './db';
 
@@ -32,97 +33,44 @@ const hasExactKeys = (value: Record<string, unknown>, keys: readonly string[]) =
 
 const isId = (value: unknown) => Number.isInteger(value) && Number(value) > 0;
 
-const PLAYOFF_GAME_KEYS = {
-  2: ['championship'],
-  4: ['leftSemifinal', 'rightSemifinal', 'championship'],
-  12: [
-    'leftFirstRound1',
-    'leftFirstRound2',
-    'rightFirstRound1',
-    'rightFirstRound2',
-    'leftQuarterfinal1',
-    'leftQuarterfinal2',
-    'rightQuarterfinal1',
-    'rightQuarterfinal2',
-    'leftSemifinal',
-    'rightSemifinal',
-    'championship',
-  ],
-} as const;
-
-const matchupKey = (teamAId: number, teamBId: number) =>
-  teamAId < teamBId ? `${teamAId}:${teamBId}` : `${teamBId}:${teamAId}`;
-
-const assertMatchup = (
-  gameById: Map<number, GameRecord>,
-  gameId: number,
-  teamAId: number,
-  teamBId: number,
-) => {
-  const game = gameById.get(gameId);
-  if (!game || matchupKey(game.teamAId, game.teamBId) !== matchupKey(teamAId, teamBId)) {
-    throw new SeasonMemoryDataIntegrityError();
-  }
-  return game;
-};
-
 const assertPlayoffBracket = (
   playoff: SeasonPlayoffArchive,
   gameById: Map<number, GameRecord>,
 ) => {
-  const seeds = playoff.seeds;
-  if (playoff.format === 2) {
-    assertMatchup(gameById, playoff.games.championship, seeds[0], seeds[1]);
-    return;
+  const winners = new Map<PlayoffGameSlot, number>();
+  for (const round of PLAYOFF_ROUNDS[playoff.configuration.teams]) {
+    for (const { slot, participants } of round.matchups) {
+      const gameId = playoff.games[slot];
+      const game = gameId === undefined ? undefined : gameById.get(gameId);
+      const [home, away] = participants.map(participant =>
+        resolvePlayoffParticipant(participant, playoff.seeds, winners),
+      );
+      if (
+        !game ||
+        game.gameType !== round.gameType ||
+        game.teamAId !== home ||
+        game.teamBId !== away ||
+        game.winnerId === null ||
+        (game.winnerId !== home && game.winnerId !== away)
+      ) throw new SeasonMemoryDataIntegrityError();
+      winners.set(slot, game.winnerId);
+    }
   }
-  if (playoff.format === 4) {
-    const left = assertMatchup(gameById, playoff.games.leftSemifinal, seeds[0], seeds[3]);
-    const right = assertMatchup(gameById, playoff.games.rightSemifinal, seeds[1], seeds[2]);
-    assertMatchup(
-      gameById,
-      playoff.games.championship,
-      left.winnerId!,
-      right.winnerId!,
-    );
-    return;
-  }
-  const games = playoff.games;
-  const leftFirst1 = assertMatchup(gameById, games.leftFirstRound1, seeds[7], seeds[8]);
-  const leftFirst2 = assertMatchup(gameById, games.leftFirstRound2, seeds[4], seeds[11]);
-  const rightFirst1 = assertMatchup(gameById, games.rightFirstRound1, seeds[6], seeds[9]);
-  const rightFirst2 = assertMatchup(gameById, games.rightFirstRound2, seeds[5], seeds[10]);
-  const leftQuarter1 = assertMatchup(gameById, games.leftQuarterfinal1, seeds[0], leftFirst1.winnerId!);
-  const leftQuarter2 = assertMatchup(gameById, games.leftQuarterfinal2, seeds[3], leftFirst2.winnerId!);
-  const rightQuarter1 = assertMatchup(gameById, games.rightQuarterfinal1, seeds[1], rightFirst1.winnerId!);
-  const rightQuarter2 = assertMatchup(gameById, games.rightQuarterfinal2, seeds[2], rightFirst2.winnerId!);
-  const leftSemi = assertMatchup(gameById, games.leftSemifinal, leftQuarter1.winnerId!, leftQuarter2.winnerId!);
-  const rightSemi = assertMatchup(gameById, games.rightSemifinal, rightQuarter1.winnerId!, rightQuarter2.winnerId!);
-  assertMatchup(gameById, games.championship, leftSemi.winnerId!, rightSemi.winnerId!);
 };
 
 const isPlayoff = (value: unknown): value is SeasonPlayoffArchive => {
   if (
     !isRecord(value) ||
-    !hasExactKeys(value, [
-      'format',
-      'seeds',
-      'autobids',
-      'conferenceChampionsReceiveTopSeeds',
-      'games',
-    ]) ||
-    (value.format !== 2 && value.format !== 4 && value.format !== 12) ||
+    !hasExactKeys(value, ['configuration', 'seeds', 'games']) ||
+    !isPlayoffConfiguration(value.configuration) ||
     !Array.isArray(value.seeds) ||
-    value.seeds.length !== value.format ||
+    value.seeds.length !== value.configuration.teams ||
     !value.seeds.every(isId) ||
-    new Set(value.seeds).size !== value.seeds.length ||
-    !Number.isInteger(value.autobids) ||
-    Number(value.autobids) < 0 ||
-    Number(value.autobids) > value.format ||
-    typeof value.conferenceChampionsReceiveTopSeeds !== 'boolean'
+    new Set(value.seeds).size !== value.seeds.length
   ) return false;
   const games = value.games;
   if (!isRecord(games)) return false;
-  const keys = PLAYOFF_GAME_KEYS[value.format];
+  const keys = getPlayoffGameSlots(value.configuration.teams);
   return (
     hasExactKeys(games, keys) &&
     keys.every(key => isId(games[key])) &&
@@ -138,7 +86,7 @@ const isConferenceChampion = (
   typeof value.conferenceName === 'string' &&
   value.conferenceName.trim().length > 0 &&
   isId(value.teamId) &&
-  isId(value.championshipGameId);
+  (value.championshipGameId === null || isId(value.championshipGameId));
 
 const isBowl = (value: unknown): value is SeasonBowlArchive =>
   isRecord(value) &&
@@ -148,17 +96,18 @@ const isBowl = (value: unknown): value is SeasonBowlArchive =>
   value.name.trim().length > 0 &&
   (value.tier === 'ny6' || value.tier === 'other');
 
-const isPostseason = (value: unknown): value is SeasonPostseasonArchive =>
-  isRecord(value) &&
-  hasExactKeys(value, ['playoff', 'conferenceChampions', 'bowls']) &&
-  isPlayoff(value.playoff) &&
-  Array.isArray(value.conferenceChampions) &&
-  value.conferenceChampions.every(isConferenceChampion) &&
-  new Set(value.conferenceChampions.map(entry => entry.conferenceName)).size ===
-    value.conferenceChampions.length &&
-  Array.isArray(value.bowls) &&
-  value.bowls.every(isBowl) &&
-  new Set(value.bowls.map(entry => entry.gameId)).size === value.bowls.length;
+const isPostseason = (value: unknown): value is SeasonPostseasonArchive => {
+  if (!isRecord(value) || !hasExactKeys(value, ['playoff', 'conferenceChampions', 'bowls'])) return false;
+  const { playoff, conferenceChampions, bowls } = value;
+  return isPlayoff(playoff) &&
+    Array.isArray(conferenceChampions) &&
+    conferenceChampions.every(isConferenceChampion) &&
+    conferenceChampions.every(entry => (entry.championshipGameId === null) === (playoff.configuration.teams === 24)) &&
+    new Set(conferenceChampions.map(entry => entry.conferenceName)).size === conferenceChampions.length &&
+    Array.isArray(bowls) &&
+    bowls.every(isBowl) &&
+    new Set(bowls.map(entry => entry.gameId)).size === bowls.length;
+};
 
 const isAward = (value: unknown): value is SeasonAwardWinner => {
   if (
@@ -302,8 +251,8 @@ export const assertSeasonMemoryReferences = (
       throw new SeasonMemoryDataIntegrityError();
     }
     const playoffGameIds = getArchivedPlayoffGameIds(memory.postseason.playoff);
-    const conferenceGameIds = memory.postseason.conferenceChampions.map(
-      entry => entry.championshipGameId,
+    const conferenceGameIds = memory.postseason.conferenceChampions.flatMap(entry =>
+      entry.championshipGameId === null ? [] : [entry.championshipGameId],
     );
     const bowlGameIds = memory.postseason.bowls.map(entry => entry.gameId);
     const archiveGameIds = [...playoffGameIds, ...conferenceGameIds, ...bowlGameIds];
@@ -319,15 +268,18 @@ export const assertSeasonMemoryReferences = (
         throw new SeasonMemoryDataIntegrityError();
       }
     }
-    for (const gameId of playoffGameIds) {
-      const game = gameById.get(gameId)!;
-      if (game.gameType !== getArchivedPostseasonGameType(memory, gameId)) {
-        throw new SeasonMemoryDataIntegrityError();
-      }
-    }
     assertPlayoffBracket(memory.postseason.playoff, gameById);
     for (const champion of memory.postseason.conferenceChampions) {
-      const game = gameById.get(champion.championshipGameId);
+      if (memory.postseason.playoff.configuration.teams === 24) {
+        if (
+          champion.championshipGameId !== null ||
+          snapshotsByTeamId.get(champion.teamId)?.conference !== champion.conferenceName
+        ) throw new SeasonMemoryDataIntegrityError();
+        continue;
+      }
+      const game = champion.championshipGameId === null
+        ? undefined
+        : gameById.get(champion.championshipGameId);
       if (
         !snapshotTeamIds.has(champion.teamId) ||
         game?.gameType !== 'conference_championship' ||

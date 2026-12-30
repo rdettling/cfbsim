@@ -1,3 +1,5 @@
+import { isPlayoffConfiguration } from '../domain/league/utils/playoffConfiguration';
+import { getLastWeekByPlayoffTeams, getPlayoffGameSlots } from '../domain/league/postseason';
 import { isLeagueStage } from '../constants/stages';
 import { POSITION_ORDER, ROSTER } from '../domain/rosterConfig';
 import type { PlayerRecord } from '../types/db';
@@ -6,6 +8,8 @@ import type {
   ConferenceFinalStandings,
   Info,
   NextSeasonConfiguration,
+  PlayoffTeamCount,
+  SeasonSettings,
   ScheduleGame,
   Team,
 } from '../types/domain';
@@ -24,7 +28,8 @@ const LEAGUE_KEYS = [
   'scheduleBuilt',
   'simInitialized',
   'lineupOrder',
-  'settings',
+  'seasonSettings',
+  'nextSeason',
   'playoff',
   'resumeSnapshot',
   'idCounters',
@@ -103,34 +108,10 @@ const PENDING_RIVALRY_KEYS = [
   'neutralSite',
   'venue',
 ] as const;
-const SETTINGS_KEYS = [
-  'conferencePolicy',
-  'postseasonPolicy',
-  'playoffTeams',
-  'playoffAutobids',
-  'conferenceChampionsReceiveTopSeeds',
-] as const;
+const SEASON_SETTINGS_KEYS = ['conferencePolicy', 'playoff'] as const;
+const NEXT_SEASON_KEYS = [...SEASON_SETTINGS_KEYS, 'postseasonPolicy'] as const;
 const ID_COUNTER_KEYS = ['game', 'player'] as const;
-const PLAYOFF_KEYS = [
-  'seeds',
-  'left_r1_1',
-  'left_r1_2',
-  'right_r1_1',
-  'right_r1_2',
-  'left_quarter_1',
-  'left_quarter_2',
-  'right_quarter_1',
-  'right_quarter_2',
-  'left_semi',
-  'right_semi',
-  'natty',
-] as const;
 const RESUME_SNAPSHOT_KEYS = ['year', 'frozenAfterWeek', 'playoff', 'teams'] as const;
-const RESUME_PLAYOFF_KEYS = [
-  'teams',
-  'autobids',
-  'conferenceChampionsReceiveTopSeeds',
-] as const;
 const RESUME_TEAM_KEYS = [
   'teamId',
   'name',
@@ -351,12 +332,13 @@ const hasCoherentConferenceFinalStandings = (
   conferences: unknown[],
   teams: unknown[],
   currentYear: number,
+  format: PlayoffTeamCount,
 ) => conferences.every(value => {
   if (!isRecord(value) || !Array.isArray(value.teams)) return false;
   if (value.confName === 'Independent') {
     return value.championship === null && value.finalStandings === null;
   }
-  if ((value.championship === null) !== (value.finalStandings === null)) {
+  if (format === 24 ? value.championship !== null : (value.championship === null) !== (value.finalStandings === null)) {
     return false;
   }
   if (value.finalStandings === null) return true;
@@ -384,28 +366,31 @@ const isPendingRivalry = (value: unknown) =>
   typeof value.neutralSite === 'boolean' &&
   isNullableString(value.venue);
 
-const isCurrentSettings = (
-  value: unknown,
-): value is NextSeasonConfiguration =>
-  isRecord(value) &&
-  hasExactKeys(value, SETTINGS_KEYS) &&
+const hasSeasonSettings = (value: Record<string, unknown>) =>
   (value.conferencePolicy === 'historical' || value.conferencePolicy === 'current') &&
-  (value.postseasonPolicy === 'historical' || value.postseasonPolicy === 'custom') &&
-  (value.playoffTeams === 2 || value.playoffTeams === 4 || value.playoffTeams === 12) &&
-  isIntegerAtLeast(value.playoffAutobids, 0) &&
-  typeof value.conferenceChampionsReceiveTopSeeds === 'boolean';
+  isPlayoffConfiguration(value.playoff);
 
-const isCurrentPlayoffState = (value: unknown) => {
+const isSeasonSettings = (value: unknown): value is SeasonSettings =>
+  isRecord(value) && hasExactKeys(value, SEASON_SETTINGS_KEYS) && hasSeasonSettings(value);
+
+const isNextSeasonConfiguration = (value: unknown): value is NextSeasonConfiguration =>
+  isRecord(value) &&
+  hasExactKeys(value, NEXT_SEASON_KEYS) &&
+  (value.postseasonPolicy === 'historical' || value.postseasonPolicy === 'custom') &&
+  hasSeasonSettings(value);
+
+const isCurrentPlayoffState = (value: unknown, format: PlayoffTeamCount) => {
+  const slots = getPlayoffGameSlots(format);
   if (
     !isRecord(value) ||
-    !hasOnlyKeys(value, PLAYOFF_KEYS) ||
+    !hasOnlyKeys(value, ['seeds', ...slots]) ||
     !Object.prototype.hasOwnProperty.call(value, 'seeds') ||
     !Array.isArray(value.seeds) ||
     !value.seeds.every(seed => isIntegerAtLeast(seed, 1))
   ) {
     return false;
   }
-  return PLAYOFF_KEYS.slice(1).every(key =>
+  return slots.every(key =>
     !Object.prototype.hasOwnProperty.call(value, key) ||
     isIntegerAtLeast(value[key], 1));
 };
@@ -443,11 +428,7 @@ const isResumeSnapshot = (value: unknown) => {
   return (
     isIntegerAtLeast(value.year, 1) &&
     isIntegerAtLeast(value.frozenAfterWeek, 0) &&
-    isRecord(playoff) &&
-    hasExactKeys(playoff, RESUME_PLAYOFF_KEYS) &&
-    (playoff.teams === 2 || playoff.teams === 4 || playoff.teams === 12) &&
-    isIntegerAtLeast(playoff.autobids, 0) &&
-    typeof playoff.conferenceChampionsReceiveTopSeeds === 'boolean' &&
+    isPlayoffConfiguration(playoff) &&
     Array.isArray(value.teams) &&
     value.teams.length > 0 &&
     value.teams.every(isResumeTeam)
@@ -484,6 +465,9 @@ export function assertCurrentLeagueState(
     isRecord(value) &&
     hasExactKeys(value, LEAGUE_KEYS) &&
     isCurrentInfo(info) &&
+    isSeasonSettings(value.seasonSettings) &&
+    isNextSeasonConfiguration(value.nextSeason) &&
+    info.lastWeek === getLastWeekByPlayoffTeams(value.seasonSettings.playoff.teams) &&
     Array.isArray(value.teams) &&
     value.teams.length > 0 &&
     value.teams.every(isCurrentTeam) &&
@@ -491,7 +475,7 @@ export function assertCurrentLeagueState(
     Array.isArray(value.conferences) &&
     value.conferences.length > 0 &&
     value.conferences.every(isCurrentConference) &&
-    hasCoherentConferenceFinalStandings(value.conferences, value.teams, info.currentYear) &&
+    hasCoherentConferenceFinalStandings(value.conferences, value.teams, info.currentYear, value.seasonSettings.playoff.teams) &&
     Array.isArray(value.pending_rivalries) &&
     value.pending_rivalries.every(isPendingRivalry) &&
     Array.isArray(value.declinedRivalries) &&
@@ -505,8 +489,7 @@ export function assertCurrentLeagueState(
       POSITION_ORDER.includes(position) && Array.isArray(ids) && ids.length >= ROSTER[position].starters &&
       new Set(ids).size === ids.length && ids.every(id => isIntegerAtLeast(id, 1)),
     ) &&
-    isCurrentSettings(value.settings) &&
-    isCurrentPlayoffState(value.playoff) &&
+    isCurrentPlayoffState(value.playoff, value.seasonSettings.playoff.teams) &&
     (value.resumeSnapshot === null || isResumeSnapshot(value.resumeSnapshot)) &&
     isRecord(counters) &&
     hasExactKeys(counters, ID_COUNTER_KEYS) &&

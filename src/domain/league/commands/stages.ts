@@ -93,7 +93,7 @@ export const advanceOffseasonStage = async (
       };
     }
     case 'realignment': {
-      const expectedSettings = structuredClone(league.settings);
+      const expectedNextSeason = structuredClone(league.nextSeason);
       const historicalData = await resolveHistoricalData(
         league.info.currentYear + 1,
         league.info.startYear,
@@ -111,7 +111,7 @@ export const advanceOffseasonStage = async (
       league.info.stage = destination.id;
       await commitOffseasonTransition({
         expectedStage,
-        expectedSettings,
+        expectedNextSeason,
         league,
         players,
         playerOrigins,

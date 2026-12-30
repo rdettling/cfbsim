@@ -256,6 +256,11 @@ export const StandingsCommandBar = ({
           <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
             {data.info.currentYear} · Week {data.info.currentWeek}
           </Typography>
+          {data.standingsChampion && (
+            <Typography variant="caption" sx={{ display: 'block', fontWeight: 700 }}>
+              Champion · {data.standingsChampion.name}
+            </Typography>
+          )}
         </Box>
       </Stack>
 

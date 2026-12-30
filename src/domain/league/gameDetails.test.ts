@@ -142,11 +142,9 @@ describe('game detail persistence projections', () => {
       ],
       postseason: {
         playoff: {
-          format: 2,
+          configuration: { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
           seeds: [6, 7],
-          autobids: 0,
-          conferenceChampionsReceiveTopSeeds: false,
-          games: { championship: 4 },
+          games: { natty: 4 },
         },
         conferenceChampions: [{
           conferenceName: 'Big',

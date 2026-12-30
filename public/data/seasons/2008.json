@@ -2,8 +2,8 @@
   "year": 2008,
   "playoff": {
     "teams": 2,
-    "conf_champ_top_4": false,
-    "conf_champ_autobids": 0
+    "selection": { "type": "at-large" },
+    "seeding": { "type": "straight" }
   },
   "conferences": {
     "SEC": {

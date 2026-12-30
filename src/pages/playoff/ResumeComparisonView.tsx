@@ -110,7 +110,7 @@ const DesktopPostseasonStatus = ({
 
   const details = [
     team.hasBye ? 'Bye' : null,
-    team.isAutobid ? 'Autobid' : format === 12 ? 'At-large' : 'Selected',
+    team.isAutobid ? 'Autobid' : (format === 12 || format === 24) ? 'At-large' : 'Selected',
     team.isChampion
       ? (isProjection ? 'Projected champ' : 'Conference champ')
       : null,

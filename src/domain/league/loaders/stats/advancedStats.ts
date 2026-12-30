@@ -14,7 +14,7 @@ export const loadAdvancedStats = async (): Promise<AdvancedStatsPageResult> => {
   const overrideContext = league.info.stage === 'summary'
     ? 'championship_placement'
     : league.info.stage === 'season' &&
-        league.playoff.seeds.length === league.settings.playoffTeams
+        league.playoff.seeds.length === league.seasonSettings.playoff.teams
       ? 'playoff_selection'
       : null;
   return {

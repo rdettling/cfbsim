@@ -2,7 +2,6 @@ import type {
   Conference,
   Team,
   PreviewData,
-  PlayoffTeamCount,
 } from '../types/domain';
 import type { SeasonData, TeamsData, ConferencesData } from '../types/baseData';
 import {
@@ -91,11 +90,7 @@ export const buildPreviewData = async (year: string): Promise<PreviewData> => {
   conferences.sort((left, right) => left.name.localeCompare(right.name));
 
   return {
-    playoff: {
-      teams: typedYearData.playoff.teams as PlayoffTeamCount,
-      conf_champ_autobids: typedYearData.playoff.conf_champ_autobids,
-      conf_champ_top_4: typedYearData.playoff.conf_champ_top_4,
-    },
+    playoff: yearData.playoff,
     conferences,
     teams,
   };

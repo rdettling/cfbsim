@@ -15,7 +15,7 @@ const buildData = (): BowlGamesPageData => {
     info: league.info,
     team: league.teams[0],
     conferences: league.conferences,
-    playoffTeams: league.settings.playoffTeams,
+    playoffTeams: league.seasonSettings.playoff.teams,
     games: [{
       gameId: 1,
       name: 'Alamo Bowl',

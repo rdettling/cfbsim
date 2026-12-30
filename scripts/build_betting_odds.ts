@@ -9,6 +9,7 @@ import { createSeededRandom, withSeededMathRandom } from '../src/domain/utils/ra
 import type { BettingOddsData } from '../src/types/baseData';
 import {
   DEFAULT_NEXT_SEASON_CONFIGURATION,
+  DEFAULT_SEASON_SETTINGS,
   type LeagueState,
 } from '../src/types/league';
 import type { Team, Info } from '../src/types/domain';
@@ -77,7 +78,8 @@ const createLeague = (teams: Team[]): LeagueState => ({
   lineupOrder: {},
   scheduleBuilt: true,
   simInitialized: true,
-  settings: { ...DEFAULT_NEXT_SEASON_CONFIGURATION },
+  seasonSettings: DEFAULT_SEASON_SETTINGS,
+  nextSeason: DEFAULT_NEXT_SEASON_CONFIGURATION,
   playoff: { seeds: [] },
   resumeSnapshot: null,
   idCounters: {

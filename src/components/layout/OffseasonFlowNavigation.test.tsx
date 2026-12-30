@@ -59,7 +59,7 @@ describe('PreseasonNavigation', () => {
       team: league.teams[0],
       info: league.info,
       conferences: league.conferences,
-      playoffTeams: league.settings.playoffTeams,
+      playoffTeams: league.seasonSettings.playoff.teams,
     });
     if (calendar.kind !== 'preseason') throw new Error('Expected a preseason calendar.');
     return renderToStaticMarkup(

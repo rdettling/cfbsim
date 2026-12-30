@@ -170,7 +170,7 @@ export const loadTeamHistory = async (teamName?: string) => {
 
   return {
     info: league.info,
-    playoffTeams: league.settings.playoffTeams,
+    playoffTeams: league.seasonSettings.playoff.teams,
     team,
     conferences: league.conferences,
     years,

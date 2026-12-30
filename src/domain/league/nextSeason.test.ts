@@ -8,8 +8,8 @@ import { buildNextSeasonPreview } from './nextSeasonPreview';
 const validSeasonData = {
   playoff: {
     teams: 12,
-    conf_champ_autobids: 5,
-    conf_champ_top_4: true,
+    selection: { type: 'at-large' },
+    seeding: { type: 'straight' },
   },
   conferences: {
     'Test Conference': {
@@ -147,11 +147,7 @@ describe('historical next-season resolution', () => {
     expect(buildNextSeasonPreview(league, resolved)).toMatchObject({
       dataSource: { sourceYear: 2026 },
       conferenceChanges: [],
-      historicalPostseason: {
-        playoffTeams: 12,
-        playoffAutobids: 5,
-        conferenceChampionsReceiveTopSeeds: true,
-      },
+      historicalPostseason: { teams: 12, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
     });
   });
 });

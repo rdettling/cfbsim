@@ -120,7 +120,7 @@ export const buildNavigationModel = ({
       desktopLabel: 'Postseason',
       mobileLabel: 'Postseason',
       items: [
-        ...(playoffTeams === 12
+        ...((playoffTeams === 12 || playoffTeams === 24)
           ? [{ type: 'item' as const, label: 'Playoff Bracket', path: '/playoff' }]
           : []),
         { type: 'item', label: 'Bowl Games', path: '/playoff/bowls' },

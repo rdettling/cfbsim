@@ -1,10 +1,8 @@
+import type { PlayoffConfiguration } from './domain';
+
 export interface SeasonData {
   year: number;
-  playoff: {
-    teams: number;
-    conf_champ_autobids: number;
-    conf_champ_top_4: boolean;
-  };
+  playoff: PlayoffConfiguration;
   conferences: Record<string, { games: number; teams: string[] }>;
   independents: string[];
   results: Record<

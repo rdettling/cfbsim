@@ -1,3 +1,9 @@
+import {
+  CFP_QUALIFYING_GAMES,
+  countsTowardCfpSchedule,
+  hasCfpScheduleStandard,
+  isArmyNavy,
+} from '../league/utils/cfpQualification';
 import type { Team } from '../../types/domain';
 import type { FullGame, UnorientedMatchup } from '../../types/scheduleTypes';
 import { REGULAR_SEASON_GAMES } from './constants';
@@ -9,6 +15,7 @@ export type OpponentSelection = {
   conferenceMatchups: UnorientedMatchup[];
   automaticNonConferenceMatchups: UnorientedMatchup[];
   incompleteTeam: Team | null;
+  cfpScheduleIssue: Team | undefined;
 };
 
 export const selectScheduleOpponents = ({
@@ -17,19 +24,43 @@ export const selectScheduleOpponents = ({
   year,
   seed,
   attempt,
+  qualifyingSchedule = false,
+  reserveArmyNavy = false,
+  clemsonEightGames = false,
 }: {
   teams: Team[];
   fixedGames: readonly FullGame[];
   year: number;
   seed: number;
   attempt: number;
+  qualifyingSchedule?: boolean;
+  reserveArmyNavy?: boolean;
+  clemsonEightGames?: boolean;
 }): OpponentSelection => {
   resetTeamScheduleCounts(teams);
   const scheduledOpponents = new Map<number, Set<number>>(
     teams.map(team => [team.id, new Set<number>()]),
   );
+  const qualifyingGames = new Map(teams.map(team => [team.id, 0]));
+  const countQualifying = (team: Team, opponent: Team) => {
+    if (countsTowardCfpSchedule(team, opponent, year)) {
+      qualifyingGames.set(team.id, (qualifyingGames.get(team.id) ?? 0) + 1);
+    }
+  };
+  const register = (team: Team, opponent: Team) => {
+    registerMatchup(team, opponent);
+    if (qualifyingSchedule) {
+      countQualifying(team, opponent);
+      countQualifying(opponent, team);
+    }
+  };
+  const needsQualifyingGames = (team: Team) => qualifyingSchedule && hasCfpScheduleStandard(team)
+    ? Math.max(0, CFP_QUALIFYING_GAMES - (qualifyingGames.get(team.id) ?? 0))
+    : 0;
+  const availablePair = (team: Team, opponent: Team) => !reserveArmyNavy || !isArmyNavy(team, opponent);
+
   fixedGames.forEach(game => {
-    registerMatchup(game.teamA, game.teamB);
+    register(game.teamA, game.teamB);
     scheduledOpponents.get(game.teamA.id)?.add(game.teamB.id);
     scheduledOpponents.get(game.teamB.id)?.add(game.teamA.id);
   });
@@ -58,16 +89,19 @@ export const selectScheduleOpponents = ({
           stableNumber(right.id, year, attempt),
         )
         .find(team => team.confGames <= target - 1);
-      if (rotation) {
-        rotation.confLimit = target - 1;
-        rotation.nonConfLimit = REGULAR_SEASON_GAMES - rotation.confLimit;
+      const shortSlate = clemsonEightGames && conference === 'ACC' && target === 9
+        ? members.find(team => team.name === 'Clemson') ?? rotation
+        : rotation;
+      if (shortSlate) {
+        shortSlate.confLimit = target - 1;
+        shortSlate.nonConfLimit = REGULAR_SEASON_GAMES - shortSlate.confLimit;
       }
     }
     let remainingTeams = members.slice();
 
     const getPotential = (team: Team) =>
       members.filter(opponent => {
-        if (opponent.id === team.id) return false;
+        if (opponent.id === team.id || !availablePair(team, opponent)) return false;
         if (opponent.confGames >= opponent.confLimit) return false;
         return !scheduledOpponents.get(team.id)?.has(opponent.id);
       });
@@ -95,7 +129,11 @@ export const selectScheduleOpponents = ({
           getBuffer(opponent, getPotential(opponent)),
         ]),
       );
-      const sortedPotential = potential.slice().sort((left, right) =>
+      const cfpPriority = (opponent: Team) =>
+      Number(needsQualifyingGames(team) > 0 && countsTowardCfpSchedule(team, opponent, year)) +
+      Number(needsQualifyingGames(opponent) > 0 && countsTowardCfpSchedule(opponent, team, year));
+    const sortedPotential = potential.slice().sort((left, right) =>
+      cfpPriority(right) - cfpPriority(left) ||
         (potentialBuffers.get(left.id) ?? 0) -
           (potentialBuffers.get(right.id) ?? 0) ||
         left.confGames - right.confGames ||
@@ -110,7 +148,7 @@ export const selectScheduleOpponents = ({
         if (scheduledOpponents.get(team.id)?.has(opponent.id)) continue;
 
         conferenceMatchups.push({ teamA: team, teamB: opponent });
-        registerMatchup(team, opponent);
+        register(team, opponent);
         scheduledOpponents.get(team.id)?.add(opponent.id);
         scheduledOpponents.get(opponent.id)?.add(team.id);
       }
@@ -121,7 +159,7 @@ export const selectScheduleOpponents = ({
   let remainingTeams = teams.slice();
   const getPotential = (team: Team) =>
     teams.filter(opponent => {
-      if (opponent.id === team.id) return false;
+      if (opponent.id === team.id || !availablePair(team, opponent)) return false;
       if (opponent.nonConfGames >= opponent.nonConfLimit) return false;
       if (scheduledOpponents.get(team.id)?.has(opponent.id)) return false;
       if (opponent.conference !== team.conference) return true;
@@ -152,7 +190,11 @@ export const selectScheduleOpponents = ({
         getBuffer(opponent, getPotential(opponent)),
       ]),
     );
+    const cfpPriority = (opponent: Team) =>
+      Number(needsQualifyingGames(team) > 0 && countsTowardCfpSchedule(team, opponent, year)) +
+      Number(needsQualifyingGames(opponent) > 0 && countsTowardCfpSchedule(opponent, team, year));
     const sortedPotential = potential.slice().sort((left, right) =>
+      cfpPriority(right) - cfpPriority(left) ||
       (potentialBuffers.get(left.id) ?? 0) -
         (potentialBuffers.get(right.id) ?? 0) ||
       left.nonConfGames - right.nonConfGames ||
@@ -165,15 +207,22 @@ export const selectScheduleOpponents = ({
       if (!opponent) break;
       if (opponent.nonConfGames >= opponent.nonConfLimit) continue;
       if (scheduledOpponents.get(team.id)?.has(opponent.id)) continue;
+      if (qualifyingSchedule && (
+        (needsQualifyingGames(team) >= team.nonConfLimit - team.nonConfGames &&
+          !countsTowardCfpSchedule(team, opponent, year)) ||
+        (needsQualifyingGames(opponent) >= opponent.nonConfLimit - opponent.nonConfGames &&
+          !countsTowardCfpSchedule(opponent, team, year))
+      )) continue;
 
       automaticNonConferenceMatchups.push({ teamA: team, teamB: opponent });
-      registerMatchup(team, opponent);
+      register(team, opponent);
       scheduledOpponents.get(team.id)?.add(opponent.id);
       scheduledOpponents.get(opponent.id)?.add(team.id);
     }
   }
 
   return {
+    cfpScheduleIssue: teams.find(team => needsQualifyingGames(team) > 0),
     fixedGames: fixedGames.map(game => ({ ...game })),
     conferenceMatchups,
     automaticNonConferenceMatchups,

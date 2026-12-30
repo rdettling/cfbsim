@@ -188,11 +188,16 @@ export const checkData = async (
     }
   }
 
-  const scheduled = seasons.filter(season => season.results === null);
-  if (checkSeasons && scheduled.some(season => String(season.year) !== seasonYears[0])) {
+  const newestCompletedYear = seasons.find(season => season.results !== null)?.year;
+  const incompleteHistory = seasons.filter(season =>
+    season.results === null &&
+    newestCompletedYear !== undefined &&
+    season.year < newestCompletedYear,
+  );
+  if (checkSeasons && incompleteHistory.length) {
     errors.push(
-      `seasons: only the newest season may have null results; found ` +
-      `${scheduled.filter(season => String(season.year) !== seasonYears[0]).map(season => season.year).join(', ')}.`,
+      'seasons: null results must follow all completed seasons; found ' +
+      `${incompleteHistory.map(season => season.year).join(', ')}.`,
     );
   }
   const completedYears = new Set(

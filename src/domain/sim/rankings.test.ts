@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildTestTeam } from '../../test/fixtures';
 import type { GameRecord } from '../../types/db';
-import type { Info, PlayoffTeamCount, Team } from '../../types/domain';
-import type { LeagueState } from '../../types/league';
+import type { Info, Team } from '../../types/domain';
 import { BOWL_WEEK } from '../league/postseason';
 import {
   finalizePostseasonRankings,
@@ -43,16 +42,6 @@ const info = (currentWeek: number): Info => ({
   stage: 'season',
   team: 'Team 1',
   lastWeek: 19,
-});
-
-const settings = (
-  playoffTeams: PlayoffTeamCount,
-): LeagueState['settings'] => ({
-  conferencePolicy: 'historical',
-  postseasonPolicy: 'custom',
-  playoffTeams,
-  playoffAutobids: playoffTeams === 12 ? 5 : 0,
-  conferenceChampionsReceiveTopSeeds: false,
 });
 
 const neutralPerformance = (teams: Team[]) => new Map(
@@ -107,7 +96,7 @@ describe('weekly rankings', () => {
       gamesPlayed: 1,
     });
     const earlyTeams = [earlyStrong, earlyWeak];
-    updateRankings(info(1), earlyTeams, settings(12), neutralPerformance(earlyTeams));
+    updateRankings(info(1), earlyTeams, 12, neutralPerformance(earlyTeams));
     expect(earlyStrong.ranking).toBe(1);
 
     const lateStrong = team(1, {
@@ -125,7 +114,7 @@ describe('weekly rankings', () => {
       gamesPlayed: 8,
     });
     const lateTeams = [lateStrong, lateWeak];
-    updateRankings(info(8), lateTeams, settings(12), neutralPerformance(lateTeams));
+    updateRankings(info(8), lateTeams, 12, neutralPerformance(lateTeams));
 
     expect(lateStrong.poll_score).toBe(lateWeak.poll_score);
     expect(lateTeams.map(entry => entry.ranking)).toEqual([1, 2]);
@@ -158,7 +147,7 @@ describe('weekly rankings', () => {
       [higherResumeLowerId.id, 0],
     ]);
 
-    updateRankings(info(8), teams, settings(12), performance);
+    updateRankings(info(8), teams, 12, performance);
 
     expect(teams.map(entry => entry.poll_score)).toEqual([
       teams[1].poll_score,
@@ -187,7 +176,7 @@ describe('weekly rankings', () => {
     updateRankings(
       info(1),
       teams,
-      settings(12),
+      12,
       neutralPerformance(teams),
     );
 
@@ -213,7 +202,7 @@ describe('weekly rankings', () => {
       updateRankings(
         info(1),
         teams,
-        settings(12),
+        12,
         neutralPerformance(teams),
       );
       expect(leader.ranking).toBe(1);
@@ -242,7 +231,7 @@ describe('weekly rankings', () => {
     updateRankings(
       info(1),
       teams,
-      settings(12),
+      12,
       neutralPerformance(teams),
     );
     const scoreAfterLoss = target.poll_score;
@@ -262,7 +251,7 @@ describe('weekly rankings', () => {
     updateRankings(
       info(2),
       teams,
-      settings(12),
+      12,
       neutralPerformance(teams),
     );
 
@@ -286,7 +275,7 @@ describe('weekly rankings', () => {
       expect(updateRankings(
         info(week),
         teams,
-        settings(playoffTeams),
+        playoffTeams,
         new Map(),
       )).toEqual([]);
       expect(teams).toEqual(before);
@@ -310,7 +299,7 @@ describe('weekly rankings', () => {
       expect(updateRankings(
         info(week),
         teams,
-        settings(playoffTeams),
+        playoffTeams,
         neutralPerformance(teams),
       ))
         .toHaveLength(4);
@@ -320,13 +309,13 @@ describe('weekly rankings', () => {
   );
 
   it('handles empty and single-team leagues deterministically', () => {
-    expect(updateRankings(info(7), [], settings(2), new Map())).toEqual([]);
+    expect(updateRankings(info(7), [], 2, new Map())).toEqual([]);
 
     const onlyTeam = team(1);
     const updates = updateRankings(
       info(7),
       [onlyTeam],
-      settings(2),
+      2,
       neutralPerformance([onlyTeam]),
     );
 

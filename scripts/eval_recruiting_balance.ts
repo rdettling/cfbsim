@@ -8,6 +8,7 @@ import type {
 import type { Conference, Team } from '../src/types/domain';
 import {
   DEFAULT_NEXT_SEASON_CONFIGURATION,
+  DEFAULT_SEASON_SETTINGS,
   type LeagueState,
 } from '../src/types/league';
 import type { NamesData } from '../src/types/baseData';
@@ -230,7 +231,8 @@ const buildLeague = (
     lineupOrder: {},
     scheduleBuilt: false,
     simInitialized: false,
-    settings: { ...DEFAULT_NEXT_SEASON_CONFIGURATION },
+    seasonSettings: DEFAULT_SEASON_SETTINGS,
+    nextSeason: DEFAULT_NEXT_SEASON_CONFIGURATION,
     playoff: { seeds: [] },
     resumeSnapshot: null,
     idCounters: {

@@ -117,7 +117,7 @@ export const loadTeamSchedule = async (teamName?: string, yearParam?: number) =>
     );
     const totalWeeks = selectedYear === league.info.currentYear
       ? league.info.lastWeek || 14
-      : getLastWeekByPlayoffTeams(memory!.postseason.playoff.format);
+      : getLastWeekByPlayoffTeams(memory!.postseason.playoff.configuration.teams);
     schedule = buildTeamScheduleCalendar(selectedYear, totalWeeks, simulatedGames);
     selectedTeamMetrics = {
       record: formatSelectedYearRecord(selectedYearGames, team.id),
@@ -130,7 +130,7 @@ export const loadTeamSchedule = async (teamName?: string, yearParam?: number) =>
 
   return {
     info: league.info,
-    playoffTeams: league.settings.playoffTeams,
+    playoffTeams: league.seasonSettings.playoff.teams,
     team,
     schedule,
     teams: [...supportedTeamNames].sort((left, right) => left.localeCompare(right)),

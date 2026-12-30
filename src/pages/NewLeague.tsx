@@ -30,14 +30,15 @@ import { startNewLeague } from '../domain/league/commands/startNewLeague';
 import type {
   ConferenceChange,
   CustomConferencePlan,
-  PlayoffTeamCount,
+  PlayoffConfiguration,
 } from '../types/domain';
 import type { NewLeagueData, StartNewLeagueInput } from '../types/league';
 import { AlignmentSection } from './new-league/AlignmentSection';
 import { ConferenceGamesSection, conferenceGameFieldId } from './new-league/ConferenceGamesSection';
 import { NewLeagueSummary } from './new-league/NewLeagueSummary';
 import { NewLeagueActions } from './new-league/NewLeagueActions';
-import { PostseasonSection } from './new-league/PostseasonSection';
+import { PlayoffRulesEditor } from '../components/postseason/PlayoffRulesEditor';
+import { createDefaultPlayoff } from '../domain/league/utils/playoffConfiguration';
 import { ProgramSection } from './new-league/ProgramSection';
 import {
   CREATION_SECTIONS,
@@ -57,9 +58,7 @@ const buildInput = (
   teamName: string,
   alignmentMode: AlignmentMode,
   plan: CustomConferencePlan,
-  playoffTeams: PlayoffTeamCount,
-  playoffAutobids: number,
-  conferenceChampionsReceiveTopSeeds: boolean,
+  playoff: PlayoffConfiguration,
 ): StartNewLeagueInput => ({
   year,
   teamName,
@@ -67,12 +66,7 @@ const buildInput = (
     alignmentMode === 'custom'
       ? { mode: 'custom', plan }
       : { mode: 'historical' },
-  playoff: {
-    teams: playoffTeams,
-    autobids: playoffTeams === 12 ? playoffAutobids : undefined,
-    conferenceChampionsReceiveTopSeeds:
-      playoffTeams === 12 ? conferenceChampionsReceiveTopSeeds : false,
-  },
+  playoff,
 });
 
 const NewLeague = () => {
@@ -99,9 +93,7 @@ const NewLeague = () => {
   });
   const [planHistory, setPlanHistory] = useState<CustomConferencePlan[]>([]);
   const [conferenceScheduleIssues, setConferenceScheduleIssues] = useState<string[]>([]);
-  const [playoffTeams, setPlayoffTeams] = useState<PlayoffTeamCount>(12);
-  const [playoffAutobids, setPlayoffAutobids] = useState(5);
-  const [conferenceChampionsReceiveTopSeeds, setTopSeeds] = useState(true);
+  const [playoff, setPlayoff] = useState(() => createDefaultPlayoff(12));
   const [progress, setProgress] = useState<CreationProgress>('idle');
   const [creationError, setCreationError] = useState<string | null>(null);
 
@@ -115,9 +107,7 @@ const NewLeague = () => {
     setConferencePlan(buildPreviewConferencePlan(preview));
     setPlanHistory([]);
     setConferenceScheduleIssues([]);
-    setPlayoffTeams(preview.playoff.teams);
-    setPlayoffAutobids(preview.playoff.conf_champ_autobids);
-    setTopSeeds(preview.playoff.conf_champ_top_4);
+    setPlayoff(preview.playoff);
     setCreationError(null);
     setProgress('idle');
     setRulesTab('alignment');
@@ -164,9 +154,7 @@ const NewLeague = () => {
     () => preview && effectivePlan ? resolvePreviewConferencePlan(preview, effectivePlan) : null,
     [effectivePlan, preview],
   );
-  const eligibleConferences = resolvedPlan?.activeConferences.length ?? 0;
-  const effectiveAutobids = Math.min(playoffAutobids, 10, eligibleConferences);
-  const effectiveTopSeeds = conferenceChampionsReceiveTopSeeds && eligibleConferences >= 4;
+
 
   const changeYear = async (year: string) => {
     const requestId = ++previewRequestId.current;
@@ -273,9 +261,7 @@ const NewLeague = () => {
         selectedTeam,
         alignmentMode,
         conferencePlan,
-        playoffTeams,
-        effectiveAutobids,
-        effectiveTopSeeds,
+        playoff,
       ));
       navigate(ROUTES.SET_STARTERS);
     } catch (error) {
@@ -337,9 +323,7 @@ const NewLeague = () => {
       alignmentMode={alignmentMode}
       moves={moves}
       manualTargets={manualTargets}
-      playoffTeams={playoffTeams}
-      playoffAutobids={effectiveAutobids}
-      topSeeds={effectiveTopSeeds}
+      playoff={playoff}
     />
   );
 
@@ -429,23 +413,12 @@ const NewLeague = () => {
                   />
                 )}
                 {rulesTab === 'postseason' && (
-                  <PostseasonSection
-                    teams={playoffTeams}
-                    autobids={effectiveAutobids}
-                    topSeeds={effectiveTopSeeds}
-                    eligibleConferences={eligibleConferences}
+                  <PlayoffRulesEditor
+                    playoff={playoff}
                     disabled={busy}
-                    onTeamsChange={value => {
+                    onChange={value => {
                       setCreationError(null);
-                      setPlayoffTeams(value);
-                    }}
-                    onAutobidsChange={value => {
-                      setCreationError(null);
-                      setPlayoffAutobids(value);
-                    }}
-                    onTopSeedsChange={value => {
-                      setCreationError(null);
-                      setTopSeeds(value);
+                      setPlayoff(value);
                     }}
                   />
                 )}

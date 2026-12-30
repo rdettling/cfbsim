@@ -94,7 +94,7 @@ and their `PlayerSeasonStats` when the national championship resolves and the
 league enters Season Summary. Each memory owns the season year, final team
 snapshots, lean award-winner references with award-window statistical totals,
 and a strict postseason
-archive. The postseason archive contains the configured 2-, 4-, or 12-team
+archive. The postseason archive contains the configured 2-, 4-, 12-, or 24-team
 format, seeded team IDs, every explicit bracket game slot, each
 non-independent conference champion and title-game ID, and every
 non-playoff bowl with its NY6/other classification. It does not store the old
@@ -168,7 +168,7 @@ in memory and are emitted to stdout only.
 - current stage, week, year, start year, user team, and season horizon;
 - teams, conferences, pending rivalries, and rivalry host seeds;
 - schedule and simulation initialization flags;
-- `NextSeasonConfiguration`;
+- active `seasonSettings` and the editable `nextSeason` draft;
 - playoff state;
 - game and player ID counters.
 
@@ -178,13 +178,12 @@ metrics are derived Season Summary fields rather than saved team state. See
 [Program Prestige](../systems/program-prestige.md) for their calculation and
 transition lifecycle.
 
-`NextSeasonConfiguration` is persisted directly with:
-
-- `conferencePolicy`;
-- `postseasonPolicy`;
-- `playoffTeams`;
-- `playoffAutobids`;
-- `conferenceChampionsReceiveTopSeeds`.
+`seasonSettings` holds the conference policy and playoff rules for the
+persisted season. The season horizon, playoff slots, and conference
+championship records are validated against its playoff format.
+`nextSeason` holds the conference policy, historical or custom postseason
+policy, and draft playoff rules. The realignment command resolves that draft
+into the following season's active settings.
 
 ## Integrity Boundary
 

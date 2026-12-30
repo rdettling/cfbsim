@@ -1,64 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Paper, Tab, Tabs, Typography } from '@mui/material';
-import type { PlayoffTeamCount } from '../../types/domain';
-import type {
-  FourTeamPlayoffBracket,
-  PlayoffBracket,
-  PlayoffMatchup,
-  TwelveTeamPlayoffBracket,
-} from '../../types/postseason';
+import { describePlayoffRules } from '../../components/postseason/PlayoffRulesEditor';
+import { getPlayoffByeCount } from '../../domain/league/utils/playoffConfiguration';
+import type { PlayoffConfiguration, PlayoffTeamCount } from '../../types/domain';
+import type { PlayoffBracket, PlayoffMatchup } from '../../types/postseason';
 import { PostseasonMatchup } from './PostseasonMatchup';
 
 type PostseasonBracketViewProps = {
   bracket: PlayoffBracket;
-  format: PlayoffTeamCount;
+  playoff: PlayoffConfiguration;
   hasTeams: boolean;
+  headingLevel?: 'h1' | 'h2';
   onGameClick: (gameId: number) => void;
   onTeamClick: (teamName: string) => void;
-};
-
-type Round = {
-  id: string;
-  label: string;
-  matchups: PlayoffMatchup[];
-};
-
-const isTwelveTeamBracket = (bracket: PlayoffBracket): bracket is TwelveTeamPlayoffBracket =>
-  'left_bracket' in bracket;
-
-const isFourTeamBracket = (bracket: PlayoffBracket): bracket is FourTeamPlayoffBracket =>
-  'semifinals' in bracket;
-
-const getRounds = (bracket: PlayoffBracket): Round[] => {
-  if (isTwelveTeamBracket(bracket)) {
-    return [
-      {
-        id: 'first-round',
-        label: 'First Round',
-        matchups: [...bracket.left_bracket.first_round, ...bracket.right_bracket.first_round],
-      },
-      {
-        id: 'quarterfinals',
-        label: 'Quarterfinals',
-        matchups: [...bracket.left_bracket.quarterfinals, ...bracket.right_bracket.quarterfinals],
-      },
-      {
-        id: 'semifinals',
-        label: 'Semifinals',
-        matchups: [bracket.left_bracket.semifinal, bracket.right_bracket.semifinal],
-      },
-      { id: 'championship', label: 'Championship', matchups: [bracket.championship] },
-    ];
-  }
-
-  if (isFourTeamBracket(bracket)) {
-    return [
-      { id: 'semifinals', label: 'Semifinals', matchups: bracket.semifinals },
-      { id: 'championship', label: 'Championship', matchups: [bracket.championship] },
-    ];
-  }
-
-  return [{ id: 'championship', label: 'Championship', matchups: [bracket.championship] }];
 };
 
 const DesktopRound = ({
@@ -100,9 +54,9 @@ const DesktopRound = ({
         flex: 1,
       }}
     >
-      {matchups.map((matchup, index) => (
+      {matchups.map(matchup => (
         <Box
-          key={matchup.id ?? `${label}-${index}`}
+          key={matchup.id}
           sx={{
             position: 'relative',
             '&::after': {
@@ -133,113 +87,54 @@ const DesktopBracket = ({
   format,
   onGameClick,
   onTeamClick,
-}: Omit<PostseasonBracketViewProps, 'hasTeams'>) => {
-  if (format === 12 && isTwelveTeamBracket(bracket)) {
-    return (
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns:
-            'repeat(3, minmax(188px, 1fr)) minmax(210px, 1.1fr) repeat(3, minmax(188px, 1fr))',
-          gap: 1.5,
-          minWidth: 1390,
-          minHeight: '100%',
-        }}
-      >
-        <DesktopRound
-          label="First Round"
-          matchups={bracket.left_bracket.first_round}
-          onGameClick={onGameClick}
-          onTeamClick={onTeamClick}
-        />
-        <DesktopRound
-          label="Quarterfinals"
-          matchups={bracket.left_bracket.quarterfinals}
-          onGameClick={onGameClick}
-          onTeamClick={onTeamClick}
-        />
-        <DesktopRound
-          label="Semifinal"
-          matchups={[bracket.left_bracket.semifinal]}
-          onGameClick={onGameClick}
-          onTeamClick={onTeamClick}
-        />
-        <DesktopRound
-          label="Championship"
-          matchups={[bracket.championship]}
-          onGameClick={onGameClick}
-          onTeamClick={onTeamClick}
-        />
-        <DesktopRound
-          label="Semifinal"
-          matchups={[bracket.right_bracket.semifinal]}
-          onGameClick={onGameClick}
-          onTeamClick={onTeamClick}
-        />
-        <DesktopRound
-          label="Quarterfinals"
-          matchups={bracket.right_bracket.quarterfinals}
-          onGameClick={onGameClick}
-          onTeamClick={onTeamClick}
-        />
-        <DesktopRound
-          label="First Round"
-          matchups={bracket.right_bracket.first_round}
-          onGameClick={onGameClick}
-          onTeamClick={onTeamClick}
-        />
-      </Box>
-    );
-  }
-
-  if (format === 4 && isFourTeamBracket(bracket)) {
-    return (
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(230px, 1fr) minmax(250px, 1.1fr) minmax(230px, 1fr)',
-          gap: 2,
-          alignItems: 'center',
-          minWidth: 780,
-          minHeight: '100%',
-        }}
-      >
-        <DesktopRound
-          label="Semifinal"
-          matchups={[bracket.semifinals[0]]}
-          onGameClick={onGameClick}
-          onTeamClick={onTeamClick}
-        />
-        <DesktopRound
-          label="Championship"
-          matchups={[bracket.championship]}
-          onGameClick={onGameClick}
-          onTeamClick={onTeamClick}
-        />
-        <DesktopRound
-          label="Semifinal"
-          matchups={[bracket.semifinals[1]]}
-          onGameClick={onGameClick}
-          onTeamClick={onTeamClick}
-        />
-      </Box>
-    );
-  }
+}: Pick<PostseasonBracketViewProps, 'bracket' | 'onGameClick' | 'onTeamClick'> & {
+  format: PlayoffTeamCount;
+}) => {
+  const titleRound = bracket.rounds[bracket.rounds.length - 1];
+  if (!titleRound) return null;
+  const preliminary = bracket.rounds.slice(0, -1);
+  const splitRound = (round: PlayoffBracket['rounds'][number], side: 'left' | 'right') => {
+    const midpoint = round.matchups.length / 2;
+    return {
+      ...round,
+      label: round.id === 'playoff_semifinal' ? 'Semifinal' : round.label,
+      matchups: side === 'left' ? round.matchups.slice(0, midpoint) : round.matchups.slice(midpoint),
+    };
+  };
+  const columns = [
+    ...preliminary.map(round => splitRound(round, 'left')),
+    titleRound,
+    ...preliminary.slice().reverse().map(round => splitRound(round, 'right')),
+  ];
 
   return (
-    <Box sx={{ maxWidth: 520, mx: 'auto', py: 2 }}>
-      <DesktopRound
-        label="National Championship"
-        matchups={[bracket.championship]}
-        onGameClick={onGameClick}
-        onTeamClick={onTeamClick}
-      />
+    <Box sx={format === 2 ? { maxWidth: 520, mx: 'auto', py: 2 } : {
+      display: 'grid',
+      gridTemplateColumns: format === 4
+        ? 'minmax(230px, 1fr) minmax(250px, 1.1fr) minmax(230px, 1fr)'
+        : `repeat(${preliminary.length}, minmax(188px, 1fr)) minmax(210px, 1.1fr) repeat(${preliminary.length}, minmax(188px, 1fr))`,
+      gap: format === 4 ? 2 : 1.5,
+      minWidth: format === 4 ? 780 : 1390,
+      minHeight: '100%',
+      alignItems: format === 4 ? 'center' : undefined,
+    }}>
+      {columns.map(round => (
+        <DesktopRound
+          key={round.matchups[0]?.id ?? round.id}
+          label={format === 2 ? 'National Championship' : round.label}
+          matchups={round.matchups}
+          onGameClick={onGameClick}
+          onTeamClick={onTeamClick}
+        />
+      ))}
     </Box>
   );
 };
 
 export const PostseasonBracketView = (props: PostseasonBracketViewProps) => {
-  const rounds = useMemo(() => getRounds(props.bracket), [props.bracket]);
+  const { rounds } = props.bracket;
+  const format = props.playoff.teams;
+  const byeCount = getPlayoffByeCount(format);
   const [activeRound, setActiveRound] = useState(rounds[0]?.id ?? '');
 
   useEffect(() => {
@@ -248,72 +143,102 @@ export const PostseasonBracketView = (props: PostseasonBracketViewProps) => {
 
   const selectedRound = rounds.find((round) => round.id === activeRound) ?? rounds[0];
 
-  if (!props.hasTeams || !selectedRound || selectedRound.matchups.length === 0) {
-    return (
-      <Paper variant="outlined" sx={{ p: 3, textAlign: 'center' }}>
-        <Typography variant="h6">No playoff bracket available</Typography>
-        <Typography
-          variant="body2"
-          sx={{
-            color: 'text.secondary',
-          }}
-        >
-          The bracket will appear when postseason teams are available.
-        </Typography>
-      </Paper>
-    );
-  }
-
   return (
     <Paper
       component="section"
-      aria-label={`${props.format}-team playoff bracket`}
+      aria-label={`${format}-team playoff bracket`}
       variant="outlined"
       sx={{
+        display: 'flex',
+        flexDirection: 'column',
         flex: { lg: 1 },
         minHeight: { lg: 0 },
         overflow: { lg: 'hidden' },
       }}
     >
-      <Box sx={{ display: { xs: 'none', lg: 'block' }, height: '100%', overflow: 'auto', p: 1.5 }}>
-        <DesktopBracket
-          bracket={props.bracket}
-          format={props.format}
-          onGameClick={props.onGameClick}
-          onTeamClick={props.onTeamClick}
-        />
-      </Box>
-      <Box sx={{ display: { xs: 'block', lg: 'none' } }}>
-        {rounds.length > 1 && (
-          <Tabs
-            value={selectedRound.id}
-            onChange={(_, value: string) => setActiveRound(value)}
-            variant="scrollable"
-            scrollButtons="auto"
-            selectionFollowsFocus
-            aria-label="Playoff rounds"
-            sx={{ borderBottom: '1px solid', borderColor: 'divider' }}
+      <Box
+        component="header"
+        sx={{ px: 1.5, py: 0.75, flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider' }}
+      >
+        <Typography component="div" variant="body2" color="text.secondary">
+          <Box
+            component={props.headingLevel ?? 'h2'}
+            sx={{ display: 'inline', m: 0, font: 'inherit', fontWeight: 600, color: 'text.primary' }}
           >
-            {rounds.map((round) => (
-              <Tab key={round.id} value={round.id} label={round.label} />
-            ))}
-          </Tabs>
-        )}
-        <Box
-          role="tabpanel"
-          aria-label={selectedRound.label}
-          sx={{ display: 'grid', gap: 1.25, p: 1.5 }}
-        >
-          {selectedRound.matchups.map((matchup, index) => (
-            <PostseasonMatchup
-              key={matchup.id ?? `${selectedRound.id}-${index}`}
-              matchup={matchup}
+            {format}-team playoff
+          </Box>
+          {` · ${describePlayoffRules(props.playoff)}`}
+          {byeCount > 0 && ` · ${byeCount} first-round byes`}
+        </Typography>
+      </Box>
+      {props.hasTeams && selectedRound && selectedRound.matchups.length > 0 ? (
+        <>
+          <Box sx={{ display: format === 24 ? 'none' : { xs: 'none', lg: 'block' }, flex: 1, minHeight: 0, overflow: 'auto', p: 1.5 }}>
+            <DesktopBracket
+              bracket={props.bracket}
+              format={format}
               onGameClick={props.onGameClick}
               onTeamClick={props.onTeamClick}
             />
-          ))}
+          </Box>
+          <Box
+            sx={{
+              display: format === 24 ? 'flex' : { xs: 'flex', lg: 'none' },
+              flexDirection: 'column',
+              flex: { lg: 1 },
+              minHeight: 0,
+            }}
+          >
+            {rounds.length > 1 && (
+              <Tabs
+                value={selectedRound.id}
+                onChange={(_, value: string) => setActiveRound(value)}
+                variant="scrollable"
+                scrollButtons="auto"
+                selectionFollowsFocus
+                aria-label="Playoff rounds"
+                sx={{ flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider' }}
+              >
+                {rounds.map((round) => (
+                  <Tab key={round.id} value={round.id} label={round.label} />
+                ))}
+              </Tabs>
+            )}
+            <Box
+              key={selectedRound.id}
+              role="tabpanel"
+              aria-label={selectedRound.label}
+              tabIndex={0}
+              sx={{
+                display: 'grid',
+                alignContent: 'start',
+                gridAutoRows: 'max-content',
+                gap: 1.25,
+                p: 1.5,
+                flex: { lg: 1 },
+                minHeight: 0,
+                overflowY: { lg: 'auto' },
+              }}
+            >
+              {selectedRound.matchups.map(matchup => (
+                <PostseasonMatchup
+                  key={matchup.id}
+                  matchup={matchup}
+                  onGameClick={props.onGameClick}
+                  onTeamClick={props.onTeamClick}
+                />
+              ))}
+            </Box>
+          </Box>
+        </>
+      ) : (
+        <Box sx={{ p: 3, textAlign: 'center' }}>
+          <Typography variant="subtitle1">No playoff bracket available</Typography>
+          <Typography variant="body2" color="text.secondary">
+            The bracket will appear when postseason teams are available.
+          </Typography>
         </Box>
-      </Box>
+      )}
     </Paper>
   );
 };

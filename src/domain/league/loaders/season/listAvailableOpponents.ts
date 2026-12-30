@@ -1,3 +1,4 @@
+import { isArmyNavy } from '../../utils/cfpQualification';
 import type { EligibleNonConOpponent } from '../../../../types/league';
 import type { ScheduleConstraint } from '../../../../types/scheduleTypes';
 import {
@@ -6,6 +7,7 @@ import {
   resolveRivalrySite,
   rivalryKey,
   withoutDeclinedRivalries,
+  withoutPostselectionRivalry,
 } from '../../../rivalryScheduling';
 import { listEligibleNonConferenceOpponents } from '../../../schedule/preseasonCandidates';
 import { preservesScheduleCapacityWithOpponent } from '../../../schedule/feasibility';
@@ -31,7 +33,7 @@ export const listAvailableOpponents = async (
     games,
   );
   const rivalries = withoutDeclinedRivalries(
-    await getRivalriesData(),
+    withoutPostselectionRivalry(await getRivalriesData(), league.seasonSettings.playoff.teams),
     league.declinedRivalries,
   );
   const baseResolution = resolveRivalries({
@@ -47,7 +49,7 @@ export const listAvailableOpponents = async (
 
   return availableNames.flatMap((name): EligibleNonConOpponent[] => {
     const opponent = teamsByName.get(name);
-    if (!opponent) return [];
+    if (!opponent || (league.seasonSettings.playoff.teams === 24 && isArmyNavy(userTeam, opponent))) return [];
 
     const prospective = {
       teamAId: userTeam.id,

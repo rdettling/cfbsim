@@ -138,9 +138,11 @@ const Overview = ({
                   </Typography>
                   <TeamButton name={entry.team.name} onTeamClick={onTeamClick} />
                 </Box>
-                <Button component={RouterLink} to={`/game/${entry.championshipGameId}`} size="small">
-                  Game
-                </Button>
+                {entry.championshipGameId !== null && (
+                  <Button component={RouterLink} to={`/game/${entry.championshipGameId}`} size="small">
+                    Game
+                  </Button>
+                )}
               </Box>
             ))}
           </Stack>
@@ -276,7 +278,7 @@ const LeagueHistory = () => {
                 {tab === 'playoff' && (
                   <PostseasonBracketView
                     bracket={data.season.playoff.bracket}
-                    format={data.season.playoff.teams}
+                    playoff={data.season.playoff}
                     hasTeams
                     onGameClick={gameId => navigate(`/game/${gameId}`)}
                     onTeamClick={openTeam}

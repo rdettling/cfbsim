@@ -35,7 +35,7 @@ describe('GamePreviewPage', () => {
     const teamB = buildTestTeam({ id: 2, name: 'Home Tech', abbreviation: 'HME' });
     const data = {
       info: league.info,
-      playoffTeams: league.settings.playoffTeams,
+      playoffTeams: league.seasonSettings.playoff.teams,
       team: teamA,
       conferences: league.conferences,
       liveSimMode: 'play',

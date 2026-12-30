@@ -55,7 +55,7 @@ export const loadRankings = async () => {
 
   return {
     info: league.info,
-    playoffTeams: league.settings.playoffTeams,
+    playoffTeams: league.seasonSettings.playoff.teams,
     team: league.teams.find(entry => entry.name === league.info.team) ?? league.teams[0],
     rankings,
     conferences: league.conferences,

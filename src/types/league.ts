@@ -1,3 +1,4 @@
+import type { PlayoffConfiguration } from './domain';
 import type {
   Conference,
   Info,
@@ -6,8 +7,8 @@ import type {
   Team,
   PreviewData,
   ScheduleGame,
-  PlayoffTeamCount,
   NextSeasonConfiguration,
+  SeasonSettings,
   NewLeagueConferenceSetup,
   RivalryPlanWarning,
   PendingRivalry,
@@ -44,11 +45,7 @@ export interface StartNewLeagueInput {
   teamName: string;
   year: string;
   conferenceSetup: NewLeagueConferenceSetup;
-  playoff: {
-    teams: PlayoffTeamCount;
-    autobids?: number;
-    conferenceChampionsReceiveTopSeeds?: boolean;
-  };
+  playoff: PlayoffConfiguration;
 }
 
 export interface NonConData extends LeagueNavigationData {
@@ -101,20 +98,15 @@ export type EligibleNonConOpponent = EligibleNonConOpponentSummary & (
     }
 );
 
-export interface PlayoffState {
+export type PlayoffGameSlot =
+  | 'left_r1_1' | 'left_r1_2' | 'right_r1_1' | 'right_r1_2'
+  | 'left_quarter_1' | 'left_quarter_2' | 'right_quarter_1' | 'right_quarter_2'
+  | 'left_semi' | 'right_semi' | 'natty'
+  | `first_${number}` | `second_${number}`;
+
+export type PlayoffState = {
   seeds: number[];
-  left_r1_1?: number;
-  left_r1_2?: number;
-  right_r1_1?: number;
-  right_r1_2?: number;
-  left_quarter_1?: number;
-  left_quarter_2?: number;
-  right_quarter_1?: number;
-  right_quarter_2?: number;
-  left_semi?: number;
-  right_semi?: number;
-  natty?: number;
-}
+} & Partial<Record<PlayoffGameSlot, number>>;
 
 export interface ResumeSnapshotResult {
   opponentId: number;
@@ -142,11 +134,7 @@ export interface ResumeSnapshotTeam {
 export interface ResumeComparisonSnapshot {
   year: number;
   frozenAfterWeek: number;
-  playoff: {
-    teams: PlayoffTeamCount;
-    autobids: number;
-    conferenceChampionsReceiveTopSeeds: boolean;
-  };
+  playoff: PlayoffConfiguration;
   teams: ResumeSnapshotTeam[];
 }
 
@@ -160,7 +148,8 @@ export interface LeagueState {
   scheduleBuilt: boolean;
   simInitialized: boolean;
   lineupOrder: Record<string, number[]>;
-  settings: NextSeasonConfiguration;
+  seasonSettings: SeasonSettings;
+  nextSeason: NextSeasonConfiguration;
   playoff: PlayoffState;
   resumeSnapshot: ResumeComparisonSnapshot | null;
   idCounters: {
@@ -241,10 +230,16 @@ export class OffseasonConfigurationConflictError extends Error {
   }
 }
 
-export const DEFAULT_NEXT_SEASON_CONFIGURATION: NextSeasonConfiguration = {
+export const DEFAULT_SEASON_SETTINGS: SeasonSettings = {
   conferencePolicy: 'historical',
+  playoff: {
+    teams: 12,
+    selection: { type: 'conference-champions', autobids: 6 },
+    seeding: { type: 'champions-first', count: 4 },
+  },
+};
+
+export const DEFAULT_NEXT_SEASON_CONFIGURATION: NextSeasonConfiguration = {
+  ...DEFAULT_SEASON_SETTINGS,
   postseasonPolicy: 'historical',
-  playoffTeams: 12,
-  playoffAutobids: 6,
-  conferenceChampionsReceiveTopSeeds: true,
 };

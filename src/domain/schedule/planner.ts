@@ -1,3 +1,4 @@
+import { isArmyNavy } from '../league/utils/cfpQualification';
 import type { GameRecord } from '../../types/db';
 import type { ScheduleGame, Team } from '../../types/domain';
 import type { FullGame } from '../../types/scheduleTypes';
@@ -27,6 +28,9 @@ export interface SchedulePlannerOptions {
   seed: number;
   requireComplete: boolean;
   requiredGames?: FullGame[];
+  qualifyingSchedule?: boolean;
+  reserveArmyNavy?: boolean;
+  clemsonEightGames?: boolean;
 }
 
 const scheduleKey = (teamAId: number, teamBId: number, weekPlayed: number) => {
@@ -60,13 +64,17 @@ export const buildFullScheduleFromExisting = (
   const teamsById = new Map(teams.map(team => [team.id, team]));
   const schedule = buildUserScheduleFromGames(userTeam, teams, existingGames);
   const fixedGames = buildFixedGamesFromRecords(existingGames, teamsById);
+  if (options.reserveArmyNavy && fixedGames.some(game => isArmyNavy(game.teamA, game.teamB))) {
+    throw new SchedulePlanningError('Army–Navy is played after CFP selection and cannot fill a regular-season slot.');
+  }
   const persistedFixedGames = [...fixedGames];
   const existingOpponents = new Set(
     fixedGames.map(game => scheduleKey(game.teamA.id, game.teamB.id, 0)),
   );
   fixedGames.push(
     ...(options.requiredGames ?? []).filter(
-      game => !existingOpponents.has(scheduleKey(game.teamA.id, game.teamB.id, 0)),
+      game => !existingOpponents.has(scheduleKey(game.teamA.id, game.teamB.id, 0)) &&
+        (!options.reserveArmyNavy || !isArmyNavy(game.teamA, game.teamB)),
     ),
   );
 
@@ -116,13 +124,21 @@ export const fillUserSchedule = (
       year,
       seed,
       attempt,
+      qualifyingSchedule: options.qualifyingSchedule,
+      reserveArmyNavy: options.reserveArmyNavy,
+      clemsonEightGames: options.clemsonEightGames,
     });
-    if (!selection.incompleteTeam) break;
+    if (!selection.incompleteTeam && !selection.cfpScheduleIssue) break;
   }
   if (!selection) {
     throw new SchedulePlanningError('Schedule opponents could not be selected.');
   }
-  if (selection.incompleteTeam && requireComplete) {
+  if (selection.cfpScheduleIssue) {
+    throw new SchedulePlanningError(
+      `${selection.cfpScheduleIssue.name} cannot be assigned 10 qualifying CFP regular-season games.`,
+    );
+  }
+  if (selection.incompleteTeam && (requireComplete || options.reserveArmyNavy)) {
     throw new SchedulePlanningError(
       `${selection.incompleteTeam.name} cannot be assigned ` +
       `${REGULAR_SEASON_GAMES} distinct opponents.`,

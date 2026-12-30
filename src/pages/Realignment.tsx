@@ -4,7 +4,7 @@ import { PageLayout } from '../components/layout/PageLayout';
 import StageUnavailableState from '../components/layout/StageUnavailableState';
 import { useDomainData } from '../domain/hooks';
 import {
-  normalizeNextSeasonConfiguration,
+  validateNextSeasonConfiguration,
   updateNextSeasonConfiguration,
 } from '../domain/league/commands/nextSeasonConfiguration';
 import { loadRealignment } from '../domain/league/loaders/loadRealignment';
@@ -35,7 +35,7 @@ const Realignment = () => {
     const previous = configuration;
     let optimistic: NextSeasonConfiguration;
     try {
-      optimistic = normalizeNextSeasonConfiguration({
+      optimistic = validateNextSeasonConfiguration({
         ...configuration,
         ...patch,
       });

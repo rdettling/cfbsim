@@ -68,17 +68,29 @@ describe('current league persistence boundary', () => {
       },
     },
     {
-      name: 'missing settings',
+      name: 'missing active season settings',
       mutate: (league: LeagueState) => {
-        delete (league as Partial<LeagueState>).settings;
+        delete (league as Partial<LeagueState>).seasonSettings;
       },
     },
     {
-      name: 'unknown settings field',
+      name: 'unknown active season setting',
       mutate: (league: LeagueState) => {
         (
-          league.settings as unknown as Record<string, unknown>
+          league.seasonSettings as unknown as Record<string, unknown>
         ).unknownSetting = true;
+      },
+    },
+    {
+      name: 'missing next-season draft',
+      mutate: (league: LeagueState) => {
+        delete (league as Partial<LeagueState>).nextSeason;
+      },
+    },
+    {
+      name: 'season calendar inconsistent with the active playoff',
+      mutate: (league: LeagueState) => {
+        league.info.lastWeek += 1;
       },
     },
     {

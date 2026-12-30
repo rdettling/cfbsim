@@ -120,7 +120,7 @@ describe('news editorial audit corpus', () => {
         winnerWinProbability: facts.winnerWinProbability,
       }).upsetEvidence;
     })).toBe(true);
-    expect(new Set(first.filter(entry => entry.source === 'simulation').map(entry => entry.trace.facts.gameType)))
+    expect(new Set(first.map(entry => entry.trace.facts.gameType)))
       .toEqual(new Set(GAME_TYPES));
     expect(new Set(first.filter(entry => entry.source === 'scenario').map(entry => entry.item.primaryAngle)))
       .toEqual(new Set(GAME_STORY_ANGLES));

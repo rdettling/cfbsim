@@ -16,7 +16,7 @@ import { evaluateRankingNewsAudit, type RankingNewsAuditMetrics } from './rankin
 import { evaluatePreviewNewsAudit, type PreviewNewsAuditMetrics } from './previewAudit';
 import { checksumValues } from '../shared/checksum';
 
-export const ACCEPTED_NEWS_CONTENT_CHECKSUM = '0f2ab83d';
+export const ACCEPTED_NEWS_CONTENT_CHECKSUM = '4122d8e6';
 
 export type NewsAuditSource = 'simulation' | 'scenario';
 

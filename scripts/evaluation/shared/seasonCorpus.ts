@@ -181,12 +181,10 @@ const buildLeague = (
     lineupOrder: {},
     scheduleBuilt: true,
     simInitialized: true,
-    settings: {
-      ...DEFAULT_NEXT_SEASON_CONFIGURATION,
+    nextSeason: DEFAULT_NEXT_SEASON_CONFIGURATION,
+    seasonSettings: {
       conferencePolicy: 'current',
-      playoffTeams: 12,
-      playoffAutobids: 5,
-      conferenceChampionsReceiveTopSeeds: true,
+      playoff: { teams: 12, selection: { type: 'conference-champions', autobids: 5 }, seeding: { type: 'champions-first', count: 4 } },
     },
     playoff: { seeds: [] },
     resumeSnapshot: null,
@@ -372,7 +370,7 @@ const playRound = (
   const updates = updateRankings(
     league.info,
     league.teams,
-    league.settings,
+    league.seasonSettings.playoff.teams,
     performanceIndexes,
   );
   if (publishRankings) context.observer.onRankingsUpdated?.({

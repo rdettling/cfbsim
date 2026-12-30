@@ -7,6 +7,7 @@ import { getCurrentYearGames, getUserTeam } from './shared';
 import {
   resolveRivalries,
   withoutDeclinedRivalries,
+  withoutPostselectionRivalry,
 } from '../../../rivalryScheduling';
 import { buildNonConData } from './nonConData';
 
@@ -32,7 +33,7 @@ export const loadNonCon = async (): Promise<NonConData> => {
   const rivalryResolution = resolveRivalries({
     teams: league.teams,
     rivalries: withoutDeclinedRivalries(
-      await getRivalriesData(),
+      withoutPostselectionRivalry(await getRivalriesData(), league.seasonSettings.playoff.teams),
       league.declinedRivalries,
     ),
     existingGames: games,

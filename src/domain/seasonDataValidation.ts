@@ -1,3 +1,4 @@
+import { getPlayoffAlignmentIssue, getPlayoffConfigurationIssue } from './league/utils/playoffConfiguration';
 import type { SeasonData } from '../types/baseData';
 
 export class SeasonDataValidationError extends Error {
@@ -99,56 +100,9 @@ export const validateSeasonData = (
     );
   }
 
-  const playoff = assertRecord(data.playoff, source, 'playoff');
-  assertExactKeys(
-    playoff,
-    ['teams', 'conf_champ_top_4', 'conf_champ_autobids'],
-    source,
-    'playoff',
-  );
-  const playoffTeams = playoff.teams;
-  const autobids = playoff.conf_champ_autobids;
-  const topFour = playoff.conf_champ_top_4;
-  if (
-    typeof playoffTeams !== 'number' ||
-    ![2, 4, 12].includes(playoffTeams)
-  ) {
-    throw new SeasonDataValidationError(
-      source,
-      'playoff.teams must be 2, 4, or 12.',
-    );
-  }
-  if (
-    !Number.isInteger(autobids) ||
-    (autobids as number) < 0 ||
-    (autobids as number) > 10
-  ) {
-    throw new SeasonDataValidationError(
-      source,
-      'playoff.conf_champ_autobids must be an integer from 0 to 10.',
-    );
-  }
-  if (typeof topFour !== 'boolean') {
-    throw new SeasonDataValidationError(
-      source,
-      'playoff.conf_champ_top_4 must be a boolean.',
-    );
-  }
-  if (
-    (playoffTeams === 2 || playoffTeams === 4) &&
-    (autobids !== 0 || topFour)
-  ) {
-    throw new SeasonDataValidationError(
-      source,
-      '2- and 4-team playoffs must use 0 autobids and false top-four seeding.',
-    );
-  }
-  if (playoffTeams === 12 && topFour && (autobids as number) < 4) {
-    throw new SeasonDataValidationError(
-      source,
-      'top-four conference champion seeding requires at least 4 autobids.',
-    );
-  }
+  const playoffIssue = getPlayoffConfigurationIssue(data.playoff);
+  if (playoffIssue) throw new SeasonDataValidationError(source, playoffIssue);
+  const playoff = data.playoff as SeasonData['playoff'];
 
   const conferences = assertRecord(
     data.conferences,
@@ -216,6 +170,11 @@ export const validateSeasonData = (
     }
     assignedTeams.set(teamName, 'Independent');
   }
+
+  const alignmentIssue = getPlayoffAlignmentIssue(
+    playoff, Array.from(assignedTeams.values(), conference => ({ conference })),
+  );
+  if (alignmentIssue) throw new SeasonDataValidationError(source, alignmentIssue);
 
   if (data.results !== null) {
     const results = assertRecord(data.results, source, 'results');

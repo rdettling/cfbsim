@@ -301,7 +301,7 @@ export const generatePlayoffFieldNews = ({
   selectedTeamIds: number[];
   teamsById: Map<number, Team>;
 }) => {
-  if (![2, 4, 12].includes(selectedTeamIds.length)) {
+  if (![2, 4, 12, 24].includes(selectedTeamIds.length)) {
     throw new Error(`Unsupported playoff field size ${selectedTeamIds.length}.`);
   }
   const updates = [...teamsById.values()].map(team => ({

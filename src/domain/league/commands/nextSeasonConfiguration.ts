@@ -1,7 +1,7 @@
+import { getPlayoffAlignmentIssue, getPlayoffConfigurationIssue } from '../utils/playoffConfiguration';
 import { getDb } from '../../../db/db';
 import type {
   NextSeasonConfiguration,
-  PlayoffTeamCount,
 } from '../../../types/domain';
 import {
   NextSeasonConfigurationError,
@@ -9,10 +9,7 @@ import {
 } from '../../../types/league';
 import { assertCurrentLeagueState } from '../../../db/leagueStateValidation';
 
-const isPlayoffTeamCount = (value: number): value is PlayoffTeamCount =>
-  value === 2 || value === 4 || value === 12;
-
-export const normalizeNextSeasonConfiguration = (
+export const validateNextSeasonConfiguration = (
   configuration: NextSeasonConfiguration,
 ): NextSeasonConfiguration => {
   if (
@@ -31,37 +28,9 @@ export const normalizeNextSeasonConfiguration = (
       'Choose either historical or custom postseason format.',
     );
   }
-  if (!isPlayoffTeamCount(configuration.playoffTeams)) {
-    throw new NextSeasonConfigurationError(
-      'The playoff must contain 2, 4, or 12 teams.',
-    );
-  }
-
-  if (configuration.playoffTeams !== 12) {
-    return {
-      ...configuration,
-      playoffAutobids: 0,
-      conferenceChampionsReceiveTopSeeds: false,
-    };
-  }
-
-  const playoffAutobids = configuration.playoffAutobids;
-  if (
-    !Number.isInteger(playoffAutobids) ||
-    playoffAutobids < 0 ||
-    playoffAutobids > 10
-  ) {
-    throw new NextSeasonConfigurationError(
-      'A 12-team playoff must use between 0 and 10 automatic bids.',
-    );
-  }
-
-  return {
-    ...configuration,
-    playoffAutobids,
-    conferenceChampionsReceiveTopSeeds:
-      configuration.conferenceChampionsReceiveTopSeeds,
-  };
+  const issue = getPlayoffConfigurationIssue(configuration.playoff);
+  if (issue) throw new NextSeasonConfigurationError(issue);
+  return configuration;
 };
 
 export const updateNextSeasonConfiguration = async (
@@ -84,11 +53,15 @@ export const updateNextSeasonConfiguration = async (
       );
     }
 
-    const configuration = normalizeNextSeasonConfiguration({
-      ...league.settings,
+    const configuration = validateNextSeasonConfiguration({
+      ...league.nextSeason,
       ...patch,
     });
-    league.settings = configuration;
+    if (configuration.postseasonPolicy === 'custom' && configuration.conferencePolicy === 'current') {
+      const issue = getPlayoffAlignmentIssue(configuration.playoff, league.teams);
+      if (issue) throw new NextSeasonConfigurationError(issue);
+    }
+    league.nextSeason = configuration;
     assertCurrentLeagueState(league);
     await tx.objectStore('league').put({ key: 'current', value: league });
     await tx.done;

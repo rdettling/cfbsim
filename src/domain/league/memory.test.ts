@@ -99,7 +99,7 @@ describe('buildCompletedSeasonArtifacts', () => {
     const baseLeague = buildTestLeague('summary');
     expect(() => buildCompletedSeasonArtifacts(
       buildTestLeague('summary', {
-        settings: { ...baseLeague.settings, playoffTeams: 2 },
+        seasonSettings: { ...baseLeague.seasonSettings, playoff: { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } } },
         playoff: { seeds: [1, 2], natty: 1 },
       }),
       [game(1, 'National Championship', 1, 'national_championship')],
@@ -134,11 +134,9 @@ describe('buildCompletedSeasonArtifacts', () => {
     const baseLeague = buildTestLeague('summary');
     const league = buildTestLeague('summary', {
       teams: [teamA, teamB],
-      settings: {
-        ...baseLeague.settings,
-        playoffTeams: 2,
-        playoffAutobids: 0,
-        conferenceChampionsReceiveTopSeeds: false,
+      seasonSettings: {
+        ...baseLeague.seasonSettings,
+        playoff: { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
       },
       conferences: [{
         id: 1,
@@ -198,11 +196,9 @@ describe('buildCompletedSeasonArtifacts', () => {
 
     expect(memory.postseason).toEqual({
       playoff: {
-        format: 2,
+        configuration: { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
         seeds: [1, 2],
-        autobids: 0,
-        conferenceChampionsReceiveTopSeeds: false,
-        games: { championship: 13 },
+        games: { natty: 13 },
       },
       conferenceChampions: [{
         conferenceName: 'Test Conference',
@@ -247,9 +243,9 @@ describe('buildCompletedSeasonArtifacts', () => {
       format: 4 as const,
       playoff: { seeds: [1, 2, 3, 4], left_semi: 1, right_semi: 2, natty: 3 },
       games: {
-        leftSemifinal: 1,
-        rightSemifinal: 2,
-        championship: 3,
+        left_semi: 1,
+        right_semi: 2,
+        natty: 3,
       },
     },
     {
@@ -269,17 +265,17 @@ describe('buildCompletedSeasonArtifacts', () => {
         natty: 11,
       },
       games: {
-        leftFirstRound1: 1,
-        leftFirstRound2: 2,
-        rightFirstRound1: 3,
-        rightFirstRound2: 4,
-        leftQuarterfinal1: 5,
-        leftQuarterfinal2: 6,
-        rightQuarterfinal1: 7,
-        rightQuarterfinal2: 8,
-        leftSemifinal: 9,
-        rightSemifinal: 10,
-        championship: 11,
+        left_r1_1: 1,
+        left_r1_2: 2,
+        right_r1_1: 3,
+        right_r1_2: 4,
+        left_quarter_1: 5,
+        left_quarter_2: 6,
+        right_quarter_1: 7,
+        right_quarter_2: 8,
+        left_semi: 9,
+        right_semi: 10,
+        natty: 11,
       },
     },
   ])('captures every explicit $format-team playoff slot', ({ format, playoff, games }) => {
@@ -313,11 +309,9 @@ describe('buildCompletedSeasonArtifacts', () => {
       buildTestLeague('summary', {
         teams,
         conferences: [],
-        settings: {
-          ...baseLeague.settings,
-          playoffTeams: format,
-          playoffAutobids: 0,
-          conferenceChampionsReceiveTopSeeds: false,
+        seasonSettings: {
+          ...baseLeague.seasonSettings,
+          playoff: { teams: format, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
         },
         playoff,
       }),
@@ -325,14 +319,14 @@ describe('buildCompletedSeasonArtifacts', () => {
       [],
     );
 
-    expect(memory.postseason.playoff).toMatchObject({ format, games });
+    expect(memory.postseason.playoff).toMatchObject({ configuration: { teams: format }, games });
   });
 
   it('rejects incomplete, duplicate, and unknown playoff seeds', () => {
     const baseLeague = buildTestLeague('summary');
     const build = (seeds: number[]) => buildMemory(
       buildTestLeague('summary', {
-        settings: { ...baseLeague.settings, playoffTeams: 2 },
+        seasonSettings: { ...baseLeague.seasonSettings, playoff: { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } } },
         playoff: { seeds, natty: 1 },
       }),
       [game(1, 'National Championship', 1, 'national_championship')],
@@ -358,7 +352,7 @@ describe('buildCompletedSeasonArtifacts', () => {
       buildTestLeague('summary', {
         teams: [teamA, teamB],
         conferences: [{ ...baseLeague.conferences[0], teams: [teamA, teamB] }],
-        settings: { ...baseLeague.settings, playoffTeams: 2, playoffAutobids: 0 },
+        seasonSettings: { ...baseLeague.seasonSettings, playoff: { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } } },
         playoff: { seeds: [1, 2], natty: 1 },
       }),
       [game(1, 'National Championship', 1, 'national_championship')],

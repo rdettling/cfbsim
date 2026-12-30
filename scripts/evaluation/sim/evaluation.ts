@@ -1,3 +1,4 @@
+import { DEFAULT_NEXT_SEASON_CONFIGURATION } from '../../../src/types/league';
 import type { PlayerRecord } from '../../../src/types/db';
 import type { Team } from '../../../src/types/domain';
 import type { LeagueState } from '../../../src/types/league';
@@ -208,12 +209,10 @@ const buildLeague = (teams: Team[]): LeagueState => ({
   lineupOrder: {},
   scheduleBuilt: true,
   simInitialized: true,
-  settings: {
+  nextSeason: DEFAULT_NEXT_SEASON_CONFIGURATION,
+  seasonSettings: {
     conferencePolicy: 'current',
-    postseasonPolicy: 'custom',
-    playoffTeams: 12,
-    playoffAutobids: 5,
-    conferenceChampionsReceiveTopSeeds: false,
+    playoff: { teams: 12, selection: { type: 'conference-champions', autobids: 5 }, seeding: { type: 'straight' } },
   },
   playoff: { seeds: [] },
   resumeSnapshot: null,

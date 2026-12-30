@@ -79,7 +79,7 @@ writer's authoritative inputs.
 | Simulation behavior | Targeted tests, `eval:sim`, `eval:season-balance`, then stability audit when tuning is broad |
 | Recruiting or roster balance | Targeted tests, player-rating audit, representative recruiting evaluation, annual lifecycle scenario |
 | News facts, policy, copy, or scoring | Targeted tests and representative news audit |
-| Rankings, playoff, or awards | Targeted tests plus 2/4/12 postseason scenarios; `eval:rankings` for poll scoring and `eval:awards` for award scoring |
+| Rankings, playoff, or awards | Targeted tests plus 2/4/12/24 postseason scenarios; `eval:rankings` for poll scoring and `eval:awards` for award scoring |
 | Canonical or generated static data | Owning workflow in the static-data verification matrix |
 | Dependency graph | Full offline check, audit review, and production-server smoke test |
 
@@ -96,7 +96,7 @@ suite cannot observe directly.
 | Week advancement | All target-week games, details, records, rankings, and news commit coherently |
 | Live simulation | The persisted result matches the interactive artifacts and refreshes dependent pages |
 | Batch/live equivalence | Both paths produce exact completed games, nested detail, and one game story |
-| Postseason formats | 2-, 4-, and 12-team fields advance through their configured rounds into summary |
+| Postseason formats | 2-, 4-, 12-, and 24-team fields advance through their configured rounds into summary |
 | Recruiting | Manual input, AI assistance, commitments, Signing Day, and reload preserve public-information boundaries |
 | Roster finalization | Stale guards fail; successful cuts, starters, ratings, reset, and cleanup commit once |
 | Concurrent offseason action | Only one guarded command commits and no participating store is partially updated |

@@ -65,8 +65,8 @@ const seasonData = (
   year,
   playoff: {
     teams: 2,
-    conf_champ_top_4: false,
-    conf_champ_autobids: 0,
+    selection: { type: 'at-large' },
+    seeding: { type: 'straight' },
   },
   conferences: {
     Test: {
@@ -293,6 +293,31 @@ describe('checkData', () => {
     await expect(checkFixture(dataRoot)).resolves.toEqual([]);
   });
 
+  it('allows multiple playable seasons ahead of completed history', async () => {
+    const dataRoot = await createFixture();
+    await Promise.all([
+      writeJson(join(dataRoot, 'seasons', '2026.json'), seasonData(2026, null)),
+      writeJson(join(dataRoot, 'seasons', '2027.json'), seasonData(2027, null)),
+    ]);
+    await runDataBuild(dataRoot, 'seasons');
+
+    await expect(checkFixture(dataRoot)).resolves.toEqual([]);
+    await expect(buildSeasonIndexData(dataRoot)).resolves.toEqual({
+      years: ['2027', '2026', '2025'],
+    });
+    await expect(buildHistoryData(dataRoot)).resolves.toMatchObject({ years: [2025] });
+  });
+
+  it('rejects an unfinished season behind a completed season', async () => {
+    const dataRoot = await createFixture();
+    await writeJson(join(dataRoot, 'seasons', '2024.json'), seasonData(2024, null));
+    await runDataBuild(dataRoot, 'seasons');
+
+    await expect(checkFixture(dataRoot)).resolves.toContain(
+      'seasons: null results must follow all completed seasons; found 2024.',
+    );
+  });
+
   it('allows completed seasons that are not yet in the history index', async () => {
     const dataRoot = await createFixture();
     await Promise.all([
@@ -360,27 +385,6 @@ describe('checkData', () => {
     })).resolves.toEqual(expect.arrayContaining([
       expect.stringContaining('teams.json: missing metadata for Unknown'),
     ]));
-  });
-
-  it('requires completed results for every older starting year', async () => {
-    const dataRoot = await createFixture();
-    await Promise.all([
-      writeJson(join(dataRoot, 'seasons', 'index.json'), {
-        years: ['2025', '2024'],
-      }),
-      writeJson(
-        join(dataRoot, 'seasons', '2024.json'),
-        seasonData(2024, null),
-      ),
-    ]);
-
-    await expect(checkFixture(dataRoot)).resolves.toEqual(
-      expect.arrayContaining([
-        expect.stringContaining(
-          'only the newest season may have null results; found 2024',
-        ),
-      ]),
-    );
   });
 
   it('aggregates season, history, and projection errors', async () => {

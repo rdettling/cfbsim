@@ -19,7 +19,7 @@ const buildData = (): TeamSchedulePageData => {
   });
   return {
     info: league.info,
-    playoffTeams: league.settings.playoffTeams,
+    playoffTeams: league.seasonSettings.playoff.teams,
     team: buildTestTeam(),
     schedule: [{
       kind: 'game',

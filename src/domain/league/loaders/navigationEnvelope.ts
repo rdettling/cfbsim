@@ -9,5 +9,5 @@ export const buildLeagueNavigationEnvelope = (
     league.teams.find(team => team.name === league.info.team) ??
     league.teams[0],
   conferences: league.conferences,
-  playoffTeams: league.settings.playoffTeams,
+  playoffTeams: league.seasonSettings.playoff.teams,
 });

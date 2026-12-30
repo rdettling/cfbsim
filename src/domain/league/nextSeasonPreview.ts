@@ -1,7 +1,6 @@
 import type {
   ConferenceChange,
   NextSeasonPreview,
-  PlayoffTeamCount,
 } from '../../types/domain';
 import type { LeagueState } from '../../types/league';
 import type { ResolvedHistoricalData } from './historicalData';
@@ -46,24 +45,9 @@ export const buildNextSeasonPreview = (
   });
   conferenceChanges.sort((a, b) => a.teamName.localeCompare(b.teamName));
 
-  const historicalTeams =
-    resolved.yearData.playoff.teams as PlayoffTeamCount;
-  const historicalAutobids =
-    historicalTeams === 12
-      ? resolved.yearData.playoff.conf_champ_autobids
-      : 0;
-  const historicalTopSeeds =
-    historicalTeams === 12
-      ? resolved.yearData.playoff.conf_champ_top_4
-      : false;
-
   return {
     dataSource: resolved.dataSource,
-    historicalPostseason: {
-      playoffTeams: historicalTeams,
-      playoffAutobids: historicalAutobids,
-      conferenceChampionsReceiveTopSeeds: historicalTopSeeds,
-    },
+    historicalPostseason: resolved.yearData.playoff,
     conferenceChanges,
   };
 };

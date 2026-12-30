@@ -8,6 +8,7 @@ import { buildOddsFields, loadOddsContext } from '../odds';
 import {
   buildAcceptedRivalryGames,
   resolveRivalries,
+  withoutPostselectionRivalry,
   withoutDeclinedRivalries,
 } from '../rivalryScheduling';
 import { buildFullScheduleFromExisting } from '../schedule/planner';
@@ -18,11 +19,12 @@ import { generateRandomSeed } from '../utils/randomSeed';
 import { getSeasonMemory } from '../../db/seasonMemoryRepo';
 import { getGameById } from '../../db/simRepo';
 import { generatePreseasonNews } from '../news/previews';
+import { getCfpScheduleOptions } from './utils/cfpQualification';
 import { recalculateTeamRatings } from '../rosterRatings';
 
 const getDefendingChampionId = async (year: number) => {
   const memory = await getSeasonMemory(year - 1);
-  const championshipGameId = memory?.postseason.playoff.games.championship;
+  const championshipGameId = memory?.postseason.playoff.games.natty;
   if (!championshipGameId) return null;
   const game = await getGameById(championshipGameId);
   return game?.winnerId ?? null;
@@ -109,6 +111,40 @@ const initializeSimulation = async (
   });
 };
 
+export const planLeagueSchedule = async (
+  league: LeagueState,
+  existingGames: GameRecord[],
+  seed: number,
+) => {
+  const userTeam =
+    league.teams.find(team => team.name === league.info.team) ?? league.teams[0];
+  const rivalryResolution = resolveRivalries({
+    teams: league.teams,
+    rivalries: withoutDeclinedRivalries(
+      withoutPostselectionRivalry(await getRivalriesData(), league.seasonSettings.playoff.teams),
+      league.declinedRivalries,
+    ),
+    existingGames,
+    year: league.info.currentYear,
+  });
+  return buildFullScheduleFromExisting(
+    userTeam,
+    league.teams,
+    existingGames,
+    {
+      year: league.info.currentYear,
+      seed,
+      requireComplete: league.seasonSettings.conferencePolicy === 'current',
+      ...getCfpScheduleOptions(league),
+      requiredGames: buildAcceptedRivalryGames(
+        rivalryResolution,
+        league.teams,
+        league,
+      ),
+    },
+  );
+};
+
 export const initializeSeasonSchedule = async (
   league: LeagueState,
   existingGames: GameRecord[],
@@ -117,33 +153,7 @@ export const initializeSeasonSchedule = async (
   const players = await requireCurrentRoster(league);
   const starterIds = new Set(players.filter(player => player.starter).map(player => player.id));
   recalculateTeamRatings(league.teams, players);
-  const userTeam =
-    league.teams.find(team => team.name === league.info.team) ?? league.teams[0];
-  const rivalryResolution = resolveRivalries({
-    teams: league.teams,
-    rivalries: withoutDeclinedRivalries(
-      await getRivalriesData(),
-      league.declinedRivalries,
-    ),
-    existingGames,
-    year: league.info.currentYear,
-  });
-  const { newGames } = buildFullScheduleFromExisting(
-    userTeam,
-    league.teams,
-    existingGames,
-    {
-      year: league.info.currentYear,
-      seed: generateRandomSeed(),
-      requireComplete: league.settings.conferencePolicy === 'current',
-      requiredGames: buildAcceptedRivalryGames(
-        rivalryResolution,
-        league.teams,
-        league,
-      ),
-    },
-  );
-
+  const { newGames } = await planLeagueSchedule(league, existingGames, generateRandomSeed());
   league.info.stage = 'season';
   league.scheduleBuilt = true;
   await initializeSimulation(league, newGames, existingGames, preseason, starterIds);

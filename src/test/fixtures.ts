@@ -1,3 +1,4 @@
+import { getLastWeekByPlayoffTeams } from '../domain/league/postseason';
 import type {
   PlayCall,
   PlayParticipants,
@@ -15,6 +16,7 @@ import type {
 import type { TeamAggregateTotals } from '../types/stats';
 import {
   DEFAULT_NEXT_SEASON_CONFIGURATION,
+  DEFAULT_SEASON_SETTINGS,
   type LeagueState,
 } from '../types/league';
 import bettingOddsData from '../../public/data/betting_odds.json';
@@ -111,7 +113,7 @@ export const buildTestLeague = (
       startYear: 2025,
       stage,
       team: team.name,
-      lastWeek: 18,
+      lastWeek: getLastWeekByPlayoffTeams(overrides.seasonSettings?.playoff.teams ?? DEFAULT_SEASON_SETTINGS.playoff.teams),
     },
     teams: [team],
     conferences: [
@@ -132,7 +134,8 @@ export const buildTestLeague = (
     lineupOrder: {},
     scheduleBuilt: true,
     simInitialized: true,
-    settings: { ...DEFAULT_NEXT_SEASON_CONFIGURATION },
+    seasonSettings: structuredClone(DEFAULT_SEASON_SETTINGS),
+    nextSeason: structuredClone(DEFAULT_NEXT_SEASON_CONFIGURATION),
     playoff: { seeds: [] },
     resumeSnapshot: null,
     idCounters: {
@@ -149,12 +152,7 @@ export const buildTestLeague = (
     league.resumeSnapshot = {
       year: league.info.currentYear,
       frozenAfterWeek: 15,
-      playoff: {
-        teams: league.settings.playoffTeams,
-        autobids: league.settings.playoffAutobids,
-        conferenceChampionsReceiveTopSeeds:
-          league.settings.conferenceChampionsReceiveTopSeeds,
-      },
+      playoff: league.seasonSettings.playoff,
       teams: league.teams.map(candidate => ({
         teamId: candidate.id,
         name: candidate.name,
@@ -276,11 +274,9 @@ export const buildTestSeasonMemory = (
   teamSnapshots: [buildTestSeasonTeamSnapshot()],
   postseason: {
     playoff: {
-      format: 2,
+      configuration: { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
       seeds: [1, 2],
-      autobids: 0,
-      conferenceChampionsReceiveTopSeeds: false,
-      games: { championship: 1 },
+      games: { natty: 1 },
     },
     conferenceChampions: [],
     bowls: [],

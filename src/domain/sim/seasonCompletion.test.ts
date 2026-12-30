@@ -73,7 +73,7 @@ describe('completed season finalization', () => {
     const base = buildTestLeague('season');
     const summaryTemplate = buildTestLeague('summary', {
       teams,
-      settings: { ...base.settings, playoffTeams: 2, playoffAutobids: 0 },
+      seasonSettings: { ...base.seasonSettings, playoff: { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } } },
     });
     const league = buildTestLeague('season', {
       teams,
@@ -83,7 +83,7 @@ describe('completed season finalization', () => {
         confFullName: 'Independent',
         teams,
       }],
-      settings: { ...base.settings, playoffTeams: 2, playoffAutobids: 0 },
+      seasonSettings: { ...base.seasonSettings, playoff: { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } } },
       playoff: { seeds: [1, 2], natty: 1 },
       resumeSnapshot: summaryTemplate.resumeSnapshot,
       idCounters: { game: 3, player: 5 },
@@ -285,7 +285,7 @@ describe('completed season finalization', () => {
     expect(await db.get('seasonMemories', league.info.currentYear)).toMatchObject({
       year: league.info.currentYear,
       postseason: {
-        playoff: { format: 2, games: { championship: 1 } },
+        playoff: { configuration: { teams: 2 }, games: { natty: 1 } },
         bowls: [{ gameId: 2, name: 'Rose Bowl', tier: 'ny6' }],
       },
     });

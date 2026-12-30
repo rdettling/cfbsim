@@ -80,11 +80,9 @@ const seedScenario = async (stage: LeagueStage) => {
       ...baseLeague.conferences[0],
       teams: [baseLeague.teams[0], opponent],
     }],
-    settings: {
-      ...baseLeague.settings,
-      playoffTeams: 2,
-      playoffAutobids: 0,
-      conferenceChampionsReceiveTopSeeds: false,
+    seasonSettings: {
+      ...baseLeague.seasonSettings,
+      playoff: { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
     },
     playoff: { seeds: [1, 2], natty: 1 },
   });
@@ -218,8 +216,8 @@ const seedScenario = async (stage: LeagueStage) => {
       year: 2026,
       playoff: {
         teams: 12,
-        conf_champ_autobids: 6,
-        conf_champ_top_4: true,
+        selection: { type: 'conference-champions', autobids: 6 },
+        seeding: { type: 'champions-first', count: 4 },
       },
       conferences: {
         'Test Conference': {
@@ -473,12 +471,13 @@ describe('lifecycle loaders', () => {
     const db = await getDb();
     const league = buildTestLeague('realignment');
     league.info.lastWeek = getLastWeekByPlayoffTeams(4);
-    league.settings.postseasonPolicy = 'custom';
+    league.seasonSettings.playoff = { teams: 4, selection: { type: 'at-large' }, seeding: { type: 'straight' } };
+    league.nextSeason.postseasonPolicy = 'custom';
     await db.put('league', { key: 'current', value: league });
 
     await expect(loadRealignment()).resolves.toMatchObject({
       previousPlayoffTeams: 4,
-      configuration: { postseasonPolicy: 'custom', playoffTeams: 12 },
+      configuration: { postseasonPolicy: 'custom', playoff: { teams: 12 } },
     });
   });
 

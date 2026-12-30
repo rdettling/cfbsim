@@ -16,6 +16,8 @@ import { loadDashboard } from './loadDashboard';
 import { loadNews } from './loadNews';
 import { loadStandings } from '../standings';
 
+const seasonInfo = buildTestLeague('season').info;
+
 const story = (
   gameId: number,
   year: number,
@@ -84,13 +86,12 @@ describe('league news loaders', () => {
       key: 'current',
       value: buildTestLeague('season', {
         info: {
+          ...seasonInfo,
           currentWeek: 4,
           lastRankingsWeek: 3,
           currentYear: 2026,
           startYear: 2025,
-          stage: 'season',
           team: 'Test State',
-          lastWeek: 18,
         },
       }),
     });
@@ -124,13 +125,12 @@ describe('league news loaders', () => {
     const db = await getDb();
     const league = buildTestLeague('season', {
       info: {
+        ...seasonInfo,
         currentWeek: 1,
         lastRankingsWeek: 0,
         currentYear: 2026,
         startYear: 2026,
-        stage: 'season',
         team: 'Test State',
-        lastWeek: 18,
       },
     });
     await db.put('league', { key: 'current', value: league });
@@ -154,13 +154,12 @@ describe('league news loaders', () => {
     ];
     const league = buildTestLeague('season', {
       info: {
+        ...seasonInfo,
         currentWeek: 4,
         lastRankingsWeek: 3,
         currentYear: 2026,
         startYear: 2026,
-        stage: 'season',
         team: 'Alpha',
-        lastWeek: 18,
       },
       teams,
       conferences: [{

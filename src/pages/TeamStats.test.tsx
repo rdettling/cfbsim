@@ -41,7 +41,7 @@ const buildData = (): TeamStatsPageData => {
   const league = buildTestLeague('season');
   return {
     info: league.info,
-    playoffTeams: league.settings.playoffTeams,
+    playoffTeams: league.seasonSettings.playoff.teams,
     team: buildTestTeam({ gamesPlayed: 0 }),
     teams: ['Alpha Tech', 'Test State'],
     conferences: league.conferences,
@@ -165,7 +165,7 @@ describe('TeamStats page', () => {
       </MemoryRouter>,
     );
 
-    expect(markup).toContain('src="/logos/teams/Alabama.webp?v=20"');
+    expect(markup).toContain('src="/logos/teams/Alabama.webp?');
     expect(markup).toContain('Georgia Bulldogs');
   });
 

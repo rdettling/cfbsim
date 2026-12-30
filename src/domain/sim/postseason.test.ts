@@ -1,8 +1,12 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { loadLeague } from '../../db/leagueRepo';
 import { getDb } from '../../db/db';
+import { assertSeasonMemoryReferences } from '../../db/seasonMemoryRepo';
+import { buildCompletedSeasonArtifacts } from '../league/memory';
+import { buildGameDetail } from '../league/gameDetails';
 import { getAllGames } from '../../db/simRepo';
-import { BOWL_WEEK, CONFERENCE_CHAMPIONSHIP_WEEK } from '../league/postseason';
+import { BOWL_WEEK, CONFERENCE_CHAMPIONSHIP_WEEK, getLastWeekByPlayoffTeams } from '../league/postseason';
 import { buildBowlMatchups } from '../league/utils/bowlSelection';
 import { buildTestLeague, buildTestTeam } from '../../test/fixtures';
 import type { GameRecord } from '../../types/db';
@@ -79,7 +83,7 @@ const buildPostseasonLeague = (playoffTeams: PlayoffTeamCount) => {
       startYear: 2025,
       stage: 'season',
       team: teams[0].name,
-      lastWeek: playoffTeams === 4 ? 17 : 19,
+      lastWeek: getLastWeekByPlayoffTeams(playoffTeams),
     },
     teams,
     conferences: [{
@@ -92,12 +96,9 @@ const buildPostseasonLeague = (playoffTeams: PlayoffTeamCount) => {
       finalStandings: null,
       teams,
     }],
-    settings: {
+    seasonSettings: {
       conferencePolicy: 'historical',
-      postseasonPolicy: 'custom',
-      playoffTeams,
-      playoffAutobids: 6,
-      conferenceChampionsReceiveTopSeeds: true,
+      playoff: { teams: playoffTeams, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
     },
     playoff: { seeds: [] },
     resumeSnapshot: null,
@@ -130,8 +131,7 @@ describe('postseason scheduling', () => {
       finalStandings: null,
       teams: conferenceTeams,
     }];
-    league.settings.playoffAutobids = 0;
-    league.settings.conferenceChampionsReceiveTopSeeds = false;
+    league.seasonSettings.playoff = { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } };
     league.idCounters.game = 3;
 
     const db = await getDb();
@@ -312,10 +312,128 @@ describe('postseason scheduling', () => {
     ]);
   });
 
+  it.each([
+    { selection: { type: 'at-large' }, seeding: { type: 'straight' }, seedOne: 1 },
+    { selection: { type: 'conference-champions', autobids: 1 }, seeding: { type: 'champions-first', count: 1 }, seedOne: 30 },
+  ] as const)('runs a custom 24-team field with $selection.type', async ({ selection, seeding, seedOne }) => {
+    const league = buildPostseasonLeague(24);
+    league.info.currentWeek = REGULAR_SEASON_WEEKS;
+    league.seasonSettings.playoff = { teams: 24, selection, seeding };
+    const teams = league.teams.slice(28, 30);
+    for (const team of teams) {
+      team.conference = 'Custom League';
+      team.confName = 'Custom League';
+    }
+    league.conferences[0].teams = league.teams.filter(team => team.conference === 'Independent');
+    league.conferences.push({
+      id: 2, confName: 'Custom League', confFullName: 'Custom League',
+      confGames: 1, info: '', championship: null, finalStandings: null, teams,
+    });
+    const db = await getDb();
+    await db.put('games', regularSeasonGame(league.idCounters.game++, 29, 30, 30));
+
+    await handleSpecialWeeks(league, oddsContext);
+
+    const persisted = await loadLeague();
+    expect(persisted?.resumeSnapshot?.playoff).toEqual(league.seasonSettings.playoff);
+    expect(persisted?.playoff.seeds).toHaveLength(24);
+    expect(persisted?.playoff.seeds[0]).toBe(seedOne);
+    expect(persisted?.conferences[1]).toMatchObject({
+      championship: null,
+      finalStandings: { entries: [{ teamId: 30 }, { teamId: 29 }] },
+    });
+    expect((await getAllGames()).filter(game => game.gameType === 'playoff_first_round')).toHaveLength(8);
+  });
+
+  it('selects and advances the official 24-team field through all five rounds', async () => {
+    let league = buildPostseasonLeague(24);
+    league.info.currentYear = 2027;
+    league.info.currentWeek = REGULAR_SEASON_WEEKS;
+    league.seasonSettings.playoff = { teams: 24, selection: { type: 'official-cfp' }, seeding: { type: 'straight' } };
+    const assignments = [
+      ['ACC', 29, 30], ['Big Ten', 31, 32], ['Big 12', 33, 34], ['SEC', 35, 36],
+      ['American', 23, 24],
+    ] as const;
+    const db = await getDb();
+    for (const [name, leader, runnerUp] of assignments) {
+      const teams = [league.teams[leader - 1], league.teams[runnerUp - 1]];
+      teams.forEach(team => {
+        team.conference = name;
+        team.confName = name;
+      });
+      await db.put('games', {
+        ...regularSeasonGame(league.idCounters.game++, leader, runnerUp, runnerUp),
+        year: 2027,
+      });
+      league.conferences.push({
+        id: league.conferences.length + 1, confName: name, confFullName: name,
+        confGames: 8, info: '', championship: null, finalStandings: null, teams,
+      });
+    }
+    league.conferences[0].teams = league.teams.filter(team => team.conference === 'Independent');
+    league.teams[39].name = 'Army';
+    league.teams[40].name = 'Navy';
+
+    await handleSpecialWeeks(league, oddsContext);
+    await handleSpecialWeeks(league, oddsContext);
+
+    expect(league.playoff.seeds).toEqual([
+      ...Array.from({ length: 19 }, (_, index) => index + 1), 23, 30, 32, 34, 36,
+    ]);
+    expect(league.resumeSnapshot?.teams.filter(team => team.hasBye)).toHaveLength(8);
+    expect(league.teams.find(team => team.id === 30)?.ranking).toBe(30);
+    expect(league.resumeSnapshot?.teams.find(team => team.teamId === 23))
+      .toMatchObject({ isAutobid: true, isChampion: false });
+    expect(league.conferences.every(conference => conference.championship === null)).toBe(true);
+
+    const games = await getAllGames();
+    expect(games.filter(game => game.gameType === 'postseason_rivalry')).toHaveLength(1);
+    for (const round of [
+      { week: 16, gameType: 'playoff_first_round', count: 8 },
+      { week: 17, gameType: 'playoff_second_round', count: 8 },
+      { week: 18, gameType: 'playoff_quarterfinal', count: 4 },
+      { week: 19, gameType: 'playoff_semifinal', count: 2 },
+    ]) {
+      league = (await loadLeague())!;
+      league.info.currentWeek = round.week;
+      const roundGames = (await getAllGames()).filter(game => game.gameType === round.gameType);
+      expect(roundGames).toHaveLength(round.count);
+      expect(roundGames.every(game => game.weekPlayed === round.week)).toBe(true);
+      if (round.week === 17) {
+        expect(roundGames.find(game => game.teamAId === 1)).toMatchObject({
+          homeTeamId: 1, teamBId: 17, neutralSite: false,
+        });
+      }
+      const weekGames = (await getAllGames()).filter(game =>
+        game.weekPlayed <= round.week && game.winnerId === null,
+      );
+      for (const game of weekGames) {
+        await db.put('games', {
+          ...game, winnerId: game.teamBId, scoreA: 10, scoreB: 20,
+          resultA: 'L', resultB: 'W', quarter: 4, clockSecondsLeft: 0,
+        });
+      }
+      await handleSpecialWeeks(league, oddsContext);
+    }
+    const championship = (await getAllGames()).find(game => game.gameType === 'national_championship');
+    expect(championship).toMatchObject({ weekPlayed: 20, venue: 'Caesars Superdome' });
+    const completedGames = (await getAllGames()).map(game => game.winnerId === null ? {
+      ...game, winnerId: game.teamBId, scoreA: 10, scoreB: 20,
+      resultA: 'L' as const, resultB: 'W' as const, quarter: 4, clockSecondsLeft: 0,
+    } : game);
+    const details = completedGames.map(game => buildGameDetail(game.id, game.year, [], [], []));
+    const { memory } = buildCompletedSeasonArtifacts(league, completedGames, details, []);
+    expect(Object.values(memory.postseason.playoff.games)).toHaveLength(23);
+    expect(memory.postseason.conferenceChampions).toContainEqual({
+      conferenceName: 'American', teamId: 24, championshipGameId: null,
+    });
+    expect(() => assertSeasonMemoryReferences([memory], league, completedGames, [], [], []))
+      .not.toThrow();
+  });
+
   it('applies 12-team committee order without replacing weekly poll scores', async () => {
     const league = buildPostseasonLeague(12);
-    league.settings.playoffAutobids = 1;
-    league.settings.conferenceChampionsReceiveTopSeeds = true;
+    league.seasonSettings.playoff = { teams: 12, selection: { type: 'conference-champions', autobids: 1 }, seeding: { type: 'champions-first', count: 1 } };
 
     const champion = league.teams[19];
     const challenger = league.teams[20];

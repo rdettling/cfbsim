@@ -1,3 +1,4 @@
+import type { PlayoffConfiguration } from '../types/domain';
 import { describe, expect, it } from 'vitest';
 import {
   validateSeasonData,
@@ -8,9 +9,9 @@ const validSeasonData = () => ({
   year: 2025,
   playoff: {
     teams: 12,
-    conf_champ_top_4: true,
-    conf_champ_autobids: 5,
-  },
+    selection: { type: 'at-large' },
+    seeding: { type: 'straight' },
+  } as PlayoffConfiguration,
   conferences: {
     Test: {
       games: 1,
@@ -82,14 +83,14 @@ describe('validateSeasonData', () => {
     },
   );
 
-  it.each([2, 4])(
+  it.each([2, 4] as const)(
     'accepts the current %s-team playoff configuration',
     teams => {
       const value = validSeasonData();
       value.playoff = {
-        teams,
-        conf_champ_autobids: 0,
-        conf_champ_top_4: false,
+        teams: teams,
+        selection: { type: 'at-large' },
+        seeding: { type: 'straight' },
       };
       expect(validateSeasonData(value, 'Test year').playoff.teams).toBe(teams);
     },
@@ -97,36 +98,37 @@ describe('validateSeasonData', () => {
 
   it.each([1, 3, 8, 16])('rejects unsupported playoff size %s', teams => {
     const value = validSeasonData();
-    value.playoff.teams = teams;
-    expectInvalid(value, 'playoff.teams must be 2, 4, or 12');
+    Object.assign(value.playoff, { teams });
+    expectInvalid(value, 'playoff must contain 2, 4, 12, or 24');
   });
 
   it('rejects autobids and top-four seeding for a 4-team playoff', () => {
     const value = validSeasonData();
     value.playoff = {
       teams: 4,
-      conf_champ_autobids: 1,
-      conf_champ_top_4: true,
+      selection: { type: 'conference-champions', autobids: 1 },
+      seeding: { type: 'champions-first', count: 4 },
     };
-    expectInvalid(value, 'must use 0 autobids and false top-four seeding');
+    expectInvalid(value, 'selection rule is invalid');
   });
 
   it.each([-1, 11, 1.5])('rejects invalid autobid count %s', autobids => {
     const value = validSeasonData();
-    value.playoff.conf_champ_autobids = autobids;
-    expectInvalid(value, 'must be an integer from 0 to 10');
+    value.playoff.selection = { type: 'conference-champions', autobids };
+    expectInvalid(value, 'between 1 and 10');
   });
 
   it('rejects top-four seeding with fewer than four autobids', () => {
     const value = validSeasonData();
-    value.playoff.conf_champ_autobids = 3;
-    expectInvalid(value, 'requires at least 4 autobids');
+    value.playoff.selection = { type: 'conference-champions', autobids: 3 };
+    value.playoff.seeding = { type: 'champions-first', count: 4 };
+    expectInvalid(value, 'cannot exceed');
   });
 
-  it('rejects non-boolean top-four seeding', () => {
+  it('rejects malformed seeding', () => {
     const value = validSeasonData();
-    (value.playoff as Record<string, unknown>).conf_champ_top_4 = null;
-    expectInvalid(value, 'must be a boolean');
+    Object.assign(value.playoff, { seeding: null });
+    expectInvalid(value, 'cannot exceed');
   });
 
   it('rejects incomplete, extra, and noncontiguous results', () => {

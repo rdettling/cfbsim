@@ -162,7 +162,7 @@ export const loadPlayer = async (playerId: string) => {
 
   return {
     info: league.info,
-    playoffTeams: league.settings.playoffTeams,
+    playoffTeams: league.seasonSettings.playoff.teams,
     player: { ...player, team: team.name },
     team,
     conferences: league.conferences,

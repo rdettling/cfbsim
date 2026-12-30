@@ -1,3 +1,4 @@
+import { buildBracket } from './postseason/buildBracket';
 import { getAllSeasonMemories } from '../../../db/seasonMemoryRepo';
 import { loadLeaguePlayersSnapshot } from '../../../db/leagueRepo';
 import {
@@ -16,7 +17,6 @@ import { projectSeasonAwardWinners } from '../utils/awardDisplay';
 import type {
   BowlGameEntry,
   PlayoffBracket,
-  PlayoffMatchup,
 } from '../../../types/postseason';
 import { buildLeagueNavigationEnvelope } from './navigationEnvelope';
 
@@ -62,96 +62,25 @@ const toHistoryTeam = (
   };
 };
 
-const buildMatchup = (
-  gameId: number,
-  memory: SeasonMemory,
-  gamesById: Map<number, GameRecord>,
-  teamsById: Map<number, Team>,
-  id?: string,
-  nextGame?: string,
-): PlayoffMatchup => {
-  const game = requireValue(
-    gamesById.get(gameId),
-    `Season ${memory.year} references missing playoff game ${gameId}.`,
-  );
-  const teamA = requireValue(
-    teamsById.get(game.teamAId),
-    `Season ${memory.year} playoff game ${gameId} references a missing team.`,
-  );
-  const teamB = requireValue(
-    teamsById.get(game.teamBId),
-    `Season ${memory.year} playoff game ${gameId} references a missing team.`,
-  );
-  const seed = (teamId: number) => {
-    const index = memory.postseason.playoff.seeds.indexOf(teamId);
-    return index < 0 ? null : index + 1;
-  };
-  return {
-    id,
-    next_game: nextGame,
-    game_id: game.id,
-    team1: teamA.name,
-    team2: teamB.name,
-    seed1: seed(teamA.id),
-    seed2: seed(teamB.id),
-    spread1: null,
-    spread2: null,
-    score1: game.scoreA,
-    score2: game.scoreB,
-    winner:
-      game.winnerId === teamA.id
-        ? teamA.name
-        : game.winnerId === teamB.id
-          ? teamB.name
-          : null,
-  };
-};
-
 const buildArchivedBracket = (
   memory: SeasonMemory,
   gamesById: Map<number, GameRecord>,
   teamsById: Map<number, Team>,
 ): PlayoffBracket => {
   const playoff = memory.postseason.playoff;
-  const matchup = (gameId: number, id?: string, nextGame?: string) =>
-    buildMatchup(gameId, memory, gamesById, teamsById, id, nextGame);
-  if (playoff.format === 2) {
-    return { championship: matchup(playoff.games.championship, 'championship') };
-  }
-  if (playoff.format === 4) {
-    return {
-      semifinals: [
-        matchup(playoff.games.leftSemifinal, 'left_semi', 'championship'),
-        matchup(playoff.games.rightSemifinal, 'right_semi', 'championship'),
-      ],
-      championship: matchup(playoff.games.championship, 'championship'),
-    };
-  }
-  return {
-    left_bracket: {
-      first_round: [
-        matchup(playoff.games.leftFirstRound1, 'left_r1_1', 'left_quarter_1'),
-        matchup(playoff.games.leftFirstRound2, 'left_r1_2', 'left_quarter_2'),
-      ],
-      quarterfinals: [
-        matchup(playoff.games.leftQuarterfinal1, 'left_quarter_1', 'left_semi'),
-        matchup(playoff.games.leftQuarterfinal2, 'left_quarter_2', 'left_semi'),
-      ],
-      semifinal: matchup(playoff.games.leftSemifinal, 'left_semi', 'championship'),
+  return buildBracket({
+    format: playoff.configuration.teams,
+    seeds: playoff.seeds,
+    teamsById,
+    getGame: slot => {
+      const gameId = requireValue(playoff.games[slot], `Season ${memory.year} has no game for playoff slot ${slot}.`);
+      const game = requireValue(gamesById.get(gameId), `Season ${memory.year} references missing playoff game ${gameId}.`);
+      if (!teamsById.has(game.teamAId) || !teamsById.has(game.teamBId)) {
+        throw new SeasonMemoryDataIntegrityError(`Season ${memory.year} playoff game ${gameId} references a missing team.`);
+      }
+      return game;
     },
-    right_bracket: {
-      first_round: [
-        matchup(playoff.games.rightFirstRound1, 'right_r1_1', 'right_quarter_1'),
-        matchup(playoff.games.rightFirstRound2, 'right_r1_2', 'right_quarter_2'),
-      ],
-      quarterfinals: [
-        matchup(playoff.games.rightQuarterfinal1, 'right_quarter_1', 'right_semi'),
-        matchup(playoff.games.rightQuarterfinal2, 'right_quarter_2', 'right_semi'),
-      ],
-      semifinal: matchup(playoff.games.rightSemifinal, 'right_semi', 'championship'),
-    },
-    championship: matchup(playoff.games.championship, 'championship'),
-  };
+  });
 };
 
 const buildBowlEntries = (
@@ -238,7 +167,7 @@ export const loadLeagueHistory = async (requestedYear?: number) => {
     [...players, ...historicalPlayers].map(player => [player.id, player]),
   );
   const championshipGame = requireValue(
-    gamesById.get(memory.postseason.playoff.games.championship),
+    gamesById.get(memory.postseason.playoff.games.natty),
     `Season ${selectedYear} is missing its national championship game.`,
   );
   const championId = requireValue(
@@ -262,10 +191,7 @@ export const loadLeagueHistory = async (requestedYear?: number) => {
     season: {
       year: selectedYear,
       playoff: {
-        teams: memory.postseason.playoff.format,
-        autobids: memory.postseason.playoff.autobids,
-        conferenceChampionsReceiveTopSeeds:
-          memory.postseason.playoff.conferenceChampionsReceiveTopSeeds,
+        ...memory.postseason.playoff.configuration,
         bracket: buildArchivedBracket(memory, gamesById, teamsById),
       },
       championship: {

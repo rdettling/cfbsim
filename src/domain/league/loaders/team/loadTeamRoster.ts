@@ -20,7 +20,7 @@ export const loadTeamRoster = async (teamName?: string) => {
 
   return {
     info: league.info,
-    playoffTeams: league.settings.playoffTeams,
+    playoffTeams: league.seasonSettings.playoff.teams,
     team,
     roster,
     positions: [...orderedPositions, ...extraPositions],

@@ -18,6 +18,7 @@ import { loadRealignment } from '../loaders/loadRealignment';
 import { loadRosterCuts } from '../loaders/loadRosterCuts';
 import { loadRosterProgression } from '../loaders/loadRosterProgression';
 import { loadSeasonSummary } from '../loaders/seasonSummary';
+import { loadPlayoffBracket } from '../loaders/postseason/loadPlayoffBracket';
 import { loadNonCon } from '../loaders/season/loadNonCon';
 import {
   FINAL_ROSTER_SIZE,
@@ -82,11 +83,9 @@ const seedFullCycle = async () => {
       confFullName: 'Independent',
       teams: [userTeam, opponent],
     }],
-    settings: {
-      ...baseLeague.settings,
-      playoffTeams: 2,
-      playoffAutobids: 0,
-      conferenceChampionsReceiveTopSeeds: false,
+    seasonSettings: {
+      ...baseLeague.seasonSettings,
+      playoff: { teams: 2, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
     },
     playoff: { seeds: [userTeam.id, opponent.id], natty: 1 },
     idCounters: { game: 2, player: 3 },
@@ -258,8 +257,8 @@ const seedFullCycle = async () => {
         year: 2026,
         playoff: {
           teams: 4,
-          conf_champ_autobids: 0,
-          conf_champ_top_4: false,
+          selection: { type: 'at-large' },
+          seeding: { type: 'straight' },
         },
         conferences: {
           'Test Conference': {
@@ -406,7 +405,7 @@ describe('offseason lifecycle integration', () => {
     expect(await memoryDb.get('seasonMemories', 2025)).toMatchObject({
       year: 2025,
       postseason: {
-        playoff: { format: 2, seeds: [1, 2], games: { championship: 1 } },
+        playoff: { configuration: { teams: 2 }, seeds: [1, 2], games: { natty: 1 } },
       },
     });
     expect(league.info.stage).toBe('realignment');
@@ -433,7 +432,7 @@ describe('offseason lifecycle integration', () => {
       stage: 'progression',
       currentYear: 2026,
     });
-    expect(league.settings.playoffTeams).toBe(4);
+    expect(league.seasonSettings.playoff.teams).toBe(4);
     expect(league.teams.map(team => team.name)).toContain('Entry State');
     const entryTeam = league.teams.find(team => team.name === 'Entry State')!;
     const entryPlayers = (await memoryDb.getAll('players')).filter(
@@ -602,6 +601,45 @@ describe('offseason lifecycle integration', () => {
     });
   });
 
+  it('keeps completed-season rules active until it applies the next-season draft', async () => {
+    await seedFullCycle();
+    await advanceOffseasonStage('summary');
+    const completed = await loadPersistedLeague();
+    const draftPlayoff = {
+      teams: 12,
+      selection: { type: 'at-large' },
+      seeding: { type: 'straight' },
+    } as const;
+
+    await updateNextSeasonConfiguration({
+      conferencePolicy: 'current',
+      postseasonPolicy: 'custom',
+      playoff: draftPlayoff,
+    });
+    const editing = await loadPersistedLeague();
+    expect(editing.seasonSettings).toEqual(completed.seasonSettings);
+    expect(editing.playoff).toEqual(completed.playoff);
+    expect(editing.resumeSnapshot).toEqual(completed.resumeSnapshot);
+    expect(editing.info.lastWeek).toBe(16);
+    await expect(loadRealignment()).resolves.toMatchObject({
+      playoffTeams: 2,
+      previousPlayoffTeams: 2,
+      configuration: { conferencePolicy: 'current', playoff: draftPlayoff },
+    });
+    await expect(loadPlayoffBracket()).resolves.toMatchObject({ format: 2, isProjection: false });
+
+    await advanceOffseasonStage('realignment');
+
+    const advanced = await loadPersistedLeague();
+    expect(advanced.info).toMatchObject({ currentYear: 2026, stage: 'progression', lastWeek: 19 });
+    expect(advanced.seasonSettings).toEqual({ conferencePolicy: 'current', playoff: draftPlayoff });
+    expect(advanced.playoff).toEqual({ seeds: [] });
+    expect(advanced.resumeSnapshot).toBeNull();
+    const db = await getDb();
+    expect((await db.get('seasonMemories', 2025))?.postseason.playoff.configuration)
+      .toEqual(completed.seasonSettings.playoff);
+  });
+
   it('never combines a stale configuration with realignment advancement', async () => {
     await seedFullCycle();
     await advanceOffseasonStage('summary');
@@ -615,13 +653,14 @@ describe('offseason lifecycle integration', () => {
     const league = await loadPersistedLeague();
     if (league.info.stage === 'progression') {
       expect(league.info.currentYear).toBe(2026);
-      expect(league.settings.conferencePolicy).toBe('historical');
+      expect(league.seasonSettings.conferencePolicy).toBe('historical');
     } else {
       expect(league.info).toMatchObject({
         stage: 'realignment',
         currentYear: 2025,
       });
-      expect(league.settings.conferencePolicy).toBe('current');
+      expect(league.nextSeason.conferencePolicy).toBe('current');
+      expect(league.seasonSettings.conferencePolicy).toBe('historical');
     }
   });
 
