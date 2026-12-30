@@ -44,7 +44,7 @@ import {
 
 const BASE_RATING = 75;
 export const SIM_EVALUATION_DIFFS = [0, 7, 14, 21] as const;
-export const SIM_EVALUATION_BASELINE_CHECKSUM = 'f9a7b638';
+export const SIM_EVALUATION_BASELINE_CHECKSUM = 'fa63cac6';
 
 const average = (value: number, count: number) => count ? value / count : 0;
 

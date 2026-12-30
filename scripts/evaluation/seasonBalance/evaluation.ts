@@ -6,7 +6,7 @@ import {
   runSeasonCorpus,
   type SeasonCorpusData,
 } from '../shared/seasonCorpus';
-import type { SeasonBalanceProfile } from './cli';
+import { SEASON_BALANCE_PROFILES, type SeasonBalanceProfile } from './cli';
 import type { SeasonBalanceHistoricalReference } from './historicalReference';
 
 const START_YEAR = 2026;
@@ -543,7 +543,8 @@ export const evaluateSeasonBalance = ({
   return {
     contractVersion: 3,
     profile,
-    representativeSample: profile === 'acceptance' && artifacts.length >= 40,
+    representativeSample: profile === 'acceptance'
+      && artifacts.length >= SEASON_BALANCE_PROFILES.acceptance.seeds,
     seasons: artifacts.length,
     checksum: checksumValues(artifacts),
     status,

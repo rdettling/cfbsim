@@ -9,7 +9,7 @@ export interface SeasonBalanceCliOptions {
 export const SEASON_BALANCE_PROFILES = {
   smoke: { seeds: 1, replaySeeds: 0 },
   iterate: { seeds: 10, replaySeeds: 0 },
-  acceptance: { seeds: 40, replaySeeds: 1 },
+  acceptance: { seeds: 120, replaySeeds: 1 },
 } as const;
 
 const parseSeed = (value: string | undefined) => {

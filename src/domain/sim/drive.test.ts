@@ -686,16 +686,16 @@ describe('drive resolution', () => {
     'resolves a final field goal that can force overtime (random %s)',
     (random, expectedResult, expectedScoreA) => {
       vi.spyOn(Math, 'random').mockReturnValue(random);
-      const context = buildContext(null);
+      const context = buildContext(null, 59);
       context.game.quarter = 4;
-      context.game.clockSecondsLeft = 3;
+      context.game.clockSecondsLeft = 1;
       context.game.clockRunning = false;
       context.game.scoreA = 21;
       context.game.scoreB = 24;
 
       const result = stepInteractiveDrive(
         context,
-        startInteractiveDrive(context, 77, 0),
+        startInteractiveDrive(context, 65, 0),
         instruction(),
       );
 

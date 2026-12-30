@@ -53,9 +53,8 @@ export const fieldGoalProbability = (distance: number, kickerRating: number) => 
 
 export const fieldGoalDistance = (fieldPosition: number) => 100 - fieldPosition + 17;
 
-export const fieldGoalInRange = (fieldPosition: number, kickerRating: number) =>
-  fieldGoalProbability(fieldGoalDistance(fieldPosition), kickerRating)
-    >= SIM_TUNING.playcalling.fourthDown.minimumFieldGoalProbability;
+export const fieldGoalInRange = (probability: number) =>
+  probability >= SIM_TUNING.playcalling.fourthDown.minimumFieldGoalProbability;
 
 export const fieldGoal = (fieldPosition: number, kickerRating: number) =>
   Math.random() < fieldGoalProbability(fieldGoalDistance(fieldPosition), kickerRating);

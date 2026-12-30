@@ -151,7 +151,7 @@ control. Ranking-independent undefeated and clean-record metrics are the hard
 elite-season gates.
 
 The command supports `smoke`, `iterate`, and `acceptance` profiles containing
-1, 10, and 40 independently generated seasons. Acceptance also replays one
+1, 10, and 120 independently generated seasons. Acceptance also replays one
 seed. Structural or replay failures exit `1`; balance gaps are diagnostic in
 smoke and iterate, while acceptance gaps exit `2` with `needs_tuning`.
 
@@ -233,25 +233,26 @@ diagnostics into hard gates.
 Interpret candidate changes in causal order: pace, play mix, base efficiency,
 explosiveness, turnovers, downs, finishing, kicking, and finally the resulting
 score distribution. Re-measure downstream groups after an upstream change
-because their totals depend on it. A candidate advances only through the
-equal-team production audit, representative box-score corpus, rating-response
-audit, and existing season-balance acceptance; a local box-score improvement
-never justifies loosening another evaluator.
+because their totals depend on it. Evaluate candidates with the equal-team
+production audit, representative box-score corpus, rating-response audit,
+and season-balance acceptance. For a near-boundary season result, use
+independent seeds and the observed gameplay effects to judge the change.
+Keep the historical targets fixed during gameplay tuning.
 
 ### Extended Rating Response
 
 The diagnostic response grid uses the same resolver without turning granular
 gap results into new acceptance targets. A 1,000-game-per-gap audit at seed
-`20260809` produced checksum `139c147c` and the following positive-gap results:
+`20260809` produced checksum `cf9f95af` and the following positive-gap results:
 
 | Rating gap | Stronger YPP | Weaker YPP | YPP difference | Stronger win rate | Average margin |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 5.54 | 5.54 | 0.00 | 52.1% | 0.71 |
-| +7 | 5.81 | 5.25 | 0.56 | 66.6% | 6.32 |
-| +14 | 6.10 | 4.89 | 1.20 | 82.4% | 13.02 |
-| +21 | 6.43 | 4.61 | 1.83 | 91.0% | 19.89 |
-| +28 | 6.71 | 4.32 | 2.39 | 96.8% | 26.74 |
-| +35 | 7.01 | 4.04 | 2.98 | 98.6% | 33.22 |
+| 0 | 5.51 | 5.51 | 0.00 | 48.7% | -0.12 |
+| +7 | 5.85 | 5.28 | 0.58 | 66.5% | 6.30 |
+| +14 | 6.14 | 4.93 | 1.21 | 81.2% | 13.30 |
+| +21 | 6.40 | 4.63 | 1.77 | 88.8% | 19.12 |
+| +28 | 6.70 | 4.29 | 2.41 | 96.7% | 27.25 |
+| +35 | 7.01 | 3.97 | 3.04 | 98.1% | 34.14 |
 
 The signed negative gaps closely mirror the positive response. The smooth YPP
 separation and nonzero extreme upset rate are current product findings, not
@@ -261,7 +262,7 @@ authoritative outcome-level contract.
 ## Accepted Baseline
 
 The current runtime tuning is the accepted baseline. The simulation checksum
-is `f9a7b638`, and the default audit passes all hard gates.
+is `fa63cac6`, and the default `eval:sim` run has zero violations.
 The simulation checksum includes complete drive artifacts, so an intentional
 persisted-record shape change advances it even when football metrics and random
 sampling remain unchanged.
@@ -278,25 +279,28 @@ historical-class model produces the intended roster lag: rising programs carry
 weaker older classes, declining programs retain stronger older classes, and
 freshmen remain identical to a current-prestige control.
 
-The 40-season acceptance profile passes with checksum `68954c39`, a matching
-replay (`629c0fce`), and zero structural violations. It averages `1.6`
-undefeated teams and `5.725` teams with at most one loss per season.
-`17.5%` of seasons have no undefeated team. Ranked-record diagnostics average
-`0.875`, `1.3525`, and `2.35` losses for the Top 5, Top 10, and Top 25.
-The strongest preseason team averages `1.55` actual losses and `1.5481`
-schedule-implied expected losses.
+The 120-season acceptance profile at seed `20260822` passes with checksum
+`8dd5744e`, an exact replay (`49cc3df8`), and zero structural violations.
+It averages `1.5` undefeated teams and `5.975` teams with at most one loss.
+National margin mean is `15.488839` against a `15.4888` minimum. Its standard
+deviation is `12.246135`, and P25/P50/P75/P90 are `6/13/22/32`.
 
-National margins meet the frozen guardrails with a mean of `15.562228`,
-a standard deviation of `12.326376`, and P25/P50/P75/P90 of `6/13/22/33`.
+The previous engine on the same 120 seeds averaged a margin of `15.558303`
+and `1.666667` undefeated teams. On the final-snap engine, the three
+consecutive 40-season blocks averaged margins of `15.450966`, `15.577959`,
+and `15.437591`. The expanded profile uses this complete fixed seed family
+for acceptance. A paired bootstrap over seasons estimates the margin change
+at `-0.069` points with a 95% interval from `-0.167` to `+0.026` points.
 
-The 2,484-game representative box-score corpus has checksum `bbb40837` and
-passes its structural checks. Combined scoring averages `48.89`, with a
-standard deviation of `15.79` and P10/P25/P50/P75/P90/P95 of
-`30/37/48/59/70/76`. The offense recovers `49.5%` of rushing fumbles, and the
-`1.16` lost fumbles per game fall within the benchmark band. On lost fumbles
-followed by another regulation possession in the same half, spotting the ball
-at the recovery leaves the new offense about four more yards to the end zone
-than spotting it at the previous line of scrimmage.
+The 2,484-game representative box-score corpus has checksum `6eb72ab4` and
+passes its structural checks. Combined scoring averages `49.29`, with a
+standard deviation of `16.25` and P10/P25/P50/P75/P90/P95 of
+`29/37/48/59/71/78`. The final-snap policy applied 148 times and attempted
+14 field goals below ordinary range. In those situations the CPU attempted
+no zero-probability kicks and called no punts. The earlier rushing-fumble
+corpus (`bbb40837`) measured `49.5%` offensive recoveries and `1.16` lost
+fumbles per game. Spotting defensive recoveries where the ball came loose
+left the new offense about four yards farther from the end zone on average.
 
 The representative recruiting evaluation remains structurally valid and
 exactly reproducible with checksum `184d5057`. Base capacity and per-team

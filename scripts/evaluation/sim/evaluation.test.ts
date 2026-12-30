@@ -90,8 +90,10 @@ describe('simulation evaluation', () => {
     expect(result.checksum).toBe(SIM_EVALUATION_BASELINE_CHECKSUM);
     const productionGaps = result.calibrationGaps.filter(gap => gap.startsWith('production.'));
     expect(productionGaps).toEqual([
+      'production.fourthDownConversionRate:high',
       'production.fumblesLostPerGame:high',
-      'production.passingYardsPerAttempt:low',
+      'production.redZoneTouchdownRate:high',
+      'production.scrimmagePlaysPerGame:high',
       'production.touchdownsPerGame:low',
       'production.turnoversPerGame:high',
     ]);
@@ -101,7 +103,7 @@ describe('simulation evaluation', () => {
     expect(result.calibration.production.fourthDownAttemptsPerGame.target).toBe(3.872);
     expect(result.calibrationGaps).toEqual([...result.calibrationGaps].sort());
     expect(result.calibration.production.madeFieldGoalsPerGame.status).toBe('aligned');
-    expect(result.calibration.production.redZoneTouchdownRate.status).toBe('aligned');
+    expect(result.calibration.production.redZoneTouchdownRate.status).toBe('high');
     expect(result.equalTeamMetrics.scrimmagePlaysPerGame).toBeGreaterThan(0);
     expect(result.equalTeamMetrics.completionRate).toBeGreaterThan(0);
     expect(result.equalTeamMetrics.redZoneTripsPerGame).toBeGreaterThan(0);

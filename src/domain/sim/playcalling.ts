@@ -1,4 +1,5 @@
 import type { ClockTempo, OffensiveConcept, PlayCall } from '../../types/db';
+import { createSeededRandom } from '../utils/random';
 import type {
   ClockState,
   InteractiveDriveState,
@@ -20,7 +21,10 @@ import {
   timeoutsRemainingFor,
 } from './clockManagement';
 import { SIM_TUNING } from './config';
+import { isRunConcept } from './concepts';
+import { chooseDefensiveIntent } from './defensiveIntents';
 import { fieldGoalDistance, fieldGoalInRange, fieldGoalProbability } from './fieldGoals';
+import { simPass, simRun, type SimOutcomeContext } from './outcomes';
 import { startingSpecialist } from './participants';
 import { startingYardsLeft } from './plays';
 import { getOffenseLead } from './score';
@@ -132,6 +136,43 @@ const standardPlan = (
   intentAfterPlay: 'standard',
 });
 
+const FINAL_SNAP_CONCEPTS = ['deep_pass', 'intermediate_pass', 'quick_pass', 'inside_run'] as const;
+const FINAL_SNAP_SAMPLES = 128;
+const TIED_GAME_WIN_CHANCE = 0.5;
+
+const chooseFinalSnap = (
+  situation: AutomaticOffenseSituation,
+  kickProbability: number,
+): AutomaticOffenseAction => {
+  const { fieldPosition, down, offenseLead, offense, defense, game } = situation;
+  let bestConcept: typeof FINAL_SNAP_CONCEPTS[number] = 'deep_pass';
+  let bestTouchdowns = -1;
+
+  for (const concept of FINAL_SNAP_CONCEPTS) {
+    let touchdowns = 0;
+    for (let sample = 0; sample < FINAL_SNAP_SAMPLES; sample++) {
+      // Each call faces the same sampled defenses and starts from the same independent draws.
+      const random = createSeededRandom(sample).fork('final-snap');
+      const context: SimOutcomeContext = { kind: 'scrimmage', playId: sample, down: down as 1 | 2 | 3 | 4 };
+      const intent = chooseDefensiveIntent(sample, situation);
+      const result = isRunConcept(concept)
+        ? simRun(concept, intent, fieldPosition, context, offense, defense, game, random.next)
+        : simPass(concept, intent, fieldPosition, context, offense, defense, game, random.next);
+      if (result.outcome === 'touchdown') touchdowns++;
+    }
+    if (touchdowns > bestTouchdowns) {
+      bestTouchdowns = touchdowns;
+      bestConcept = concept;
+    }
+  }
+
+  const kickWinChance = kickProbability * (offenseLead === -3 ? TIED_GAME_WIN_CHANCE : 1);
+  if (kickWinChance > 0 && kickWinChance >= bestTouchdowns / FINAL_SNAP_SAMPLES) {
+    return { kind: 'special_teams', concept: 'field_goal' };
+  }
+  return { kind: 'scrimmage', offense: bestConcept };
+};
+
 export const chooseAutomaticOffensePlan = (
   situation: AutomaticOffenseSituation,
   offenseTimeoutInstruction: TimeoutInstruction,
@@ -148,7 +189,8 @@ export const chooseAutomaticOffensePlan = (
     kickerRating,
     automaticOffenseIntent,
   } = situation;
-  const inFieldGoalRange = fieldGoalInRange(fieldPosition, kickerRating);
+  const fieldGoalChance = fieldGoalProbability(fieldGoalDistance(fieldPosition), kickerRating);
+  const inFieldGoalRange = fieldGoalInRange(fieldGoalChance);
   if (overtimePossession !== null) {
     // The reply can end the game or force another round with a field goal.
     const kickOnFourthDown = down === 4 && inFieldGoalRange
@@ -166,11 +208,21 @@ export const chooseAutomaticOffensePlan = (
   }
 
   const changesFinalOutcome = fieldGoalChangesFinalOutcome(offenseLead);
+  const kickProbability = changesFinalOutcome ? fieldGoalChance : 0;
+  const isFinalSnap = clock.quarter === 4 && clock.secondsLeft > 0
+    && clock.secondsLeft <= SIM_TUNING.clock.liveBallSeconds.scrimmage.min;
+  const canStillTieOrWin = offenseLead >= -8
+    && (offenseLead < 0 || (offenseLead === 0 && kickProbability > 0));
+  if (isFinalSnap && canStillTieOrWin) {
+    return {
+      ...standardPlan(situation, chooseFinalSnap(situation, kickProbability)),
+      offenseTimeoutRequest: null,
+    };
+  }
 
   if (
     automaticOffenseIntent === 'field_goal_kick_next'
-    && changesFinalOutcome
-    && fieldGoalProbability(fieldGoalDistance(fieldPosition), kickerRating) > 0
+    && kickProbability > 0
   ) {
     return standardPlan(situation, { kind: 'special_teams', concept: 'field_goal' });
   }

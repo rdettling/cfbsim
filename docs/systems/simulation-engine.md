@@ -103,6 +103,14 @@ omissions are stated explicitly.
   a manual call uses ordinary automatic clock management unless its timeout is
   explicitly set to Use or Hold. Field goals are legal on any down; punts
   remain fourth-down-only.
+- **Final regulation snap**: when no ordinary scrimmage play can leave time
+  on the clock, a team within one score chooses from useful scoring attempts.
+  The CPU compares the kicker's actual make probability with sampled touchdown
+  chances for inside runs and quick, intermediate, and deep passes. A tying
+  field goal gets half the value of a winning score, using even overtime odds
+  as an approximation. A tied offense uses the comparison when a field goal
+  is possible. The defensive calls and play outcomes are sampled separately
+  from the game, so the comparison consumes no gameplay randomness.
 - **Punts**: net distance is sampled from a play-keyed distribution using the
   starting punter's rating and the available field. On a short field, the
   punter aims to pin the opponent inside the 10. A punt that reaches the end

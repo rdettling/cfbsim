@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildTestTeam } from '../../test/fixtures';
 import type { SimGame } from '../../types/sim';
 import { SIM_TUNING, withSimTuning } from './config';
@@ -133,26 +133,55 @@ describe('automatic offensive decisions', () => {
     },
   );
 
-  it('kicks to win or force overtime but not when three points leave a deficit', () => {
-    const terminal = {
+  it.each([
+    [0, 82, 75, { kind: 'special_teams', concept: 'field_goal' }],
+    [-3, 65, 59, { kind: 'special_teams', concept: 'field_goal' }],
+    [-3, 99, 75, { kind: 'scrimmage', offense: 'inside_run' }],
+    [-3, 48, 75, { kind: 'scrimmage', offense: 'deep_pass' }],
+    [-4, 82, 75, { kind: 'scrimmage', offense: 'deep_pass' }],
+    [-7, 20, 75, { kind: 'scrimmage', offense: 'deep_pass' }],
+    [-8, 99, 75, { kind: 'scrimmage', offense: 'inside_run' }],
+  ] as const)('weighs the final snap at margin %i, field position %i, kicker %i', (
+    offenseLead, fieldPosition, kickerRating, expected,
+  ) => {
+    expect(plan({
       down: 2,
-      fieldPosition: 82,
-      clock: { quarter: 4 as const, secondsLeft: 3, clockRunning: true },
-    };
-    for (const offenseLead of [-3, -2, -1, 0]) {
-      expect(action({ ...terminal, offenseLead })).toEqual({
-        kind: 'special_teams',
-        concept: 'field_goal',
-      });
+      offenseLead,
+      fieldPosition,
+      kickerRating,
+      clock: { quarter: 4, secondsLeft: 1, clockRunning: true },
+    })).toMatchObject({ action: expected, offenseTimeoutRequest: null });
+  });
+
+  it('keeps final-snap comparisons out of the gameplay random stream', () => {
+    const random = vi.spyOn(Math, 'random');
+    try {
+      const finalSnap = {
+        offenseLead: -3,
+        fieldPosition: 65,
+        kickerRating: 59,
+        clock: { quarter: 4 as const, secondsLeft: 1, clockRunning: false },
+      };
+      const expected = plan(finalSnap);
+      expect(plan(finalSnap)).toEqual(expected);
+      expect(random).not.toHaveBeenCalled();
+    } finally {
+      random.mockRestore();
     }
-    expect(action({ ...terminal, offenseLead: -4 })).toEqual({
-      kind: 'scrimmage',
-      offense: 'auto',
-    });
-    expect(action({ ...terminal, fieldPosition: 62, offenseLead: -2 })).toEqual({
-      kind: 'scrimmage',
-      offense: 'auto',
-    });
+  });
+
+  it('uses the normal range when a scrimmage play can leave time on the clock', () => {
+    expect(action({
+      down: 2,
+      fieldPosition: 65,
+      kickerRating: 59,
+      offenseLead: -3,
+      clock: {
+        quarter: 4,
+        secondsLeft: SIM_TUNING.clock.liveBallSeconds.scrimmage.min + 1,
+        clockRunning: false,
+      },
+    })).toEqual({ kind: 'scrimmage', offense: 'auto' });
   });
 
   it('coordinates a setup run, delayed timeout, and pending kick', () => {

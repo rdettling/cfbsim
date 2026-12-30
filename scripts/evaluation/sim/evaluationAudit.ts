@@ -16,7 +16,7 @@ import {
 import { validatePlayCall } from '../../../src/domain/sim/concepts';
 import { SIM_TUNING } from '../../../src/domain/sim/config';
 import { tryResultMatchesCall, twoPointSucceeded } from '../../../src/domain/sim/conversions';
-import { fieldGoalInRange } from '../../../src/domain/sim/fieldGoals';
+import { fieldGoalDistance, fieldGoalInRange, fieldGoalProbability } from '../../../src/domain/sim/fieldGoals';
 import { startingSpecialist } from '../../../src/domain/sim/participants';
 import type { simGame } from '../../../src/domain/sim/engine';
 import { auditParticipantLinks } from './participantAudit';
@@ -304,10 +304,10 @@ const evaluateGameTiming = (
         && timeoutRunoffSeconds <= SIM_TUNING.clock.management.maximumPostPlayRunoffSeconds
         && play.call.kind === 'scrimmage'
         && play.call.offense === 'inside_run'
-        && fieldGoalInRange(
-          play.startingFP,
+        && fieldGoalInRange(fieldGoalProbability(
+          fieldGoalDistance(play.startingFP),
           startingSpecialist(starters, play.offenseId, 'k').rating,
-        );
+        ));
       if (uses > 3
         || timing.eventAfter !== null
         || (timeoutRunoffSeconds !== 0 && !validDelayedCloseout)

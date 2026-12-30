@@ -46,7 +46,7 @@ findings may remain diagnostic when the owning subsystem document says so.
 | `npm run eval:sim` | Simulation state, football relationships, rating authority, production diagnostics, and replay |
 | `npm run eval:box-scores` | Mixed-strength regular-season production, national score distributions, causal metric groups, and seed-block variation |
 | `npm run eval:season-balance -- --profile smoke` | Fast full-season structure, ranking-independent balance, ranked-record and Prestige 7 diagnostics, and national-margin guardrails |
-| `npm run eval:season-balance -- --profile acceptance` | Representative 40-season competitive-balance audit with deterministic replay |
+| `npm run eval:season-balance -- --profile acceptance` | Representative 120-season competitive-balance audit with deterministic replay |
 | `npm run eval:rankings` | Ten-seed weekly poll-movement, prior-decay, exact-score, record-composition, and replay audit |
 | `npm run eval:performance-index` | Ten-seed held-out opponent-adjusted versus raw performance accuracy and exact replay |
 | `npm run eval:sim-stability` | Held-out tuning stability and parameter sensitivity |

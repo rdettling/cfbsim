@@ -12,11 +12,11 @@ export type SimOutcomeContext =
   | { kind: 'scrimmage'; playId: number; down: 1 | 2 | 3 | 4 }
   | { kind: 'try' };
 
-const gaussian = (mean: number, stdDev: number) => {
+const gaussian = (mean: number, stdDev: number, random: () => number) => {
   let u = 0;
   let v = 0;
-  while (u === 0) u = Math.random();
-  while (v === 0) v = Math.random();
+  while (u === 0) u = random();
+  while (v === 0) v = random();
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v) * stdDev + mean;
 };
 
@@ -49,7 +49,8 @@ const passYards = (
   context: SimOutcomeContext,
   offense: Team,
   defense: Team,
-  game?: SimGame,
+  game: SimGame | undefined,
+  random: () => number,
 ) => {
   const profile = SIM_TUNING.concepts.pass[concept];
   const defenseProfile = defensiveProfile(intent, concept);
@@ -61,6 +62,7 @@ const passYards = (
     SIM_TUNING.outcomes.pass.stdDev
       * profile.stdDevMultiplier
       * defenseProfile.stdDevMultiplier,
+    random,
   );
   if (rawYardage < 0) return Math.round(rawYardage);
   const multiplied = rawYardage + SIM_TUNING.outcomes.pass.positiveMultiplier
@@ -80,8 +82,8 @@ const passYards = (
   return Math.min(Math.round(adjusted), 99);
 };
 
-const sackYards = () => Math.min(
-  Math.round(gaussian(SIM_TUNING.outcomes.sack.baseMean, SIM_TUNING.outcomes.sack.stdDev)),
+const sackYards = (random: () => number) => Math.min(
+  Math.round(gaussian(SIM_TUNING.outcomes.sack.baseMean, SIM_TUNING.outcomes.sack.stdDev, random)),
   0
 );
 
@@ -93,7 +95,7 @@ const runYards = (
   offense: Team,
   defense: Team,
   game: SimGame | undefined,
-  sampleYards = gaussian,
+  sampleYards: (mean: number, stdDev: number) => number,
 ) => {
   const profile = SIM_TUNING.concepts.run[concept];
   const defenseProfile = defensiveProfile(intent, concept);
@@ -135,10 +137,11 @@ export const simPass = (
   offense: Team,
   defense: Team,
   game?: SimGame,
+  random = Math.random,
 ): ScrimmageOutcome => {
-  const randSack = Math.random();
-  const randCompletion = Math.random();
-  const randInterception = Math.random();
+  const randSack = random();
+  const randCompletion = random();
+  const randInterception = random();
   const exec = executionFactor(offense, defense, game);
   const profile = SIM_TUNING.concepts.pass[concept];
   const defenseProfile = defensiveProfile(intent, concept);
@@ -167,9 +170,9 @@ export const simPass = (
     0.12,
   );
 
-  if (randSack < sackRate) return { outcome: 'sack', yards: sackYards() };
+  if (randSack < sackRate) return { outcome: 'sack', yards: sackYards(random) };
   if (randCompletion < compRate) {
-    const yards = passYards(concept, intent, fieldPosition, context, offense, defense, game);
+    const yards = passYards(concept, intent, fieldPosition, context, offense, defense, game, random);
     if (yards + fieldPosition >= 100) {
       return { outcome: 'touchdown', yards: 100 - fieldPosition };
     }
@@ -198,8 +201,10 @@ export const simRun = (
   offense: Team,
   defense: Team,
   game?: SimGame,
+  random = Math.random,
 ): ScrimmageOutcome => {
-  const randFumble = Math.random();
+  const randFumble = random();
+  const sampleRunYards = (mean: number, stdDev: number) => gaussian(mean, stdDev, random);
   const exec = executionFactor(offense, defense, game);
   const profile = SIM_TUNING.concepts.run[concept];
   const defenseProfile = defensiveProfile(intent, concept);
@@ -221,7 +226,7 @@ export const simRun = (
       // A retained fumble uses the same rushing draw as a run that keeps possession.
       // A lost fumble samples its spot separately from the play outcome stream.
       const spotRandom = createSeededRandom(context.playId).fork('rushing-fumble-spot');
-      const sampleYards = lostFumble ? spotRandom.normal : gaussian;
+      const sampleYards = lostFumble ? spotRandom.normal : sampleRunYards;
       const run = runYards(concept, intent, fieldPosition, context, offense, defense, game, sampleYards);
       // The loose ball can interrupt the run before the runner reaches its sampled end.
       const minimumProgress = SIM_TUNING.outcomes.minimumFumbleRunProgress;
@@ -232,7 +237,7 @@ export const simRun = (
         : { outcome: 'fumble recovered by offense', yards };
     }
   }
-  const yards = runYards(concept, intent, fieldPosition, context, offense, defense, game);
+  const yards = runYards(concept, intent, fieldPosition, context, offense, defense, game, sampleRunYards);
   if (yards + fieldPosition >= 100) {
     return { outcome: 'touchdown', yards: 100 - fieldPosition };
   }

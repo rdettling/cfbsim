@@ -6,14 +6,14 @@
     "0": {
       "favSpread": "-0.5",
       "udSpread": "+0.5",
-      "favWinProb": 0.509,
-      "udWinProb": 0.491,
-      "favMoneyline": "-113",
+      "favWinProb": 0.51,
+      "udWinProb": 0.49,
+      "favMoneyline": "-117",
       "udMoneyline": "-108"
     },
     "1": {
-      "favSpread": "-1",
-      "udSpread": "+1",
+      "favSpread": "-0.5",
+      "udSpread": "+0.5",
       "favWinProb": 0.519,
       "udWinProb": 0.481,
       "favMoneyline": "-117",
@@ -22,384 +22,384 @@
     "2": {
       "favSpread": "-1.5",
       "udSpread": "+1.5",
-      "favWinProb": 0.525,
-      "udWinProb": 0.475,
-      "favMoneyline": "-122",
-      "udMoneyline": "+100"
+      "favWinProb": 0.542,
+      "udWinProb": 0.458,
+      "favMoneyline": "-133",
+      "udMoneyline": "+108"
     },
     "3": {
-      "favSpread": "-2.5",
-      "udSpread": "+2.5",
-      "favWinProb": 0.579,
-      "udWinProb": 0.421,
-      "favMoneyline": "-150",
-      "udMoneyline": "+122"
+      "favSpread": "-3.5",
+      "udSpread": "+3.5",
+      "favWinProb": 0.598,
+      "udWinProb": 0.402,
+      "favMoneyline": "-163",
+      "udMoneyline": "+133"
     },
     "4": {
-      "favSpread": "-4.5",
-      "udSpread": "+4.5",
-      "favWinProb": 0.623,
-      "udWinProb": 0.377,
-      "favMoneyline": "-186",
-      "udMoneyline": "+150"
-    },
-    "5": {
-      "favSpread": "-4.5",
-      "udSpread": "+4.5",
-      "favWinProb": 0.616,
-      "udWinProb": 0.384,
+      "favSpread": "-4",
+      "udSpread": "+4",
+      "favWinProb": 0.611,
+      "udWinProb": 0.389,
       "favMoneyline": "-178",
       "udMoneyline": "+144"
     },
-    "6": {
-      "favSpread": "-6",
-      "udSpread": "+6",
-      "favWinProb": 0.644,
-      "udWinProb": 0.356,
+    "5": {
+      "favSpread": "-5",
+      "udSpread": "+5",
+      "favWinProb": 0.643,
+      "udWinProb": 0.357,
       "favMoneyline": "-203",
       "udMoneyline": "+163"
+    },
+    "6": {
+      "favSpread": "-5",
+      "udSpread": "+5",
+      "favWinProb": 0.64,
+      "udWinProb": 0.36,
+      "favMoneyline": "-203",
+      "udMoneyline": "+156"
     },
     "7": {
-      "favSpread": "-5.5",
-      "udSpread": "+5.5",
-      "favWinProb": 0.646,
-      "udWinProb": 0.354,
-      "favMoneyline": "-203",
-      "udMoneyline": "+163"
+      "favSpread": "-6.5",
+      "udSpread": "+6.5",
+      "favWinProb": 0.688,
+      "udWinProb": 0.312,
+      "favMoneyline": "-245",
+      "udMoneyline": "+194"
     },
     "8": {
-      "favSpread": "-7",
-      "udSpread": "+7",
-      "favWinProb": 0.68,
-      "udWinProb": 0.32,
-      "favMoneyline": "-245",
-      "udMoneyline": "+186"
+      "favSpread": "-8.5",
+      "udSpread": "+8.5",
+      "favWinProb": 0.714,
+      "udWinProb": 0.286,
+      "favMoneyline": "-285",
+      "udMoneyline": "+223"
     },
     "9": {
       "favSpread": "-9",
       "udSpread": "+9",
-      "favWinProb": 0.727,
-      "udWinProb": 0.273,
+      "favWinProb": 0.72,
+      "udWinProb": 0.28,
       "favMoneyline": "-300",
-      "udMoneyline": "+233"
+      "udMoneyline": "+223"
     },
     "10": {
-      "favSpread": "-10.5",
-      "udSpread": "+10.5",
-      "favWinProb": 0.765,
-      "udWinProb": 0.235,
-      "favMoneyline": "-376",
-      "udMoneyline": "+285"
+      "favSpread": "-9",
+      "udSpread": "+9",
+      "favWinProb": 0.732,
+      "udWinProb": 0.268,
+      "favMoneyline": "-317",
+      "udMoneyline": "+245"
     },
     "11": {
-      "favSpread": "-10",
-      "udSpread": "+10",
-      "favWinProb": 0.745,
-      "udWinProb": 0.255,
-      "favMoneyline": "-335",
-      "udMoneyline": "+257"
-    },
-    "12": {
       "favSpread": "-11.5",
       "udSpread": "+11.5",
-      "favWinProb": 0.778,
-      "udWinProb": 0.222,
-      "favMoneyline": "-400",
-      "udMoneyline": "+300"
-    },
-    "13": {
-      "favSpread": "-12",
-      "udSpread": "+12",
-      "favWinProb": 0.797,
-      "udWinProb": 0.203,
+      "favWinProb": 0.795,
+      "udWinProb": 0.205,
       "favMoneyline": "-456",
       "udMoneyline": "+335"
     },
+    "12": {
+      "favSpread": "-11",
+      "udSpread": "+11",
+      "favWinProb": 0.783,
+      "udWinProb": 0.217,
+      "favMoneyline": "-426",
+      "udMoneyline": "+317"
+    },
+    "13": {
+      "favSpread": "-12.5",
+      "udSpread": "+12.5",
+      "favWinProb": 0.811,
+      "udWinProb": 0.189,
+      "favMoneyline": "-525",
+      "udMoneyline": "+376"
+    },
     "14": {
-      "favSpread": "-13.5",
-      "udSpread": "+13.5",
+      "favSpread": "-13",
+      "udSpread": "+13",
       "favWinProb": 0.833,
       "udWinProb": 0.167,
       "favMoneyline": "-614",
       "udMoneyline": "+426"
     },
     "15": {
-      "favSpread": "-14",
-      "udSpread": "+14",
-      "favWinProb": 0.844,
-      "udWinProb": 0.156,
-      "favMoneyline": "-669",
-      "udMoneyline": "+456"
+      "favSpread": "-13.5",
+      "udSpread": "+13.5",
+      "favWinProb": 0.814,
+      "udWinProb": 0.186,
+      "favMoneyline": "-525",
+      "udMoneyline": "+376"
     },
     "16": {
-      "favSpread": "-15.5",
-      "udSpread": "+15.5",
-      "favWinProb": 0.859,
-      "udWinProb": 0.141,
-      "favMoneyline": "-733",
-      "udMoneyline": "+488"
+      "favSpread": "-14.5",
+      "udSpread": "+14.5",
+      "favWinProb": 0.837,
+      "udWinProb": 0.163,
+      "favMoneyline": "-614",
+      "udMoneyline": "+426"
     },
     "17": {
-      "favSpread": "-16",
-      "udSpread": "+16",
-      "favWinProb": 0.857,
-      "udWinProb": 0.143,
-      "favMoneyline": "-733",
+      "favSpread": "-15.5",
+      "udSpread": "+15.5",
+      "favWinProb": 0.86,
+      "udWinProb": 0.14,
+      "favMoneyline": "-809",
       "udMoneyline": "+488"
     },
     "18": {
-      "favSpread": "-17.5",
-      "udSpread": "+17.5",
-      "favWinProb": 0.898,
-      "udWinProb": 0.102,
-      "favMoneyline": "-1150",
-      "udMoneyline": "+669"
+      "favSpread": "-16.5",
+      "udSpread": "+16.5",
+      "favWinProb": 0.866,
+      "udWinProb": 0.134,
+      "favMoneyline": "-809",
+      "udMoneyline": "+525"
     },
     "19": {
       "favSpread": "-18",
       "udSpread": "+18",
-      "favWinProb": 0.899,
-      "udWinProb": 0.101,
-      "favMoneyline": "-1150",
-      "udMoneyline": "+669"
+      "favWinProb": 0.881,
+      "udWinProb": 0.119,
+      "favMoneyline": "-1011",
+      "udMoneyline": "+614"
     },
     "20": {
-      "favSpread": "-19.5",
-      "udSpread": "+19.5",
-      "favWinProb": 0.919,
-      "udWinProb": 0.081,
-      "favMoneyline": "-1567",
-      "udMoneyline": "+809"
+      "favSpread": "-19",
+      "udSpread": "+19",
+      "favWinProb": 0.902,
+      "udWinProb": 0.098,
+      "favMoneyline": "-1329",
+      "udMoneyline": "+733"
     },
     "21": {
-      "favSpread": "-19.5",
-      "udSpread": "+19.5",
-      "favWinProb": 0.917,
-      "udWinProb": 0.083,
-      "favMoneyline": "-1567",
-      "udMoneyline": "+809"
+      "favSpread": "-20",
+      "udSpread": "+20",
+      "favWinProb": 0.904,
+      "udWinProb": 0.096,
+      "favMoneyline": "-1329",
+      "udMoneyline": "+733"
     },
     "22": {
-      "favSpread": "-21",
-      "udSpread": "+21",
-      "favWinProb": 0.917,
-      "udWinProb": 0.083,
-      "favMoneyline": "-1567",
-      "udMoneyline": "+809"
+      "favSpread": "-20.5",
+      "udSpread": "+20.5",
+      "favWinProb": 0.927,
+      "udWinProb": 0.073,
+      "favMoneyline": "-1900",
+      "udMoneyline": "+900"
     },
     "23": {
-      "favSpread": "-22.5",
-      "udSpread": "+22.5",
-      "favWinProb": 0.938,
-      "udWinProb": 0.062,
-      "favMoneyline": "-2400",
-      "udMoneyline": "+1011"
+      "favSpread": "-21.5",
+      "udSpread": "+21.5",
+      "favWinProb": 0.941,
+      "udWinProb": 0.059,
+      "favMoneyline": "-3233",
+      "udMoneyline": "+1150"
     },
     "24": {
       "favSpread": "-22.5",
       "udSpread": "+22.5",
-      "favWinProb": 0.926,
-      "udWinProb": 0.074,
-      "favMoneyline": "-1900",
-      "udMoneyline": "+900"
+      "favWinProb": 0.936,
+      "udWinProb": 0.064,
+      "favMoneyline": "-2400",
+      "udMoneyline": "+1011"
     },
     "25": {
       "favSpread": "-24.5",
       "udSpread": "+24.5",
-      "favWinProb": 0.949,
-      "udWinProb": 0.051,
-      "favMoneyline": "-3233",
-      "udMoneyline": "+1150"
+      "favWinProb": 0.955,
+      "udWinProb": 0.045,
+      "favMoneyline": "-4900",
+      "udMoneyline": "+1329"
     },
     "26": {
-      "favSpread": "-24.5",
-      "udSpread": "+24.5",
-      "favWinProb": 0.957,
-      "udWinProb": 0.043,
+      "favSpread": "-25",
+      "udSpread": "+25",
+      "favWinProb": 0.954,
+      "udWinProb": 0.046,
       "favMoneyline": "-4900",
       "udMoneyline": "+1329"
     },
     "27": {
-      "favSpread": "-25",
-      "udSpread": "+25",
-      "favWinProb": 0.956,
-      "udWinProb": 0.044,
+      "favSpread": "-26",
+      "udSpread": "+26",
+      "favWinProb": 0.951,
+      "udWinProb": 0.049,
       "favMoneyline": "-4900",
       "udMoneyline": "+1329"
     },
     "28": {
-      "favSpread": "-27",
-      "udSpread": "+27",
-      "favWinProb": 0.965,
-      "udWinProb": 0.035,
+      "favSpread": "-26",
+      "udSpread": "+26",
+      "favWinProb": 0.964,
+      "udWinProb": 0.036,
       "favMoneyline": "-9900",
       "udMoneyline": "+1567"
     },
     "29": {
       "favSpread": "-27.5",
       "udSpread": "+27.5",
-      "favWinProb": 0.973,
-      "udWinProb": 0.027,
+      "favWinProb": 0.968,
+      "udWinProb": 0.032,
       "favMoneyline": "-9900",
-      "udMoneyline": "+1900"
+      "udMoneyline": "+1567"
     },
     "30": {
-      "favSpread": "-28.5",
-      "udSpread": "+28.5",
-      "favWinProb": 0.973,
-      "udWinProb": 0.027,
+      "favSpread": "-27.5",
+      "udSpread": "+27.5",
+      "favWinProb": 0.966,
+      "udWinProb": 0.034,
       "favMoneyline": "-9900",
-      "udMoneyline": "+1900"
+      "udMoneyline": "+1567"
     },
     "31": {
-      "favSpread": "-29",
-      "udSpread": "+29",
-      "favWinProb": 0.971,
-      "udWinProb": 0.029,
+      "favSpread": "-29.5",
+      "udSpread": "+29.5",
+      "favWinProb": 0.974,
+      "udWinProb": 0.026,
       "favMoneyline": "-9900",
       "udMoneyline": "+1900"
     },
     "32": {
       "favSpread": "-31",
       "udSpread": "+31",
-      "favWinProb": 0.982,
-      "udWinProb": 0.018,
+      "favWinProb": 0.981,
+      "udWinProb": 0.019,
       "favMoneyline": "-9900",
       "udMoneyline": "+2400"
     },
     "33": {
-      "favSpread": "-31",
-      "udSpread": "+31",
-      "favWinProb": 0.979,
-      "udWinProb": 0.021,
-      "favMoneyline": "-9900",
-      "udMoneyline": "+1900"
-    },
-    "34": {
-      "favSpread": "-33",
-      "udSpread": "+33",
+      "favSpread": "-32",
+      "udSpread": "+32",
       "favWinProb": 0.988,
       "udWinProb": 0.012,
       "favMoneyline": "-9900",
       "udMoneyline": "+2400"
     },
-    "35": {
-      "favSpread": "-33.5",
-      "udSpread": "+33.5",
-      "favWinProb": 0.989,
-      "udWinProb": 0.011,
-      "favMoneyline": "-9900",
-      "udMoneyline": "+2400"
-    },
-    "36": {
-      "favSpread": "-34.5",
-      "udSpread": "+34.5",
-      "favWinProb": 0.993,
-      "udWinProb": 0.007,
-      "favMoneyline": "-9900",
-      "udMoneyline": "+3233"
-    },
-    "37": {
-      "favSpread": "-35.5",
-      "udSpread": "+35.5",
-      "favWinProb": 0.993,
-      "udWinProb": 0.007,
-      "favMoneyline": "-9900",
-      "udMoneyline": "+3233"
-    },
-    "38": {
-      "favSpread": "-37",
-      "udSpread": "+37",
+    "34": {
+      "favSpread": "-33",
+      "udSpread": "+33",
       "favWinProb": 0.986,
       "udWinProb": 0.014,
       "favMoneyline": "-9900",
       "udMoneyline": "+2400"
     },
-    "39": {
-      "favSpread": "-38",
-      "udSpread": "+38",
+    "35": {
+      "favSpread": "-32.5",
+      "udSpread": "+32.5",
+      "favWinProb": 0.985,
+      "udWinProb": 0.015,
+      "favMoneyline": "-9900",
+      "udMoneyline": "+2400"
+    },
+    "36": {
+      "favSpread": "-35.5",
+      "udSpread": "+35.5",
+      "favWinProb": 0.992,
+      "udWinProb": 0.008,
+      "favMoneyline": "-9900",
+      "udMoneyline": "+3233"
+    },
+    "37": {
+      "favSpread": "-36",
+      "udSpread": "+36",
+      "favWinProb": 0.99,
+      "udWinProb": 0.01,
+      "favMoneyline": "-9900",
+      "udMoneyline": "+2400"
+    },
+    "38": {
+      "favSpread": "-35.5",
+      "udSpread": "+35.5",
       "favWinProb": 0.991,
       "udWinProb": 0.009,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
-    "40": {
+    "39": {
       "favSpread": "-37.5",
       "udSpread": "+37.5",
-      "favWinProb": 0.986,
-      "udWinProb": 0.014,
+      "favWinProb": 0.993,
+      "udWinProb": 0.007,
       "favMoneyline": "-9900",
-      "udMoneyline": "+2400"
+      "udMoneyline": "+3233"
+    },
+    "40": {
+      "favSpread": "-38.5",
+      "udSpread": "+38.5",
+      "favWinProb": 0.991,
+      "udWinProb": 0.009,
+      "favMoneyline": "-9900",
+      "udMoneyline": "+3233"
     },
     "41": {
-      "favSpread": "-40",
-      "udSpread": "+40",
-      "favWinProb": 0.994,
-      "udWinProb": 0.006,
+      "favSpread": "-39",
+      "udSpread": "+39",
+      "favWinProb": 0.995,
+      "udWinProb": 0.005,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
     "42": {
-      "favSpread": "-40.5",
-      "udSpread": "+40.5",
-      "favWinProb": 0.998,
-      "udWinProb": 0.002,
-      "favMoneyline": "-9900",
-      "udMoneyline": "+3233"
-    },
-    "43": {
-      "favSpread": "-42",
-      "udSpread": "+42",
-      "favWinProb": 0.994,
-      "udWinProb": 0.006,
-      "favMoneyline": "-9900",
-      "udMoneyline": "+3233"
-    },
-    "44": {
-      "favSpread": "-42.5",
-      "udSpread": "+42.5",
+      "favSpread": "-40",
+      "udSpread": "+40",
       "favWinProb": 0.996,
       "udWinProb": 0.004,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
+    "43": {
+      "favSpread": "-41.5",
+      "udSpread": "+41.5",
+      "favWinProb": 0.998,
+      "udWinProb": 0.002,
+      "favMoneyline": "-9900",
+      "udMoneyline": "+3233"
+    },
+    "44": {
+      "favSpread": "-43",
+      "udSpread": "+43",
+      "favWinProb": 0.999,
+      "udWinProb": 0.001,
+      "favMoneyline": "-9900",
+      "udMoneyline": "+3233"
+    },
     "45": {
-      "favSpread": "-44.5",
-      "udSpread": "+44.5",
-      "favWinProb": 1,
-      "udWinProb": 0,
+      "favSpread": "-44",
+      "udSpread": "+44",
+      "favWinProb": 0.998,
+      "udWinProb": 0.002,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
     "46": {
-      "favSpread": "-46",
-      "udSpread": "+46",
-      "favWinProb": 1,
-      "udWinProb": 0,
+      "favSpread": "-45",
+      "udSpread": "+45",
+      "favWinProb": 0.999,
+      "udWinProb": 0.001,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
     "47": {
-      "favSpread": "-46",
-      "udSpread": "+46",
+      "favSpread": "-45",
+      "udSpread": "+45",
       "favWinProb": 0.998,
       "udWinProb": 0.002,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
     "48": {
-      "favSpread": "-45.5",
-      "udSpread": "+45.5",
-      "favWinProb": 0.997,
-      "udWinProb": 0.003,
+      "favSpread": "-46.5",
+      "udSpread": "+46.5",
+      "favWinProb": 0.999,
+      "udWinProb": 0.001,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
     "49": {
       "favSpread": "-48",
       "udSpread": "+48",
-      "favWinProb": 1,
-      "udWinProb": 0,
+      "favWinProb": 0.999,
+      "udWinProb": 0.001,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
@@ -412,24 +412,24 @@
       "udMoneyline": "+3233"
     },
     "51": {
-      "favSpread": "-50",
-      "udSpread": "+50",
-      "favWinProb": 1,
-      "udWinProb": 0,
+      "favSpread": "-50.5",
+      "udSpread": "+50.5",
+      "favWinProb": 0.999,
+      "udWinProb": 0.001,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
     "52": {
-      "favSpread": "-49.5",
-      "udSpread": "+49.5",
-      "favWinProb": 1,
-      "udWinProb": 0,
+      "favSpread": "-50",
+      "udSpread": "+50",
+      "favWinProb": 0.999,
+      "udWinProb": 0.001,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
     "53": {
-      "favSpread": "-50.5",
-      "udSpread": "+50.5",
+      "favSpread": "-52",
+      "udSpread": "+52",
       "favWinProb": 1,
       "udWinProb": 0,
       "favMoneyline": "-9900",
@@ -446,20 +446,12 @@
     "55": {
       "favSpread": "-54",
       "udSpread": "+54",
-      "favWinProb": 0.999,
-      "udWinProb": 0.001,
-      "favMoneyline": "-9900",
-      "udMoneyline": "+3233"
-    },
-    "56": {
-      "favSpread": "-54.5",
-      "udSpread": "+54.5",
       "favWinProb": 1,
       "udWinProb": 0,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
-    "57": {
+    "56": {
       "favSpread": "-55",
       "udSpread": "+55",
       "favWinProb": 1,
@@ -467,25 +459,33 @@
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
+    "57": {
+      "favSpread": "-55.5",
+      "udSpread": "+55.5",
+      "favWinProb": 1,
+      "udWinProb": 0,
+      "favMoneyline": "-9900",
+      "udMoneyline": "+3233"
+    },
     "58": {
-      "favSpread": "-57.5",
-      "udSpread": "+57.5",
+      "favSpread": "-56.5",
+      "udSpread": "+56.5",
       "favWinProb": 1,
       "udWinProb": 0,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
     "59": {
-      "favSpread": "-57.5",
-      "udSpread": "+57.5",
-      "favWinProb": 0.999,
-      "udWinProb": 0.001,
+      "favSpread": "-59",
+      "udSpread": "+59",
+      "favWinProb": 1,
+      "udWinProb": 0,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
     "60": {
-      "favSpread": "-59.5",
-      "udSpread": "+59.5",
+      "favSpread": "-58.5",
+      "udSpread": "+58.5",
       "favWinProb": 1,
       "udWinProb": 0,
       "favMoneyline": "-9900",
@@ -500,8 +500,8 @@
       "udMoneyline": "+3233"
     },
     "62": {
-      "favSpread": "-60",
-      "udSpread": "+60",
+      "favSpread": "-60.5",
+      "udSpread": "+60.5",
       "favWinProb": 1,
       "udWinProb": 0,
       "favMoneyline": "-9900",
@@ -516,16 +516,16 @@
       "udMoneyline": "+3233"
     },
     "64": {
-      "favSpread": "-63.5",
-      "udSpread": "+63.5",
-      "favWinProb": 0.999,
-      "udWinProb": 0.001,
+      "favSpread": "-63",
+      "udSpread": "+63",
+      "favWinProb": 1,
+      "udWinProb": 0,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
     "65": {
-      "favSpread": "-64.5",
-      "udSpread": "+64.5",
+      "favSpread": "-63.5",
+      "udSpread": "+63.5",
       "favWinProb": 1,
       "udWinProb": 0,
       "favMoneyline": "-9900",
@@ -540,6 +540,14 @@
       "udMoneyline": "+3233"
     },
     "67": {
+      "favSpread": "-66.5",
+      "udSpread": "+66.5",
+      "favWinProb": 1,
+      "udWinProb": 0,
+      "favMoneyline": "-9900",
+      "udMoneyline": "+3233"
+    },
+    "68": {
       "favSpread": "-66",
       "udSpread": "+66",
       "favWinProb": 1,
@@ -547,7 +555,7 @@
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
-    "68": {
+    "69": {
       "favSpread": "-67",
       "udSpread": "+67",
       "favWinProb": 1,
@@ -555,25 +563,17 @@
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
-    "69": {
-      "favSpread": "-67.5",
-      "udSpread": "+67.5",
-      "favWinProb": 1,
-      "udWinProb": 0,
-      "favMoneyline": "-9900",
-      "udMoneyline": "+3233"
-    },
     "70": {
-      "favSpread": "-67.5",
-      "udSpread": "+67.5",
+      "favSpread": "-69",
+      "udSpread": "+69",
       "favWinProb": 1,
       "udWinProb": 0,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
     "71": {
-      "favSpread": "-70",
-      "udSpread": "+70",
+      "favSpread": "-70.5",
+      "udSpread": "+70.5",
       "favWinProb": 1,
       "udWinProb": 0,
       "favMoneyline": "-9900",
@@ -588,6 +588,14 @@
       "udMoneyline": "+3233"
     },
     "73": {
+      "favSpread": "-72",
+      "udSpread": "+72",
+      "favWinProb": 1,
+      "udWinProb": 0,
+      "favMoneyline": "-9900",
+      "udMoneyline": "+3233"
+    },
+    "74": {
       "favSpread": "-73",
       "udSpread": "+73",
       "favWinProb": 1,
@@ -595,17 +603,9 @@
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
-    "74": {
-      "favSpread": "-72.5",
-      "udSpread": "+72.5",
-      "favWinProb": 1,
-      "udWinProb": 0,
-      "favMoneyline": "-9900",
-      "udMoneyline": "+3233"
-    },
     "75": {
-      "favSpread": "-74.5",
-      "udSpread": "+74.5",
+      "favSpread": "-73.5",
+      "udSpread": "+73.5",
       "favWinProb": 1,
       "udWinProb": 0,
       "favMoneyline": "-9900",
@@ -628,8 +628,8 @@
       "udMoneyline": "+3233"
     },
     "78": {
-      "favSpread": "-77",
-      "udSpread": "+77",
+      "favSpread": "-77.5",
+      "udSpread": "+77.5",
       "favWinProb": 1,
       "udWinProb": 0,
       "favMoneyline": "-9900",
@@ -660,24 +660,24 @@
       "udMoneyline": "+3233"
     },
     "82": {
-      "favSpread": "-80.5",
-      "udSpread": "+80.5",
+      "favSpread": "-79.5",
+      "udSpread": "+79.5",
       "favWinProb": 1,
       "udWinProb": 0,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
     "83": {
-      "favSpread": "-82",
-      "udSpread": "+82",
+      "favSpread": "-83",
+      "udSpread": "+83",
       "favWinProb": 1,
       "udWinProb": 0,
       "favMoneyline": "-9900",
       "udMoneyline": "+3233"
     },
     "84": {
-      "favSpread": "-83",
-      "udSpread": "+83",
+      "favSpread": "-83.5",
+      "udSpread": "+83.5",
       "favWinProb": 1,
       "udWinProb": 0,
       "favMoneyline": "-9900",
@@ -692,8 +692,8 @@
       "udMoneyline": "+3233"
     },
     "86": {
-      "favSpread": "-84",
-      "udSpread": "+84",
+      "favSpread": "-84.5",
+      "udSpread": "+84.5",
       "favWinProb": 1,
       "udWinProb": 0,
       "favMoneyline": "-9900",

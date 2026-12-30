@@ -31,7 +31,8 @@ describe('season-balance evaluation CLI', () => {
     expect(deriveSeasonBalanceSeedFamily('acceptance', 42)).toEqual(acceptance);
     expect(smoke).toHaveLength(1);
     expect(iterate).toHaveLength(10);
-    expect(acceptance).toHaveLength(40);
+    expect(acceptance).toHaveLength(120);
+    expect(new Set(acceptance).size).toBe(acceptance.length);
     expect(iterate.some(seed => acceptance.includes(seed))).toBe(false);
     expect(smoke.some(seed => iterate.includes(seed) || acceptance.includes(seed))).toBe(false);
   });
