@@ -215,14 +215,9 @@ export const buildNewsAuditScenarioEntries = (
       },
     }, {}, position));
   });
-  entries.push(
-    make('playoff_second_round', {}, {
-      gameType: 'playoff_second_round', name: 'Playoff round 2', weekPlayed: 17,
-    }),
-    make('postselection_rivalry', {}, {
-      gameType: 'postseason_rivalry', name: 'Army–Navy', rivalryKey: 'Army::Navy', weekPlayed: 15,
-    }),
-  );
+  entries.push(make('playoff_second_round', {}, {
+    gameType: 'playoff_second_round', name: 'Playoff round 2', weekPlayed: 16,
+  }));
 
   return entries;
 };

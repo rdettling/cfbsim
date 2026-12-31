@@ -16,19 +16,9 @@ const average = (total: number, divisor: number) => {
 
 export const buildTeamStatsAndRanks = (
   teams: Team[],
-  allGames: GameRecord[],
-  allPlays: PlayRecord[],
-  targetGame: GameRecord
+  pregameGames: GameRecord[],
+  pregamePlays: PlayRecord[],
 ) => {
-  const pregameGames = allGames.filter(
-    game =>
-      game.year === targetGame.year &&
-      game.winnerId !== null &&
-      game.weekPlayed < targetGame.weekPlayed
-  );
-  const pregameGameIds = new Set(pregameGames.map(game => game.id));
-  const pregamePlays = allPlays.filter(play => pregameGameIds.has(play.gameId));
-
   const gamesByTeamId = new Map<number, number>();
   const pointsByTeamId = new Map<number, number>();
   const rawStats = new Map<
@@ -132,7 +122,7 @@ export const buildTeamStatsAndRanks = (
     });
   });
 
-  return { teamStatsById, ranksByTeamId };
+  return { gamesByTeamId, teamStatsById, ranksByTeamId };
 };
 
 export const buildTopStartersForTeam = (teamId: number, allPlayers: PlayerRecord[]) =>
@@ -150,18 +140,11 @@ export const buildTopStartersForTeam = (teamId: number, allPlayers: PlayerRecord
 
 export const buildLastFiveGamesForTeam = (
   teamId: number,
-  allGames: GameRecord[],
+  pregameGames: GameRecord[],
   teamsById: Map<number, Team>,
-  targetGame: GameRecord
 ) =>
-  allGames
-    .filter(
-      game =>
-        game.year === targetGame.year &&
-        game.winnerId !== null &&
-        game.weekPlayed < targetGame.weekPlayed &&
-        (game.teamAId === teamId || game.teamBId === teamId)
-    )
+  pregameGames
+    .filter(game => game.teamAId === teamId || game.teamBId === teamId)
     .sort((a, b) => (b.weekPlayed !== a.weekPlayed ? b.weekPlayed - a.weekPlayed : b.id - a.id))
     .slice(0, 5)
     .map(game => {

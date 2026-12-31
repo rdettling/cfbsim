@@ -2,9 +2,9 @@ import { Box, Divider, Stack, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
 import { TeamLogo } from '../../../components/team/TeamLogo';
 import type { Team } from '../../../types/domain';
-import type { GamePageData } from '../../../types/pages';
+import type { GamePreviewPageData } from '../../../types/pages';
 
-type RecentGame = GamePageData['preview']['teamA']['lastFiveGames'][number];
+type RecentGame = GamePreviewPageData['preview']['teamA']['lastFiveGames'][number];
 
 type RecentFormPanelProps = {
   awayTeam: Team;

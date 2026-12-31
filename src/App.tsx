@@ -7,7 +7,8 @@ import { INFO_PAGES, ROUTES } from './constants/routes';
 const Home = lazy(() => import('./pages/Home'));
 const InfoPageLayout = lazy(() => import('./components/layout/InfoPageLayout'));
 const infoWorkspaces = {
-  about: lazy(() => import('./pages/about/GuideWorkspace')),
+  about: lazy(() => import('./pages/About')),
+  howToPlay: lazy(() => import('./pages/how-to-play/GuideWorkspace')),
   whatsNew: lazy(() => import('./pages/WhatsNew')),
   feedback: lazy(() => import('./pages/Feedback')),
 };
@@ -16,7 +17,7 @@ const NonCon = lazy(() => import('./pages/Noncon'));
 const SetStarters = lazy(() => import('./pages/SetStarters'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const News = lazy(() => import('./pages/News'));
-const BiggestUpsets = lazy(() => import('./pages/BiggestUpsets'));
+const Superlatives = lazy(() => import('./pages/Superlatives'));
 const LeagueHistory = lazy(() => import('./pages/LeagueHistory'));
 const LeagueRecords = lazy(() => import('./pages/LeagueRecords'));
 const TeamSchedule = lazy(() => import('./pages/TeamSchedule'));
@@ -65,7 +66,7 @@ const App = () => {
             <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
             <Route path={ROUTES.NEWS} element={<News />} />
             <Route path={ROUTES.NEWS_YEAR} element={<News />} />
-            <Route path={ROUTES.BIGGEST_UPSETS} element={<BiggestUpsets />} />
+            <Route path={ROUTES.SUPERLATIVES} element={<Superlatives />} />
             <Route path={ROUTES.LEAGUE_HISTORY} element={<LeagueHistory />} />
             <Route path={ROUTES.LEAGUE_HISTORY_YEAR} element={<LeagueHistory />} />
             <Route path={ROUTES.LEAGUE_RECORDS} element={<LeagueRecords />} />

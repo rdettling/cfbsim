@@ -371,9 +371,23 @@ describe('postseason scheduling', () => {
       });
     }
     league.conferences[0].teams = league.teams.filter(team => team.conference === 'Independent');
-    league.teams[39].name = 'Army';
-    league.teams[40].name = 'Navy';
+    const army = league.teams[39];
+    const navy = league.teams[40];
+    army.name = 'Army';
+    navy.name = 'Navy';
+    const rivalry = {
+      ...regularSeasonGame(league.idCounters.game++, army.id, navy.id, null),
+      year: 2027, name: 'Army-Navy', rivalryKey: 'Army::Navy',
+      neutralSite: true, homeTeamId: null, awayTeamId: null,
+    };
+    await db.put('games', rivalry);
+    await handleSpecialWeeks(league, oddsContext);
+    expect(league.playoff.seeds).toEqual([]);
 
+    await db.put('games', {
+      ...rivalry, winnerId: army.id, scoreA: 21, scoreB: 17,
+      resultA: 'W', resultB: 'L', quarter: 4, clockSecondsLeft: 0,
+    });
     await handleSpecialWeeks(league, oddsContext);
     await handleSpecialWeeks(league, oddsContext);
 
@@ -387,19 +401,23 @@ describe('postseason scheduling', () => {
     expect(league.conferences.every(conference => conference.championship === null)).toBe(true);
 
     const games = await getAllGames();
-    expect(games.filter(game => game.gameType === 'postseason_rivalry')).toHaveLength(1);
+    expect(games.filter(game => game.rivalryKey === 'Army::Navy')).toEqual([
+      expect.objectContaining({ weekPlayed: 14, gameType: 'regular_season', winnerId: army.id }),
+    ]);
+    expect(league.info.lastWeek).toBe(19);
+    expect(games.filter(game => game.gameType === 'bowl').every(game => game.weekPlayed === BOWL_WEEK)).toBe(true);
     for (const round of [
-      { week: 16, gameType: 'playoff_first_round', count: 8 },
-      { week: 17, gameType: 'playoff_second_round', count: 8 },
-      { week: 18, gameType: 'playoff_quarterfinal', count: 4 },
-      { week: 19, gameType: 'playoff_semifinal', count: 2 },
+      { week: 15, gameType: 'playoff_first_round', count: 8 },
+      { week: 16, gameType: 'playoff_second_round', count: 8 },
+      { week: 17, gameType: 'playoff_quarterfinal', count: 4 },
+      { week: 18, gameType: 'playoff_semifinal', count: 2 },
     ]) {
       league = (await loadLeague())!;
       league.info.currentWeek = round.week;
       const roundGames = (await getAllGames()).filter(game => game.gameType === round.gameType);
       expect(roundGames).toHaveLength(round.count);
       expect(roundGames.every(game => game.weekPlayed === round.week)).toBe(true);
-      if (round.week === 17) {
+      if (round.gameType === 'playoff_second_round') {
         expect(roundGames.find(game => game.teamAId === 1)).toMatchObject({
           homeTeamId: 1, teamBId: 17, neutralSite: false,
         });
@@ -416,7 +434,7 @@ describe('postseason scheduling', () => {
       await handleSpecialWeeks(league, oddsContext);
     }
     const championship = (await getAllGames()).find(game => game.gameType === 'national_championship');
-    expect(championship).toMatchObject({ weekPlayed: 20, venue: 'Caesars Superdome' });
+    expect(championship).toMatchObject({ weekPlayed: 19, venue: 'Caesars Superdome' });
     const completedGames = (await getAllGames()).map(game => game.winnerId === null ? {
       ...game, winnerId: game.teamBId, scoreA: 10, scoreB: 20,
       resultA: 'L' as const, resultB: 'W' as const, quarter: 4, clockSecondsLeft: 0,

@@ -127,14 +127,14 @@ export const resolvePlayoffParticipant = (
   winners: ReadonlyMap<PlayoffGameSlot, number>,
 ) => 'seed' in participant ? seeds[participant.seed - 1] : winners.get(participant.winner);
 
+export const getPlayoffSelectionWeek = (format: PlayoffTeamCount) =>
+  format === 24 ? REGULAR_SEASON_WEEKS : CONFERENCE_CHAMPIONSHIP_WEEK;
+
 export const getLastWeekByPlayoffTeams = (playoffTeams: PlayoffTeamCount) =>
-  CONFERENCE_CHAMPIONSHIP_WEEK + PLAYOFF_ROUNDS[playoffTeams].length;
+  getPlayoffSelectionWeek(playoffTeams) + PLAYOFF_ROUNDS[playoffTeams].length;
 
 export const getPlayoffGameSlots = (format: PlayoffTeamCount) =>
   PLAYOFF_ROUNDS[format].flatMap(round => round.matchups.map(({ slot }) => slot));
 
 export const isPlayoffTeamCount = (value: unknown): value is PlayoffTeamCount =>
   typeof value === 'number' && Object.prototype.hasOwnProperty.call(PLAYOFF_ROUNDS, value);
-
-export const getPlayoffSelectionWeek = (format: PlayoffTeamCount) =>
-  format === 24 ? REGULAR_SEASON_WEEKS : CONFERENCE_CHAMPIONSHIP_WEEK;

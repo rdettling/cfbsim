@@ -113,10 +113,12 @@ context-coverage, and deterministic-replay violations fail the command.
 Repetition, syntax concentration, angle mix, front-page composition, and
 featured-position distribution remain review findings.
 
-The accepted news-content checksum is `4122d8e6`. The content checksum excludes
-importance so scoring changes can prove that copy, angles, storylines, teams,
-and featured players did not drift. An intentional copy or editorial-contract
-change must update the accepted baseline together with its audit evidence.
+The accepted news-content checksum lives in
+[`scripts/evaluation/news/audit.ts`](../../scripts/evaluation/news/audit.ts).
+The checksum excludes importance so scoring changes can verify that copy,
+angles, storylines, teams, and featured players stayed consistent. An
+intentional change to the audited content must update the accepted baseline
+together with its audit evidence.
 
 ## Invariants
 

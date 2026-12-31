@@ -1,10 +1,10 @@
 import { Box, Divider, Stack, Typography } from '@mui/material';
 import { TeamLogo } from '../../../components/team/TeamLogo';
 import type { Team } from '../../../types/domain';
-import type { GamePageData } from '../../../types/pages';
+import type { GamePreviewPageData } from '../../../types/pages';
 import { GamePanel } from '../game-shared/GamePanel';
 
-type TeamPreview = GamePageData['preview']['teamA'];
+type TeamPreview = GamePreviewPageData['preview']['teamA'];
 type MetricKey = keyof TeamPreview['stats'];
 
 type TeamStatComparisonProps = {

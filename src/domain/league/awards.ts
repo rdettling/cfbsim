@@ -10,6 +10,7 @@ import {
   type AwardScoringCohort,
   type AwardScoringConfig,
 } from './awardScoringConfig';
+import { getPlayoffSelectionWeek } from './postseason';
 import { createAwardDisplayEntry } from './utils/awardDisplay';
 import { formatAwardStatLine } from './utils/awardStatLine';
 import {
@@ -190,11 +191,11 @@ export const teamRankPercentile = (rank: number, teamCount: number) =>
 
 const resolveAwardTeamRanks = (league: LeagueState) => {
   const frozen = league.resumeSnapshot?.year === league.info.currentYear
-    && league.resumeSnapshot.frozenAfterWeek === 15
+    && league.resumeSnapshot.frozenAfterWeek === getPlayoffSelectionWeek(league.seasonSettings.playoff.teams)
     ? league.resumeSnapshot.teams.map(team => ({ id: team.teamId, ranking: team.ranking }))
     : null;
   if (league.info.stage === 'summary' && !frozen) {
-    throw new Error(`Final awards require post-conference-championship rankings for ${league.info.currentYear}.`);
+    throw new Error(`Final awards require rankings frozen at playoff selection for ${league.info.currentYear}.`);
   }
   const source = frozen ?? league.teams.map(team => ({ id: team.id, ranking: team.ranking }));
   const teamIds = new Set(league.teams.map(team => team.id));

@@ -6,12 +6,13 @@ import {
 import { loadLeaguePlayersSnapshot } from '../../../../db/leagueRepo';
 import { getGameNews } from '../../../../db/newsRepo';
 import {
-  getAllGames,
+  getGamesByTeam,
+  getGamesByYear,
   getAllHistoricalPlayers,
   getAllPlayerSeasons,
-  getAllPlays,
   getGameById,
   getGameDetail,
+  getGameDetailsByYear,
 } from '../../../../db/simRepo';
 import { buildTestLeague, buildTestTeam } from '../../../../test/fixtures';
 import type { GameRecord } from '../../../../types/db';
@@ -72,8 +73,9 @@ describe('loadGame historical matchups', () => {
     });
     vi.mocked(loadLeaguePlayersSnapshot).mockResolvedValue({ league, players: [] });
     vi.mocked(getGameById).mockResolvedValue(targetGame);
-    vi.mocked(getAllGames).mockResolvedValue([targetGame]);
-    vi.mocked(getAllPlays).mockResolvedValue([]);
+    vi.mocked(getGamesByTeam).mockResolvedValue([targetGame]);
+    vi.mocked(getGamesByYear).mockResolvedValue([targetGame]);
+    vi.mocked(getGameDetailsByYear).mockResolvedValue([]);
     vi.mocked(getGameDetail).mockResolvedValue(undefined);
     vi.mocked(getGameNews).mockResolvedValue(null);
     vi.mocked(getAllHistoricalPlayers).mockResolvedValue([]);
@@ -119,21 +121,44 @@ describe('loadGame historical matchups', () => {
   });
 
   it.each([
-    { week: 4, userTeam: 'Alpha', winnerId: null, mode: 'play' },
-    { week: 4, userTeam: 'User State', winnerId: null, mode: 'watch' },
-    { week: 3, userTeam: 'Alpha', winnerId: null, mode: null },
-    { week: 4, userTeam: 'Alpha', winnerId: 1, mode: null },
-  ])('projects live mode $mode for league week $week and winner $winnerId', async ({
-    week, userTeam, winnerId, mode,
+    { week: 4, userTeam: 'Alpha', mode: 'play' },
+    { week: 4, userTeam: 'User State', mode: 'watch' },
+    { week: 3, userTeam: 'Alpha', mode: null },
+  ])('projects live mode $mode for league week $week', async ({
+    week, userTeam, mode,
   }) => {
     const { league, players } = await vi.mocked(loadLeaguePlayersSnapshot)();
     vi.mocked(loadLeaguePlayersSnapshot).mockResolvedValue({
       league: { ...league, info: { ...league.info, currentWeek: week, team: userTeam } },
       players,
     });
-    vi.mocked(getGameById).mockResolvedValue({ ...targetGame, winnerId });
+    const data = await loadGame(targetGame.id);
+    expect(data).toMatchObject({ kind: 'preview', liveSimMode: mode });
+    expect(getGamesByYear).toHaveBeenCalledWith(targetGame.year);
+    expect(getGameDetailsByYear).toHaveBeenCalledWith(targetGame.year);
+    expect(getGameDetail).not.toHaveBeenCalled();
+  });
 
-    expect((await loadGame(targetGame.id)).liveSimMode).toBe(mode);
+  it('loads completed game detail without reading a season of previews', async () => {
+    vi.mocked(getGameById).mockResolvedValue({
+      ...targetGame,
+      winnerId: 1,
+      scoreA: 28,
+      scoreB: 21,
+      resultA: 'W',
+      resultB: 'L',
+    });
+    vi.mocked(getGameDetail).mockResolvedValue({
+      gameId: targetGame.id, year: targetGame.year, drives: [], playerStats: [],
+    });
+
+    const data = await loadGame(targetGame.id);
+    expect(data).toMatchObject({ kind: 'result', detailUnavailable: false });
+    expect(data).not.toHaveProperty('preview');
+    expect(getGamesByTeam).toHaveBeenCalledWith(targetGame.teamAId);
+    expect(getGameDetail).toHaveBeenCalledWith(targetGame.id);
+    expect(getGamesByYear).not.toHaveBeenCalled();
+    expect(getGameDetailsByYear).not.toHaveBeenCalled();
   });
 
   it('does not load a static lookup when no indexed year predates the dynasty', async () => {

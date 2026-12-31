@@ -1,5 +1,4 @@
-import type { PlayTiming } from '../../types/db';
-import type { WinProbabilityClock, WinProbabilitySnap } from '../../types/sim';
+import type { WinProbabilitySnap } from '../../types/sim';
 import { SECONDS_PER_QUARTER, totalSecondsLeft } from './clock';
 
 export type WinProbabilityModel = {
@@ -9,19 +8,6 @@ export type WinProbabilityModel = {
     second: number[];
     shootout: { first: number; replyAfterMiss: number; replyAfterMake: number };
   };
-};
-
-export const winProbabilityClockForPlay = (timing: PlayTiming): WinProbabilityClock => {
-  switch (timing.kind) {
-    case 'regulation':
-      return { period: 'regulation', quarter: timing.start.quarter, secondsLeft: timing.start.secondsLeft };
-    case 'overtime':
-      return { period: 'overtime', round: timing.period };
-    case 'try':
-      return timing.context === 'regulation'
-        ? { period: 'regulation', quarter: timing.quarter, secondsLeft: timing.secondsLeft }
-        : { period: 'overtime', round: timing.period };
-  }
 };
 
 const remainingSeconds = (state: WinProbabilitySnap) => state.clock.period === 'regulation'

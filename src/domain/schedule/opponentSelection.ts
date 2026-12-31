@@ -2,7 +2,6 @@ import {
   CFP_QUALIFYING_GAMES,
   countsTowardCfpSchedule,
   hasCfpScheduleStandard,
-  isArmyNavy,
 } from '../league/utils/cfpQualification';
 import type { Team } from '../../types/domain';
 import type { FullGame, UnorientedMatchup } from '../../types/scheduleTypes';
@@ -25,7 +24,6 @@ export const selectScheduleOpponents = ({
   seed,
   attempt,
   qualifyingSchedule = false,
-  reserveArmyNavy = false,
   clemsonEightGames = false,
 }: {
   teams: Team[];
@@ -34,7 +32,6 @@ export const selectScheduleOpponents = ({
   seed: number;
   attempt: number;
   qualifyingSchedule?: boolean;
-  reserveArmyNavy?: boolean;
   clemsonEightGames?: boolean;
 }): OpponentSelection => {
   resetTeamScheduleCounts(teams);
@@ -57,7 +54,6 @@ export const selectScheduleOpponents = ({
   const needsQualifyingGames = (team: Team) => qualifyingSchedule && hasCfpScheduleStandard(team)
     ? Math.max(0, CFP_QUALIFYING_GAMES - (qualifyingGames.get(team.id) ?? 0))
     : 0;
-  const availablePair = (team: Team, opponent: Team) => !reserveArmyNavy || !isArmyNavy(team, opponent);
 
   fixedGames.forEach(game => {
     register(game.teamA, game.teamB);
@@ -101,7 +97,7 @@ export const selectScheduleOpponents = ({
 
     const getPotential = (team: Team) =>
       members.filter(opponent => {
-        if (opponent.id === team.id || !availablePair(team, opponent)) return false;
+        if (opponent.id === team.id) return false;
         if (opponent.confGames >= opponent.confLimit) return false;
         return !scheduledOpponents.get(team.id)?.has(opponent.id);
       });
@@ -159,7 +155,7 @@ export const selectScheduleOpponents = ({
   let remainingTeams = teams.slice();
   const getPotential = (team: Team) =>
     teams.filter(opponent => {
-      if (opponent.id === team.id || !availablePair(team, opponent)) return false;
+      if (opponent.id === team.id) return false;
       if (opponent.nonConfGames >= opponent.nonConfLimit) return false;
       if (scheduledOpponents.get(team.id)?.has(opponent.id)) return false;
       if (opponent.conference !== team.conference) return true;

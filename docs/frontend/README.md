@@ -120,7 +120,7 @@ Inspect affected routes at approximately:
 
 `AppHeaderIdentity` places the app or program identity on the left.
 `AppUtilityLinks` groups the Home icon and Info menu on the right on public
-and dynasty screens. Info contains What’s New, About and how to play, and
+and dynasty screens. Info contains What’s New, How to Play, About, and
 Feedback. What’s New uses a dated release index and a separate notes panel on
 desktop, with a release selector on smaller screens.
 The top row is 48px. Desktop dynasty screens
@@ -133,13 +133,15 @@ The mobile offseason rail wraps into two rows.
 Home opens with an introduction, a first-season outline, and a primary Create
 action when there is no save. Returning players see their program, schedule or
 offseason progress, and Continue in the wider desktop panel. A separate
-Start New panel carries the save-replacement warning. The three Info pages share
+Start New panel carries the save-replacement warning. The Info pages share
 the public and dynasty layouts. In a dynasty they keep the league navigation.
 A dynasty Info URL opened without a save
 redirects to its public counterpart. The guide's grouped topic index and
 article have independent desktop scroll regions. On narrower screens a topic
 selector replaces the index and the article follows normal page scrolling.
-The topic is addressable by query parameter. Feedback fills the available
+The topic is addressable by query parameter. How to Play uses captioned
+desktop screenshots from one example dynasty. About explains the simulation
+and local saves and links to the guide. Feedback fills the available
 content width and keeps the send action visible when the fields scroll.
 Narrow public pages scroll naturally. League creation uses an internally
 scrolling program list and a summary drawer on narrower screens.

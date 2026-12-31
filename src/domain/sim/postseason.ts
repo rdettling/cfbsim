@@ -8,7 +8,6 @@ import {
   getPlayoffSelectionWeek,
   resolvePlayoffParticipant,
 } from '../league/postseason';
-import { rivalryKey } from '../rivalryScheduling';
 import { REGULAR_SEASON_WEEKS } from '../schedule/constants';
 import { registerMatchup } from '../schedule/matchups';
 import { buildBaseLabel } from '../utils/gameLabels';
@@ -248,7 +247,7 @@ export const handleSpecialWeeks = async (
     await finalizeCompletedSeasonIfReady(league);
     return;
   }
-  const roundCreationWeek = roundIndex === 0 ? selectionWeek : CONFERENCE_CHAMPIONSHIP_WEEK + roundIndex;
+  const roundCreationWeek = selectionWeek + roundIndex;
   if (currentWeek < roundCreationWeek || (roundIndex === 0 && currentWeek !== selectionWeek)) return;
 
   const { matchups, gameType, label, neutralSite } = rounds[roundIndex];
@@ -310,7 +309,7 @@ export const handleSpecialWeeks = async (
   }));
   if (participants.some(([home, away]) => !home || !away)) return;
 
-  const week = Math.max(BOWL_WEEK, currentWeek === roundCreationWeek ? currentWeek + 1 : currentWeek);
+  const week = Math.max(roundCreationWeek + 1, currentWeek);
   const bowls = format === 24 ? getExpandedCfpBowlNames(currentYear) : null;
   const bowlNames = gameType === 'playoff_quarterfinal' ? bowls?.quarterfinals
     : gameType === 'playoff_semifinal' ? bowls?.semifinals
@@ -324,18 +323,6 @@ export const handleSpecialWeeks = async (
     }
     return game;
   });
-  if (format === 24 && roundIndex === 0) {
-    const army = league.teams.find(team => team.name === 'Army');
-    const navy = league.teams.find(team => team.name === 'Navy');
-    if (army && navy) {
-      const game = createGameRecord(
-        league, army, navy, CONFERENCE_CHAMPIONSHIP_WEEK, 'Army–Navy', oddsContext,
-        { neutralSite: true, gameType: 'postseason_rivalry' },
-      );
-      game.rivalryKey = rivalryKey(army.name, navy.name);
-      gamesToCreate.push(game);
-    }
-  }
   matchups.forEach(({ slot }, index) => {
     league.playoff[slot] = gamesToCreate[index].id;
   });

@@ -9,6 +9,7 @@ import type {
   PlayerSeasonStats,
 } from '../../types/db';
 import type { SeasonMemory } from '../../types/memory';
+import { getPlayStartClock } from '../sim/clock';
 import { getRetainedArchiveGameIds } from './postseasonArchive';
 
 const requireDriveResult = (result: DriveRecord['result']): DriveResult => {
@@ -87,6 +88,27 @@ export const flattenGameDetail = (detail: GameDetailRecord) => {
     gameId: detail.gameId,
   }));
   return { drives, plays, logs };
+};
+
+export const getLargestWinnerDeficit = (detail: GameDetailRecord, winnerIsTeamA: boolean) => {
+  let largestDeficit = 0;
+  let deficitPlay: GameDetailRecord['drives'][number]['plays'][number] | null = null;
+  for (const drive of detail.drives) {
+    for (const play of drive.plays) {
+      const deficit = winnerIsTeamA ? play.scoreB - play.scoreA : play.scoreA - play.scoreB;
+      if (deficit > 0 && deficit >= largestDeficit) {
+        largestDeficit = deficit;
+        deficitPlay = play;
+      }
+    }
+  }
+
+  return deficitPlay && {
+    deficit: largestDeficit,
+    winnerScore: winnerIsTeamA ? deficitPlay.scoreA : deficitPlay.scoreB,
+    loserScore: winnerIsTeamA ? deficitPlay.scoreB : deficitPlay.scoreA,
+    clock: getPlayStartClock(deficitPlay.timing),
+  };
 };
 
 const STAT_KEYS = [

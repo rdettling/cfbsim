@@ -7,7 +7,7 @@ import { TeamInfoModal } from '../../components/team/TeamInfoModal';
 import { buildWinProbabilityTimeline } from '../../domain/sim/winProbabilityTimeline';
 import { resolveHomeAway, resolveTeamSide } from '../../domain/utils/gameDisplay';
 import { buildSimMatchup } from '../../domain/utils/simMatchup';
-import type { GamePageData } from '../../types/pages';
+import type { GameResultPageData } from '../../types/pages';
 import { GamePlayerBoxScore } from './game-result/GamePlayerBoxScore';
 import { GameRecap } from './game-result/GameRecap';
 import { GameTeamComparison } from './game-result/GameTeamComparison';
@@ -19,7 +19,7 @@ type ResultDetailTab = 'overview' | 'team-stats' | 'box-score';
 type ResultMobileTab = ResultDetailTab | 'drives' | 'matchup';
 
 type GameResultPageProps = {
-  data: GamePageData;
+  data: GameResultPageData;
 };
 
 const GameResultPage = ({ data }: GameResultPageProps) => {
@@ -117,7 +117,13 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
     const focusIsTeamA = data.team.id !== game.teamB.id;
     return (
       <WinProbabilityChart
-        points={buildWinProbabilityTimeline(game, drives, game.winProbA, null, true)}
+        points={buildWinProbabilityTimeline(
+          { teamAId: game.teamA.id, scoreA: game.scoreA, scoreB: game.scoreB },
+          drives,
+          game.winProbA,
+          null,
+          true,
+        )}
         team={focusIsTeamA ? game.teamA : game.teamB}
         opponent={focusIsTeamA ? game.teamB : game.teamA}
         focusIsTeamA={focusIsTeamA}

@@ -3,13 +3,18 @@ import { useEffect, useRef } from 'react';
 import {
   Box, Button, FormControl, InputLabel, ListItemButton, NativeSelect, Paper, Stack, Typography,
 } from '@mui/material';
-import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useMatch, useSearchParams } from 'react-router-dom';
+import { ROUTES } from '../../constants/routes';
+import GuideScreenshot from './GuideScreenshot';
 import { GUIDE_GROUPS, GUIDE_TOPICS, getGuideTopic, getGuideTopicSearch } from './guideTopics';
 
 const GuideWorkspace = () => {
   const [params, setParams] = useSearchParams();
   const topic = getGuideTopic(params.get('topic'));
-  const next = GUIDE_TOPICS[GUIDE_TOPICS.indexOf(topic) + 1];
+  const topicIndex = GUIDE_TOPICS.indexOf(topic);
+  const previous = GUIDE_TOPICS[topicIndex - 1];
+  const next = GUIDE_TOPICS[topicIndex + 1];
+  const inDynasty = useMatch(ROUTES.DYNASTY_HOW_TO_PLAY);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusArticle = useRef(false);
 
@@ -84,28 +89,33 @@ const GuideWorkspace = () => {
             </Typography>
             <Typography color="text.secondary" sx={{ mt: 0.75, maxWidth: '75ch' }}>{topic.summary}</Typography>
           </Box>
-          <Stack sx={{ px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 } }} spacing={2.25}>
+          <Stack sx={{ px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 2.5 } }} spacing={3}>
             {topic.sections.map(section => (
-              <Box component="section" key={section.title} sx={{
-                display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: '168px minmax(0, 1fr)' },
-                gap: { xs: 0.5, sm: 2.25 },
-                '& + &': { pt: 2.25, borderTop: '1px solid', borderColor: 'divider' },
+              <Stack component="section" key={section.title} spacing={1} sx={{
+                '& + &': { pt: 2.5, borderTop: '1px solid', borderColor: 'divider' },
               }}>
-                <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>
+                <Typography component="h3" variant="h6">
                   {section.title}
                 </Typography>
-                <Typography sx={{ maxWidth: '72ch' }}>{section.text}</Typography>
-              </Box>
+                <Typography sx={{ maxWidth: '76ch' }}>{section.text}</Typography>
+                {section.image && <GuideScreenshot {...section.image} />}
+              </Stack>
             ))}
-            {next && <Box sx={{ pt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
-              <Button component={RouterLink} to={{ search: getGuideTopicSearch(next.id) }}
-                onClick={event => {
-                  if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) focusArticle.current = true;
-                }}
-                sx={{ textAlign: 'left' }}>
-                Next topic · {next.label}
-              </Button>
-            </Box>}
+            <Stack component="nav" aria-label="Continue reading" direction="row" spacing={1} useFlexGap
+              sx={{ flexWrap: 'wrap', pt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
+              {[previous, next].map((item, index) => item && (
+                <Button key={item.id} component={RouterLink} to={{ search: getGuideTopicSearch(item.id) }}
+                  onClick={event => {
+                    if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) focusArticle.current = true;
+                  }}
+                  sx={{ textAlign: 'left' }}>
+                  {index === 0 ? 'Previous' : 'Next'} · {item.label}
+                </Button>
+              ))}
+              {!next && <Button component={RouterLink} to={inDynasty ? ROUTES.DYNASTY_ABOUT : ROUTES.ABOUT}>
+                About CFB Sim
+              </Button>}
+            </Stack>
           </Stack>
         </Paper>
       </Box>

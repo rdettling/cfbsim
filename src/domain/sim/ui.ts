@@ -29,6 +29,7 @@ export const buildDriveUi = (
   const defense = teamsById.get(driveRecord.defenseId);
   return {
     driveNum: driveRecord.driveNum,
+    offenseId: driveRecord.offenseId,
     offense: offense?.name ?? '',
     defense: defense?.name ?? '',
     startingFP: driveRecord.startingFP,

@@ -3,9 +3,9 @@ import { Box, Divider, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
 import { TeamLogo } from '../../../components/team/TeamLogo';
 import type { Team } from '../../../types/domain';
-import type { GamePageData } from '../../../types/pages';
+import type { GameResultPageData } from '../../../types/pages';
 
-type ResultSummary = NonNullable<GamePageData['resultSummary']>;
+type ResultSummary = NonNullable<GameResultPageData['resultSummary']>;
 type TeamBoxScore = ResultSummary['boxScore']['teamA'];
 type BoxScoreEntry = TeamBoxScore['passing'][number];
 type BoxScoreTeam = 'away' | 'home';

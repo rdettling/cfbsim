@@ -70,8 +70,9 @@ constants to create conference championships, bowls, and subsequent rounds:
 - 4 teams: conference championships, semifinals, bowls, championship;
 - 12 teams: conference championships, first round, quarterfinals, semifinals,
   bowls, championship;
-- 24 teams: standings championships, Army–Navy when both teams are active,
-  two campus rounds, quarterfinals, semifinals, bowls, and championship.
+- 24 teams: standings championships, two campus rounds, quarterfinals,
+  semifinals, and championship. The first round starts in Week 15, bowls
+  remain in Week 16, and the national championship ends the season in Week 19.
 
 Round creation is idempotent and requires the preceding winners. Catch-up
 checks create a missing eligible round when advancement has moved beyond its
@@ -86,14 +87,16 @@ Week 15 games between positions 1 and 2. In the 24-team format, standings
 freeze at selection and award titles directly. With official CFP selection,
 the generated regular season requires at least ten qualifying games for each
 CFP conference member.
-Army–Navy runs after selection in addition to the two teams' regular slates.
+Army–Navy uses the standard neutral-site Week 14 rivalry and counts toward
+both teams' regular slates before playoff selection in every format.
 
 ## Invariants
 
 - Every regular-season team receives 12 games across 14 weeks.
 - Fixed preseason games and accepted rivalry constraints survive full schedule
   construction.
-- A team cannot have duplicate opponents or two games in one week.
+- A regular-season slate cannot contain duplicate opponents or two games for
+  the same team in one week.
 - Current-year filters prevent games from another season entering progression.
 - Game IDs come from the league counter and remain unique.
 - Completed games are never simulated twice.

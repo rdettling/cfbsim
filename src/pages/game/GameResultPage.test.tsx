@@ -9,30 +9,9 @@ import {
   buildTestPlayTiming,
   buildTestTeam,
 } from '../../test/fixtures';
-import type { GamePageData } from '../../types/pages';
+import type { GameResultPageData } from '../../types/pages';
 import GameResultPage from './GameResultPage';
 
-const emptyPreview = {
-  gamesPlayed: 0,
-  stats: {
-    yards_per_game: 0,
-    pass_yards_per_game: 0,
-    pass_tds_per_game: 0,
-    rush_yards_per_game: 0,
-    turnovers_per_game: 0,
-    points_per_game: 0,
-  },
-  ranks: {
-    yards_per_game: 1,
-    pass_yards_per_game: 1,
-    pass_tds_per_game: 1,
-    rush_yards_per_game: 1,
-    turnovers_per_game: 1,
-    points_per_game: 1,
-  },
-  topStarters: [],
-  lastFiveGames: [],
-};
 const desktopTheme = createTheme({
   components: {
     MuiUseMediaQuery: {
@@ -46,16 +25,15 @@ describe('GameResultPage', () => {
     const league = buildTestLeague('season');
     const teamA = buildTestTeam({ id: 1, name: 'Away State' });
     const teamB = buildTestTeam({ id: 2, name: 'Home Tech' });
-    const data = {
+    const data: GameResultPageData = {
+      kind: 'result',
       info: league.info,
       playoffTeams: league.seasonSettings.playoff.teams,
       team: teamA,
       conferences: league.conferences,
-      liveSimMode: null,
       game: {
         id: 10,
         label: 'Regular Season',
-        base_label: 'Regular Season',
         name: 'Away State at Home Tech',
         weekPlayed: 4,
         year: 2026,
@@ -81,10 +59,10 @@ describe('GameResultPage', () => {
         overtime: 0,
         story: null,
       },
-      preview: { teamA: emptyPreview, teamB: emptyPreview },
       resultSummary: null,
       drives: hasPlays ? [{
         driveNum: 1,
+        offenseId: teamA.id,
         offense: teamA.name,
         defense: teamB.name,
         startingFP: 25,
@@ -123,7 +101,7 @@ describe('GameResultPage', () => {
         series: { teamAWins: 1, teamBWins: 0, ties: 0 },
       },
       detailUnavailable: !hasPlays,
-    } as GamePageData;
+    };
 
     const markup = renderToStaticMarkup(
       <MemoryRouter>

@@ -20,6 +20,7 @@ export interface Play {
 
 export interface Drive {
   driveNum: number;
+  offenseId: number;
   offense: string;
   defense: string;
   startingFP: number;

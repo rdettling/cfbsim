@@ -13,6 +13,7 @@ import {
   buildGameDetail,
   buildPlayerSeasons,
   flattenGameDetail,
+  getLargestWinnerDeficit,
   PLAYER_SEASON_STAT_KEYS,
   selectRetainedGameIds,
 } from './gameDetails';
@@ -101,6 +102,32 @@ describe('game detail persistence projections', () => {
       }],
       logs: [{ gameId: 10, playerId: 1 }],
     });
+  });
+
+  it('finds the latest play at the winner’s largest deficit for either team', () => {
+    const drive: DriveRecord = {
+      id: 100, gameId: 10, driveNum: 1, offenseId: 2, defenseId: 1,
+      startingFP: 25, result: 'touchdown', points: 6, scoreAAfter: 21, scoreBAfter: 27,
+    };
+    const scores = [[14, 0], [21, 7], [21, 14], [21, 21]];
+    const detail = buildGameDetail(10, 2025, [drive], scores.map(([scoreA, scoreB], index) => ({
+      id: 1000 + index, driveId: drive.id, gameId: drive.gameId, offenseId: 2, defenseId: 1,
+      startingFP: 85, down: 1, yardsLeft: 10, playType: 'run', yardsGained: 15,
+      result: 'touchdown', text: 'Touchdown', header: '1st & 10', scoreA, scoreB,
+      call: buildTestPlayCall(),
+      participants: buildTestPlayParticipants(),
+      timing: buildTestPlayTiming({
+        start: { quarter: 4, secondsLeft: 600 - index * 10, running: true },
+      }),
+    })), []);
+
+    expect(getLargestWinnerDeficit(detail, false)).toEqual({
+      deficit: 14,
+      winnerScore: 7,
+      loserScore: 21,
+      clock: { period: 'regulation', quarter: 4, secondsLeft: 590 },
+    });
+    expect(getLargestWinnerDeficit(detail, true)).toBeNull();
   });
 
   it('sums every raw stat field into one annual record per logged player', () => {

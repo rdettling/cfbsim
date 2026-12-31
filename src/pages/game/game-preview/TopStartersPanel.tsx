@@ -2,9 +2,9 @@ import { Box, Chip, Divider, Stack, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
 import { TeamLogo } from '../../../components/team/TeamLogo';
 import type { Team } from '../../../types/domain';
-import type { GamePageData } from '../../../types/pages';
+import type { GamePreviewPageData } from '../../../types/pages';
 
-type Starter = GamePageData['preview']['teamA']['topStarters'][number];
+type Starter = GamePreviewPageData['preview']['teamA']['topStarters'][number];
 
 type TopStartersPanelProps = {
   awayTeam: Team;

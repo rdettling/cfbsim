@@ -23,6 +23,7 @@ const liveMatchup: SimMatchup = {
 
 const scoringDrive: Drive = {
   driveNum: 0,
+  offenseId: 1,
   offense: 'Oklahoma',
   defense: 'Alabama',
   startingFP: 25,

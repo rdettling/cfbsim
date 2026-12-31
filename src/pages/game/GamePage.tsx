@@ -19,8 +19,6 @@ const GamePage = () => {
     deps: [id],
   });
 
-  const isComplete = data ? data.game.winnerId !== null : false;
-
   return (
     <PageLayout
       loading={loading}
@@ -29,7 +27,7 @@ const GamePage = () => {
       containerMaxWidth="xl"
       desktopViewportConstrained={Boolean(data)}
     >
-      {data && isComplete ? (
+      {data?.kind === 'result' ? (
         <GameResultPage key={data.game.id} data={data} />
       ) : (
         data && <GamePreviewPage key={data.game.id} data={data} />

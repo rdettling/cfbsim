@@ -1,9 +1,9 @@
 import { Box, Divider, Stack, Typography } from '@mui/material';
 import { TeamLogo } from '../../../components/team/TeamLogo';
 import type { Team } from '../../../types/domain';
-import type { GamePageData } from '../../../types/pages';
+import type { GameResultPageData } from '../../../types/pages';
 
-type ResultSummary = NonNullable<GamePageData['resultSummary']>;
+type ResultSummary = NonNullable<GameResultPageData['resultSummary']>;
 type TeamSummary = ResultSummary['teamA'];
 
 type GameTeamComparisonProps = {

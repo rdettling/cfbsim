@@ -1,7 +1,9 @@
 export const ROUTES = {
   HOME: '/',
   ABOUT: '/about',
-  DYNASTY_ABOUT: '/dynasty/help',
+  DYNASTY_ABOUT: '/dynasty/about',
+  HOW_TO_PLAY: '/how-to-play',
+  DYNASTY_HOW_TO_PLAY: '/dynasty/help',
   WHATS_NEW: '/whats-new',
   DYNASTY_WHATS_NEW: '/dynasty/whats-new',
   FEEDBACK: '/feedback',
@@ -12,7 +14,7 @@ export const ROUTES = {
   DASHBOARD: '/dashboard',
   NEWS: '/news',
   NEWS_YEAR: '/news/:year',
-  BIGGEST_UPSETS: '/league/upsets',
+  SUPERLATIVES: '/league/superlatives',
   LEAGUE_HISTORY: '/league/history',
   LEAGUE_HISTORY_YEAR: '/league/history/:year',
   LEAGUE_RECORDS: '/league/records',
@@ -43,7 +45,8 @@ export const ROUTES = {
 
 export const INFO_PAGES = [
   { id: 'whatsNew', label: 'What’s New', publicPath: ROUTES.WHATS_NEW, dynastyPath: ROUTES.DYNASTY_WHATS_NEW },
-  { id: 'about', label: 'About and how to play', publicPath: ROUTES.ABOUT, dynastyPath: ROUTES.DYNASTY_ABOUT },
+  { id: 'howToPlay', label: 'How to Play', publicPath: ROUTES.HOW_TO_PLAY, dynastyPath: ROUTES.DYNASTY_HOW_TO_PLAY },
+  { id: 'about', label: 'About', publicPath: ROUTES.ABOUT, dynastyPath: ROUTES.DYNASTY_ABOUT },
   { id: 'feedback', label: 'Feedback', publicPath: ROUTES.FEEDBACK, dynastyPath: ROUTES.DYNASTY_FEEDBACK },
 ] as const;
 

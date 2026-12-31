@@ -4,6 +4,7 @@ import type {
   PlayerRecord,
 } from '../../types/db';
 import type { Team } from '../../types/domain';
+import { getLargestWinnerDeficit } from '../league/gameDetails';
 import {
   deriveEditorialIdentity,
   FEATURED_PERFORMANCE_THRESHOLDS,
@@ -236,13 +237,10 @@ export const extractGameStoryFacts = ({
   const winnerWinProbability = winnerIsA ? game.winProbA : game.winProbB;
   const scoringEvents = buildScoringEvents(game, detail);
 
-  let largestWinnerDeficit = 0;
+  const largestWinnerDeficit = getLargestWinnerDeficit(detail, winnerIsA)?.deficit ?? 0;
   let leadChanges = 0;
   let previousLeader = 0;
   for (const event of scoringEvents) {
-    const winnerPoints = winnerIsA ? event.scoreA : event.scoreB;
-    const loserPoints = winnerIsA ? event.scoreB : event.scoreA;
-    largestWinnerDeficit = Math.max(largestWinnerDeficit, loserPoints - winnerPoints);
     const leader = event.scoreA === event.scoreB ? 0 : event.scoreA > event.scoreB ? game.teamAId : game.teamBId;
     if (leader && previousLeader && leader !== previousLeader) leadChanges += 1;
     if (leader) previousLeader = leader;

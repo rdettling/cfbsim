@@ -216,7 +216,7 @@ const storyTemplates = (
 }));
 
 const regular = (group: string, requirements: readonly StoryTemplateRequirement[], variants: readonly Variant[]) =>
-  storyTemplates(group, ['regular_season', 'postseason_rivalry'], requirements, variants);
+  storyTemplates(group, ['regular_season'], requirements, variants);
 const title = (group: string, requirements: readonly StoryTemplateRequirement[], variants: readonly Variant[]) =>
   storyTemplates(group, ['national_championship', 'conference_championship'], requirements, variants);
 const national = (group: string, requirements: readonly StoryTemplateRequirement[], variants: readonly Variant[]) =>

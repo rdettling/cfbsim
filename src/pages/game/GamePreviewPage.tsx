@@ -4,7 +4,7 @@ import GameMatchupHeader from '../../components/game/GameMatchupHeader';
 import { LiveSimButton } from '../../components/layout/LiveSimButton';
 import { TeamInfoModal } from '../../components/team/TeamInfoModal';
 import { resolveHomeAway, resolveTeamSide } from '../../domain/utils/gameDisplay';
-import type { GamePageData } from '../../types/pages';
+import type { GamePreviewPageData } from '../../types/pages';
 import { RecentFormPanel } from './game-preview/RecentFormPanel';
 import { TeamStatComparison } from './game-preview/TeamStatComparison';
 import { TopStartersPanel } from './game-preview/TopStartersPanel';
@@ -15,7 +15,7 @@ import { PreviousMatchupsPanel } from './game-shared/PreviousMatchupsPanel';
 type PreviewMobileTab = 'matchup' | 'starters' | 'form';
 
 type GamePreviewPageProps = {
-  data: GamePageData;
+  data: GamePreviewPageData;
 };
 
 const MOBILE_TABS: Array<GameTab<PreviewMobileTab>> = [

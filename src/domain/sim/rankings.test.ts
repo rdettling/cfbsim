@@ -260,6 +260,8 @@ describe('weekly rankings', () => {
 
   it.each([
     { playoffTeams: 4 as const, week: BOWL_WEEK },
+    { playoffTeams: 24 as const, week: 15 },
+    { playoffTeams: 24 as const, week: 18 },
     { playoffTeams: 12 as const, week: BOWL_WEEK },
     { playoffTeams: 12 as const, week: BOWL_WEEK + 1 },
     { playoffTeams: 12 as const, week: BOWL_WEEK + 2 },
@@ -286,6 +288,8 @@ describe('weekly rankings', () => {
     { playoffTeams: 2 as const, week: 16 },
     { playoffTeams: 4 as const, week: 17 },
     { playoffTeams: 12 as const, week: 19 },
+    { playoffTeams: 24 as const, week: 14 },
+    { playoffTeams: 24 as const, week: 19 },
   ])(
     'updates the $playoffTeams-team rankings in non-frozen Week $week',
     ({ playoffTeams, week }) => {

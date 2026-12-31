@@ -304,7 +304,7 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
   const isSimulationComplete = phase === 'complete' || Boolean(simulation?.possession.game.winner);
   const winProbability = gameData && pregameWinProbabilityA !== null
     ? buildWinProbabilityTimeline(
-        gameData,
+        { teamAId: gameData.teamA.id, scoreA: gameData.scoreA, scoreB: gameData.scoreB },
         drives,
         pregameWinProbabilityA,
         simulation ? currentWinProbabilitySnap(simulation) : null,

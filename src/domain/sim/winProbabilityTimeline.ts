@@ -1,11 +1,11 @@
-import type { Drive, GameData } from '../../types/game';
-import type { WinProbabilityClock, WinProbabilitySnap } from '../../types/sim';
-import { SECONDS_PER_QUARTER } from './clock';
-import { estimateWinProbability, winProbabilityClockForPlay } from './winProbability';
+import type { PlayRecord } from '../../types/db';
+import type { PlayClock, WinProbabilitySnap } from '../../types/sim';
+import { getPlayStartClock, SECONDS_PER_QUARTER } from './clock';
+import { estimateWinProbability } from './winProbability';
 import coefficients from './winProbabilityCoefficients.json';
 
 export type WinProbabilityPoint = {
-  clock: WinProbabilityClock;
+  clock: PlayClock;
   probabilityA: number;
   scoreA: number;
   scoreB: number;
@@ -13,12 +13,22 @@ export type WinProbabilityPoint = {
   playText: string | null;
 };
 
+type TimelinePlay = Pick<
+  PlayRecord,
+  'timing' | 'scoreA' | 'scoreB' | 'startingFP' | 'down' | 'yardsLeft' | 'header' | 'text'
+>;
+
+type TimelineDrive = {
+  offenseId: number;
+  plays: readonly TimelinePlay[];
+};
+
 const kickoffClock = { period: 'regulation', quarter: 1, secondsLeft: SECONDS_PER_QUARTER } as const;
 const endOfRegulation = { period: 'regulation', quarter: 4, secondsLeft: 0 } as const;
 
 export const buildWinProbabilityTimeline = (
-  game: Pick<GameData, 'teamA' | 'scoreA' | 'scoreB'>,
-  drives: Drive[],
+  game: { teamAId: number; scoreA: number; scoreB: number },
+  drives: readonly TimelineDrive[],
   prior: number,
   current: WinProbabilitySnap | null,
   complete: boolean,
@@ -31,7 +41,7 @@ export const buildWinProbabilityTimeline = (
     playHeader: null,
     playText: null,
   }];
-  let previousPlay: Drive['plays'][number] | null = null;
+  let previousPlay: TimelinePlay | null = null;
   const addPoint = (state: WinProbabilitySnap) => {
     points.push({
       clock: state.clock,
@@ -44,12 +54,12 @@ export const buildWinProbabilityTimeline = (
   };
 
   for (const drive of drives) {
-    const possession = drive.offense === game.teamA.name ? 'A' : 'B';
+    const possession = drive.offenseId === game.teamAId ? 'A' : 'B';
     for (const play of drive.plays) {
       if (previousPlay) {
         addPoint({
           phase: play.timing.kind === 'try' ? 'try' : 'scrimmage',
-          clock: winProbabilityClockForPlay(play.timing),
+          clock: getPlayStartClock(play.timing),
           scoreA: play.scoreA,
           scoreB: play.scoreB,
           possession,

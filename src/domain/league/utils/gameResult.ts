@@ -103,6 +103,8 @@ export const buildPreviousMatchups = ({
   return { rows, series };
 };
 
+type ResultPlayer = Pick<PlayerRecord, 'id' | 'first' | 'last' | 'pos' | 'teamId'>;
+
 type LeaderEntry = {
   playerId: number;
   name: string;
@@ -114,7 +116,7 @@ type LeaderEntry = {
 const toLeaderEntry = (
   log: GameLogRecord,
   statLine: string,
-  playersById: Map<number, PlayerRecord>,
+  playersById: Map<number, ResultPlayer>,
   teamsById: Map<number, Team>
 ): LeaderEntry | null => {
   const player = playersById.get(log.playerId);
@@ -219,7 +221,7 @@ const buildTeamBoxScore = (
   teamId: number,
   logs: GameLogRecord[],
   playersByTeam: Map<number, Set<number>>,
-  playersById: Map<number, PlayerRecord>,
+  playersById: Map<number, ResultPlayer>,
   teamsById: Map<number, Team>
 ) => {
   const teamPlayerIds = playersByTeam.get(teamId) ?? new Set<number>();
@@ -310,7 +312,7 @@ export const buildGameResultSummary = (
   },
   plays: PlayRecord[],
   logs: GameLogRecord[],
-  players: PlayerRecord[],
+  players: ResultPlayer[],
   teamsById: Map<number, Team>
 ) => {
   const playersById = new Map(players.map(player => [player.id, player]));

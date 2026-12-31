@@ -29,7 +29,7 @@ export const WelcomeHome = () => (
         <Button component={RouterLink} to={ROUTES.NEW_LEAGUE} variant="contained" size="large" endIcon={<ArrowForwardIcon />}>
           Create a dynasty
         </Button>
-        <Button component={RouterLink} to={ROUTES.ABOUT}>Read the first-season guide</Button>
+        <Button component={RouterLink} to={ROUTES.HOW_TO_PLAY}>Read the first-season guide</Button>
       </Stack>
       <Typography variant="caption" color="text.secondary">Your dynasty is saved in this browser.</Typography>
     </Stack>

@@ -1,13 +1,13 @@
 import { Stack, Typography } from '@mui/material';
 import { TeamLink } from '../../components/team/TeamLink';
 import { TeamLogo } from '../../components/team/TeamLogo';
-import type { BiggestUpsetTeam } from '../../domain/league/loaders/biggestUpsets';
+import type { SuperlativeTeam } from '../../domain/league/loaders/superlatives';
 
-export const UpsetTeamIdentity = ({
+export const SuperlativeTeamIdentity = ({
   team,
   onTeamClick,
 }: {
-  team: BiggestUpsetTeam;
+  team: SuperlativeTeam;
   onTeamClick: (name: string) => void;
 }) => (
   <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>

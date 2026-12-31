@@ -6,11 +6,24 @@ import type {
   PlayTiming,
   RegulationClockEvent,
 } from '../../types/db';
-import type { ClockState, SimGame } from '../../types/sim';
+import type { ClockState, PlayClock, SimGame } from '../../types/sim';
 import { createSeededRandom } from '../utils/random';
 import { SIM_TUNING } from './config';
 
 export const SECONDS_PER_QUARTER = 15 * 60;
+
+export const getPlayStartClock = (timing: PlayTiming): PlayClock => {
+  switch (timing.kind) {
+    case 'regulation':
+      return { period: 'regulation', quarter: timing.start.quarter, secondsLeft: timing.start.secondsLeft };
+    case 'overtime':
+      return { period: 'overtime', round: timing.period };
+    case 'try':
+      return timing.context === 'regulation'
+        ? { period: 'regulation', quarter: timing.quarter, secondsLeft: timing.secondsLeft }
+        : { period: 'overtime', round: timing.period };
+  }
+};
 
 export type OffenseTimeoutRequest =
   | { side: 'offense'; timing: 'immediate' }

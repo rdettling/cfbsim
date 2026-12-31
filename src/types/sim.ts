@@ -52,13 +52,13 @@ export type ClockState = {
   clockRunning: boolean;
 };
 
-export type WinProbabilityClock =
+export type PlayClock =
   | { period: 'regulation'; quarter: number; secondsLeft: number }
   | { period: 'overtime'; round: number };
 
 export type WinProbabilitySnap = {
   phase: 'scrimmage' | 'try';
-  clock: WinProbabilityClock;
+  clock: PlayClock;
   scoreA: number;
   scoreB: number;
   possession: 'A' | 'B';

@@ -133,7 +133,7 @@ const probabilityTimeline = (session: GameSimSession) => {
   const { context, simulation } = session;
   const { game } = simulation.possession;
   return buildWinProbabilityTimeline(
-    game,
+    { teamAId: game.teamA.id, scoreA: game.scoreA, scoreB: game.scoreB },
     buildDriveResponse([...session.driveRecords], session.playRecords, context.teamsById),
     context.record.winProbA,
     currentWinProbabilitySnap(simulation),

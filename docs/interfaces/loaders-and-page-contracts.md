@@ -43,6 +43,28 @@ Interactive Recruiting requires an active or signing-day-ready same-year
 aggregate. Recruiting Summary and Roster Cuts require a finalized same-year
 aggregate when their stage is active.
 
+## Game Page
+
+`loadGame` returns a preview for an unplayed game and a result for a completed
+game. Previews derive team statistics from earlier completed games in that
+season. Results load play-by-play and box-score data for the selected game.
+Both views include previous meetings between the two programs.
+
+## Superlatives
+
+`loadSuperlatives` uses completed current-year games. Biggest Upsets
+lists wins by the winner's stored pregame probability, lowest first.
+Craziest Games uses the same play-derived win probabilities as Game Results.
+Biggest Comebacks uses the same saved play scores as League News. The offseason
+prunes play-by-play, so the loader gates both play-based rankings outside
+the season and Season Summary.
+
+Craziest Games sums squared probability changes of at least five percentage
+points. The final change contributes when the last play takes the winning
+lead. Biggest Comebacks ranks wins by the largest point deficit erased and
+reports the score and clock the last time the winner faced that deficit.
+Later points in the game break equal deficits, with overtime after regulation.
+
 ## Roster-Dependent Readers
 
 Readers that project player data use `loadLeaguePlayersSnapshot()` and consume

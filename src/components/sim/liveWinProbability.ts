@@ -1,4 +1,4 @@
-import { winProbabilityClockForPlay } from '../../domain/sim/winProbability';
+import { getPlayStartClock } from '../../domain/sim/clock';
 import type { GameSimulation, WinProbabilitySnap } from '../../types/sim';
 
 export const currentWinProbabilitySnap = ({ driveState, possession }: GameSimulation): WinProbabilitySnap => {
@@ -6,7 +6,7 @@ export const currentWinProbabilitySnap = ({ driveState, possession }: GameSimula
   const { phase, tryTiming, fieldPosition, down, yardsLeft } = driveState;
   return {
     clock: tryTiming
-      ? winProbabilityClockForPlay(tryTiming)
+      ? getPlayStartClock(tryTiming)
       : overtimePossession !== null
         ? { period: 'overtime', round: game.overtime }
         : { period: 'regulation', quarter: game.quarter, secondsLeft: game.clockSecondsLeft },

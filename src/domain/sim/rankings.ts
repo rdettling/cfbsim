@@ -1,6 +1,6 @@
 import type { Info, PlayoffTeamCount, Team } from '../../types/domain';
 import type { GameRecord } from '../../types/db';
-import { BOWL_WEEK } from '../league/postseason';
+import { getLastWeekByPlayoffTeams, getPlayoffSelectionWeek } from '../league/postseason';
 import {
   comparePollOrder,
   getEvidenceScore,
@@ -8,12 +8,6 @@ import {
   getTeamScore,
   getWeeklyPollScore,
 } from './rankingScores';
-
-const getRankingFreezeWeeks = (playoffTeams: PlayoffTeamCount) => {
-  if (playoffTeams === 24) return [BOWL_WEEK - 1, BOWL_WEEK, BOWL_WEEK + 1, BOWL_WEEK + 2, BOWL_WEEK + 3];
-  if (playoffTeams === 12) return [BOWL_WEEK, BOWL_WEEK + 1, BOWL_WEEK + 2];
-  return playoffTeams === 4 ? [BOWL_WEEK] : [];
-};
 
 const performanceFor = (
   performanceIndexes: ReadonlyMap<number, number>,
@@ -77,8 +71,10 @@ export const updateRankings = (
   playoffTeams: PlayoffTeamCount,
   performanceIndexes: ReadonlyMap<number, number>,
 ) => {
-  const skipWeeks = getRankingFreezeWeeks(playoffTeams);
-  if (skipWeeks.includes(info.currentWeek)) {
+  if (
+    info.currentWeek > getPlayoffSelectionWeek(playoffTeams) &&
+    info.currentWeek < getLastWeekByPlayoffTeams(playoffTeams)
+  ) {
     return [];
   }
 

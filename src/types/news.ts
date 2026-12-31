@@ -1,7 +1,6 @@
 export const GAME_TYPES = [
   'regular_season',
   'conference_championship',
-  'postseason_rivalry',
   'bowl',
   'playoff_first_round',
   'playoff_second_round',

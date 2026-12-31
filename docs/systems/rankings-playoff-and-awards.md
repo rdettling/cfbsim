@@ -190,7 +190,9 @@ flowchart TD
 - Final conference standings freeze after the regular season and Week 14 poll
   are complete. In the 24-team format the first-place team is champion. Other
   formats schedule a championship between the frozen top two teams.
-- Awards only include completed regular-season and conference-championship games from the current year.
+- Awards only include completed regular-season and conference-championship
+  games from the current year. Final awards use the rankings frozen at playoff
+  selection.
 - Final postseason ranking pass preserves model scores while ensuring
   champion/runner-up placement.
 

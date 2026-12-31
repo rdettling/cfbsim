@@ -13,7 +13,12 @@ type LiveMatchupState = {
   timeoutsRemainingB: number;
 };
 
-export const buildSimMatchup = (game: GameData, live?: LiveMatchupState): SimMatchup => {
+type MatchupGame = Pick<
+  GameData,
+  'teamA' | 'teamB' | 'homeTeamId' | 'awayTeamId' | 'neutralSite' | 'scoreA' | 'scoreB'
+>;
+
+export const buildSimMatchup = (game: MatchupGame, live?: LiveMatchupState): SimMatchup => {
   const { home, away, neutral } = resolveHomeAway(game);
   const awayIsTeamA = away.id === game.teamA.id;
   const timeoutsRemainingA = live?.timeoutsRemainingA ?? 0;

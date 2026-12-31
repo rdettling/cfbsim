@@ -211,6 +211,33 @@ export const prepareInteractiveLiveGame = async (gameId: number): Promise<Prepar
   };
 };
 
+const buildCompletedGame = (
+  record: GameRecord,
+  simulation: SimGame,
+  drives: DriveRecord[],
+  plays: PlayRecord[],
+  starters: StartersCache,
+) => ({
+  game: {
+    ...record,
+    scoreA: simulation.scoreA,
+    scoreB: simulation.scoreB,
+    winnerId: simulation.winner?.id ?? null,
+    resultA: simulation.resultA,
+    resultB: simulation.resultB,
+    overtime: simulation.overtime,
+    quarter: simulation.quarter,
+    clockSecondsLeft: simulation.clockSecondsLeft,
+  } satisfies GameRecord,
+  detail: buildGameDetail(
+    record.id,
+    record.year,
+    drives,
+    plays,
+    createGameLogsFromPlays(simulation, plays, starters),
+  ),
+});
+
 export const finalizeGameSimulation = async (params: {
   league: LeagueState;
   record: GameRecord;
@@ -234,22 +261,12 @@ export const finalizeGameSimulation = async (params: {
     preRecordB,
   } = params;
 
-  const logs = createGameLogsFromPlays(simGame, playRecords, starters);
+  const { game: updatedRecord, detail } = buildCompletedGame(
+    record, simGame, driveRecords, playRecords, starters,
+  );
+  const oddsContext = await loadOddsContext();
+  updateTeamRecords([simGame], league.teams, oddsContext);
 
-  updateTeamRecords([simGame], league.teams, await loadOddsContext());
-
-  const updatedRecord: GameRecord = {
-    ...record,
-    scoreA: simGame.scoreA,
-    scoreB: simGame.scoreB,
-    winnerId: simGame.winner?.id ?? null,
-    resultA: simGame.resultA,
-    resultB: simGame.resultB,
-    overtime: simGame.overtime,
-    quarter: simGame.quarter,
-    clockSecondsLeft: simGame.clockSecondsLeft,
-  };
-  const detail = buildGameDetail(record.id, record.year, driveRecords, playRecords, logs);
   const teamsById = new Map(league.teams.map(team => [team.id, team]));
   const allGames = await getAllGames();
   const games = allGames.map(game => game.id === updatedRecord.id ? updatedRecord : game);
@@ -273,7 +290,7 @@ export const finalizeGameSimulation = async (params: {
     details: [detail],
     newsItems: rankings.story ? [story, rankings.story] : [story],
   });
-  await handleSpecialWeeks(league, await loadOddsContext());
+  await handleSpecialWeeks(league, oddsContext);
 
   league.teams.forEach(team => (team.record = formatRecord(team)));
   await saveLeague(league);
@@ -300,7 +317,6 @@ export const advanceWeeks = async (destWeek: number) => {
   const starters = await buildStartersCache(league.teams);
   const playersById = await loadPlayersMap(league.teams);
 
-  const detailsToSave: GameDetailRecord[] = [];
   const seasonDetails = await getGameDetailsByYear(league.info.currentYear);
   const oddsContext = await loadOddsContext();
 
@@ -325,43 +341,29 @@ export const advanceWeeks = async (destWeek: number) => {
         );
       }
     });
-    const unplayed = weekGames.filter(game => !game.winnerId);
-    const simGames: SimGame[] = [];
-
-    unplayed.forEach(gameRecord => {
-      const simGameObj = hydrateGame(gameRecord, teamsById);
-      const simDrives = simGame(simGameObj, starters);
-      simGames.push(simGameObj);
-
-      const driveRecords = simDrives.map(drive => drive.record);
-      const playRecords = simDrives.flatMap(drive => drive.plays);
-      const logs = createGameLogsFromPlays(simGameObj, playRecords, starters);
-
-      const detail = buildGameDetail(
-        gameRecord.id,
-        gameRecord.year,
-        driveRecords,
-        playRecords,
-        logs,
-      );
-      detailsToSave.push(detail);
-      seasonDetails.push(detail);
-      gameRecord.scoreA = simGameObj.scoreA;
-      gameRecord.scoreB = simGameObj.scoreB;
-      gameRecord.winnerId = simGameObj.winner?.id ?? null;
-      gameRecord.resultA = simGameObj.resultA;
-      gameRecord.resultB = simGameObj.resultB;
-      gameRecord.overtime = simGameObj.overtime;
-      gameRecord.quarter = simGameObj.quarter;
-      gameRecord.clockSecondsLeft = simGameObj.clockSecondsLeft;
+    const completed = weekGames.filter(game => game.winnerId === null).map(record => {
+      const simulation = hydrateGame(record, teamsById);
+      const drives = simGame(simulation, starters);
+      return {
+        simulation,
+        ...buildCompletedGame(
+          record,
+          simulation,
+          drives.map(drive => drive.record),
+          drives.flatMap(drive => drive.plays),
+          starters,
+        ),
+      };
     });
 
-    if (simGames.length) {
-      updateTeamRecords(simGames, league.teams, oddsContext);
+    if (completed.length) {
+      updateTeamRecords(completed.map(({ simulation }) => simulation), league.teams, oddsContext);
     }
 
+    const weekDetails = completed.map(({ detail }) => detail);
+    seasonDetails.push(...weekDetails);
     const futureGames = await getAllGames();
-    const updatedById = new Map(unplayed.map(game => [game.id, game]));
+    const updatedById = new Map(completed.map(({ game }) => [game.id, game]));
     futureGames.forEach(game => {
       const updated = updatedById.get(game.id);
       if (updated) Object.assign(game, updated);
@@ -373,23 +375,15 @@ export const advanceWeeks = async (destWeek: number) => {
       teamsById,
     );
 
-    if (simGames.length || rankings.completed) {
-      const weekGameIds = new Set(unplayed.map(game => game.id));
-      const weekDetails = detailsToSave.filter(detail =>
-        weekGameIds.has(detail.gameId),
-      );
-      const detailsByGameId = new Map(weekDetails.map(detail => [detail.gameId, detail]));
-      const newsItems: NewsItem[] = unplayed.map(game => {
-        const detail = detailsByGameId.get(game.id);
-        if (!detail) throw new Error(`Completed game ${game.id} has no detail record.`);
-        return generateGameNews(extractGameStoryFacts({
+    if (completed.length || rankings.completed) {
+      const newsItems: NewsItem[] = completed.map(({ game, detail }) =>
+        generateGameNews(extractGameStoryFacts({
           game,
           detail,
           teamsById,
           playersById,
           games: futureGames,
-        })).item;
-      });
+        })).item);
       if (rankings.story) newsItems.push(rankings.story);
       await commitSimulationBatch({
         league,

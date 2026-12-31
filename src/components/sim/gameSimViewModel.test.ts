@@ -29,6 +29,7 @@ const buildGame = (overrides: Partial<SimGame> = {}) => ({
 
 const recordedDrive: Drive = {
   driveNum: 0,
+  offenseId: teamA.id,
   offense: teamA.name,
   defense: teamB.name,
   startingFP: 25,

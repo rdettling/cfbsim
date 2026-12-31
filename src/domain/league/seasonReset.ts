@@ -14,7 +14,6 @@ import type { RandomSource } from '../utils/random';
 import {
   initializeRivalryHostSeeds,
   resolveRivalries,
-  withoutPostselectionRivalry,
   resolveRivalrySite,
   type RivalriesData,
 } from '../rivalryScheduling';
@@ -96,7 +95,7 @@ export const initializeNonConScheduling = async (
   );
   const rivalryResolution = resolveRivalries({
     teams: league.teams,
-    rivalries: withoutPostselectionRivalry(rivalries, league.seasonSettings.playoff.teams),
+    rivalries,
     existingGames: [],
     year: league.info.currentYear,
   });

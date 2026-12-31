@@ -597,13 +597,20 @@ describe('buildAwards', () => {
     expect(teamRankPercentile(1, 1)).toBe(100);
   });
 
-  it('freezes final awards to the post-conference-championship ranking snapshot', () => {
+  it.each([
+    { format: 12, frozenAfterWeek: 15 },
+    { format: 24, frozenAfterWeek: 14 },
+  ] as const)('uses the playoff selection rankings for final $format-team awards', ({ format, frozenAfterWeek }) => {
     const finalLeague = buildTestLeague('summary', {
       teams: teams.map((team, index) => ({ ...team, ranking: teams.length - index })),
+      seasonSettings: {
+        conferencePolicy: 'historical',
+        playoff: { teams: format, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
+      },
     });
     finalLeague.resumeSnapshot = {
       year: finalLeague.info.currentYear,
-      frozenAfterWeek: 15,
+      frozenAfterWeek,
       playoff: finalLeague.seasonSettings.playoff,
       teams: teams.map(team => ({
         teamId: team.id,
@@ -642,8 +649,8 @@ describe('buildAwards', () => {
     expect(after).toEqual(before);
   });
 
-  it('rejects final awards without the frozen post-conference-championship rankings', () => {
+  it('rejects final awards without the frozen playoff selection rankings', () => {
     expect(() => buildAwards(buildTestLeague('summary', { teams, resumeSnapshot: null }), [], [], []))
-      .toThrow('Final awards require post-conference-championship rankings');
+      .toThrow('Final awards require rankings frozen at playoff selection');
   });
 });

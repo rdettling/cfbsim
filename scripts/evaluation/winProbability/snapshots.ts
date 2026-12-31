@@ -1,7 +1,5 @@
-import { SECONDS_PER_QUARTER } from '../../../src/domain/sim/clock';
+import { getPlayStartClock, SECONDS_PER_QUARTER } from '../../../src/domain/sim/clock';
 import type { GameDetailRecord, GameRecord } from '../../../src/types/db';
-
-import { winProbabilityClockForPlay } from '../../../src/domain/sim/winProbability';
 
 export const buildWinProbabilityGame = (game: GameRecord, detail: GameDetailRecord) => {
   const { id, year, teamAId, teamBId, winProbA, scoreA, scoreB, winnerId, overtime } = game;
@@ -19,7 +17,7 @@ export const buildWinProbabilityGame = (game: GameRecord, detail: GameDetailReco
     const possession = drive.offenseId === teamAId ? 'A' as const : 'B' as const;
     return drive.plays.map(play => ({
       phase: play.timing.kind === 'try' ? 'try' as const : 'scrimmage' as const,
-      clock: winProbabilityClockForPlay(play.timing),
+      clock: getPlayStartClock(play.timing),
       scoreA: play.scoreA,
       scoreB: play.scoreB,
       possession,

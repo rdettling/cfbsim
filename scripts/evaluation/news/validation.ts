@@ -298,7 +298,7 @@ export const buildNewsAuditViolations = (entries: NewsAuditEntry[]) => {
   const scenarioGameTypes = new Set(scenarios.map(entry => entry.trace.facts.gameType));
   const missingGameTypes = GAME_TYPES.filter(type =>
     !simulatedGameTypes.has(type) &&
-    !((type === 'playoff_second_round' || type === 'postseason_rivalry') && scenarioGameTypes.has(type)),
+    !(type === 'playoff_second_round' && scenarioGameTypes.has(type)),
   );
   if (missingGameTypes.length) violations.push(notice('missing_game_type_coverage', `Corpus is missing game types: ${missingGameTypes.join(', ')}.`));
   const coveredScenarioAngles = new Set(scenarios.map(entry => entry.item.primaryAngle));

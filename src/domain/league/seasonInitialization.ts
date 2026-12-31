@@ -8,7 +8,6 @@ import { buildOddsFields, loadOddsContext } from '../odds';
 import {
   buildAcceptedRivalryGames,
   resolveRivalries,
-  withoutPostselectionRivalry,
   withoutDeclinedRivalries,
 } from '../rivalryScheduling';
 import { buildFullScheduleFromExisting } from '../schedule/planner';
@@ -121,7 +120,7 @@ export const planLeagueSchedule = async (
   const rivalryResolution = resolveRivalries({
     teams: league.teams,
     rivalries: withoutDeclinedRivalries(
-      withoutPostselectionRivalry(await getRivalriesData(), league.seasonSettings.playoff.teams),
+      await getRivalriesData(),
       league.declinedRivalries,
     ),
     existingGames,
@@ -134,7 +133,7 @@ export const planLeagueSchedule = async (
     {
       year: league.info.currentYear,
       seed,
-      requireComplete: league.seasonSettings.conferencePolicy === 'current',
+      requireComplete: league.seasonSettings.conferencePolicy === 'current' || league.seasonSettings.playoff.teams === 24,
       ...getCfpScheduleOptions(league),
       requiredGames: buildAcceptedRivalryGames(
         rivalryResolution,

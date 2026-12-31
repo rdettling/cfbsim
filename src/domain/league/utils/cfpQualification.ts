@@ -37,12 +37,7 @@ export const countsTowardCfpSchedule = (team: Team, opponent: Team, year: number
     opponent.conference === 'Independent';
 };
 
-export const isArmyNavy = (teamA: Team, teamB: Team) =>
-  (teamA.name === 'Army' && teamB.name === 'Navy') ||
-  (teamA.name === 'Navy' && teamB.name === 'Army');
-
 export const getCfpScheduleOptions = ({ info, seasonSettings }: Pick<LeagueState, 'info' | 'seasonSettings'>) => ({
   qualifyingSchedule: seasonSettings.playoff.selection.type === 'official-cfp',
-  reserveArmyNavy: seasonSettings.playoff.teams === 24,
   clemsonEightGames: info.currentYear === 2027 && seasonSettings.conferencePolicy === 'historical',
 });

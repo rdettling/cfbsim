@@ -467,17 +467,39 @@ describe('startNewLeague', () => {
     const db = await getDb();
     const league = (await db.get('league', 'current'))!.value;
     assertCurrentLeagueState(league);
-    expect(league.info).toMatchObject({ currentYear: 2027, lastWeek: 20 });
+    expect(league.info).toMatchObject({ currentYear: 2027, lastWeek: 19 });
+    expect(league.teams.find(team => team.name === 'James Madison')?.conference).toBe('American');
     expect(league.seasonSettings).toMatchObject({ playoff: { teams: 24, selection: { type: 'official-cfp' }, seeding: { type: 'straight' } } });
-    expect((await db.getAll('games')).some(game => game.rivalryKey === 'Army::Navy')).toBe(false);
+    const army = league.teams.find(team => team.name === 'Army')!;
+    const navy = league.teams.find(team => team.name === 'Navy')!;
+    const games = await db.getAll('games');
+    expect(games.filter(game => game.rivalryKey === 'Army::Navy')).toEqual([
+      expect.objectContaining({
+        teamAId: army.id, teamBId: navy.id, gameType: 'regular_season',
+        weekPlayed: 14, neutralSite: true,
+      }),
+    ]);
 
-    const prior = structuredClone(league);
-    prior.info.currentYear = 2026;
-    prior.info.startYear = 2026;
-    prior.seasonSettings.playoff = { teams: 12, selection: { type: 'at-large' }, seeding: { type: 'straight' } };
-    prior.nextSeason.postseasonPolicy = 'historical';
+    await initializeSeason(2027);
+    const schedule = await db.getAll('games');
+    for (const team of [army, navy]) {
+      const teamGames = schedule.filter(game => game.teamAId === team.id || game.teamBId === team.id);
+      expect(teamGames).toHaveLength(12);
+      expect(new Set(teamGames.map(game => game.weekPlayed)).size).toBe(12);
+    }
+
+    await startNewLeague({
+      teamName: 'Clemson',
+      year: '2026',
+      conferenceSetup: { mode: 'historical' },
+      playoff: { teams: 12, selection: { type: 'at-large' }, seeding: { type: 'straight' } },
+    });
+    const prior = (await db.get('league', 'current'))!.value;
+    assertCurrentLeagueState(prior);
+    expect(prior.teams.find(team => team.name === 'James Madison')?.conference).toBe('Sun Belt');
     await applyRealignmentAndPlayoff(prior);
-    expect(prior.info).toMatchObject({ currentYear: 2027, lastWeek: 20 });
+    expect(prior.info).toMatchObject({ currentYear: 2027, lastWeek: 19 });
+    expect(prior.teams.find(team => team.name === 'James Madison')?.conference).toBe('American');
     expect(prior.seasonSettings).toMatchObject({ playoff: { teams: 24, selection: { type: 'official-cfp' }, seeding: { type: 'straight' } } });
 
     const customPlayoff = {
