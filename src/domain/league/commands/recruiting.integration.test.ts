@@ -23,7 +23,7 @@ import {
   updateRecruitingBoard,
 } from './recruiting';
 import { RECRUITING } from '../../recruiting/config';
-import { calculateInterestGain } from '../../recruiting/rules';
+import { calculateInterestGain, getMaxProspectAllocation } from '../../recruiting/rules';
 
 const STORES = [
   'baseData',
@@ -312,7 +312,8 @@ describe('persistent recruiting commands', () => {
         .filter(entry => entry.teamId === 2)
         .map(entry => entry.lifetimePoints),
     );
-    expect(Math.max(...aiLifetimePoints)).toBeLessThanOrEqual(26);
+    const aiBudget = advanced.teams.find(team => team.teamId === 2)!.pointBudget;
+    expect(Math.max(...aiLifetimePoints)).toBeLessThanOrEqual(getMaxProspectAllocation(aiBudget));
     expect(Math.max(...aiLifetimePoints)).toBeGreaterThan(0);
   });
 
@@ -458,6 +459,45 @@ describe('persistent recruiting commands', () => {
       }),
     ).rejects.toBeDefined();
     expect(await snapshot()).toEqual(beforeStale);
+  }, 30_000);
+
+  it.each([0, 20])('matches weekly play and Results with a %i-point opening bid', async points => {
+    const run = async (skipToResults: boolean) => {
+      await seedProgression();
+      await addAiTeam();
+      await initializeRecruiting({ expectedStage: 'progression', expectedYear: 2025, seed: 831 });
+      const guard = async () => {
+        const state = (await loadRecruitingState())!;
+        return {
+          expectedStage: 'recruiting' as const,
+          expectedYear: state.year,
+          expectedRound: state.round,
+          expectedVersion: state.version,
+        };
+      };
+      const state = (await loadRecruitingState())!;
+      const target = state.prospects[state.prospects.length - 1];
+      await updateRecruitingBoard({ ...await guard(), prospectIds: [target.id] });
+      const allocations = { [target.id]: points };
+
+      if (skipToResults) {
+        await completeRecruitingWithAi({ ...await guard(), allocations });
+      } else {
+        await advanceRecruitingRound({ ...await guard(), allocations });
+        for (let round = 2; round <= 6; round++) {
+          await advanceRecruitingRound({ ...await guard(), allocations: {} });
+        }
+        await finalizeRecruiting({ ...await guard(), expectedRound: 6 });
+      }
+
+      const db = await getDb();
+      const { version: _version, ...recruiting } = (await loadRecruitingState())!;
+      return { recruiting, players: await db.getAll('players'), origins: await db.getAll('playerOrigins') };
+    };
+
+    const weekly = await run(false);
+    await resetDatabase();
+    expect(await run(true)).toEqual(weekly);
   }, 30_000);
 
   it('can hand the final active week and Signing Day to AI', async () => {

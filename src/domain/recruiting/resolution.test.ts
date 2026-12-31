@@ -7,7 +7,7 @@ import {
   resolveRecruitingRound,
   resolveSigningDay,
 } from './resolution';
-import { RecruitingRuleViolationError } from './rules';
+import { getFirstCommitmentWeek, RecruitingRuleViolationError } from './rules';
 import {
   createTeamRecruitingStates,
   updateRecruitingBoard,
@@ -39,8 +39,8 @@ const makeState = (): RecruitingSimulationState => ({
   status: 'active',
   seed: 10,
   prospects: [
-    buildRecruitingProspect(),
-    buildRecruitingProspect({ id: 2, nationalRank: 2 }),
+    buildRecruitingProspect({ stars: 3 }),
+    buildRecruitingProspect({ id: 2, nationalRank: 2, stars: 3 }),
   ],
   teams: createTeamRecruitingStates(teams, context),
 });
@@ -58,6 +58,26 @@ const violationCodes = (action: () => unknown) => {
 };
 
 describe('recruiting round resolution', () => {
+  it.each([4, 5])('keeps a %i-star recruit open longer for a lone offer', stars => {
+    const source = makeState();
+    source.prospects[0].stars = stars;
+    const { state } = updateRecruitingBoard(source, 1, [1], context);
+    Object.assign(state.prospects[0].interest[0], { initial: 68, lifetimePoints: 20 });
+    const contested = updateRecruitingBoard(state, 2, [1], context).state;
+    Object.assign(contested.prospects[0].interest[1], { initial: 54, lifetimePoints: 20 });
+
+    const contestedWeek = getFirstCommitmentWeek(stars, true);
+    expect(contestedWeek).toBeGreaterThan(1);
+    expect(resolveRecruitingRound(contested, {}, context).commitments).toEqual([]);
+    contested.round = contestedWeek;
+    expect(resolveRecruitingRound(contested, {}, context).commitments).toHaveLength(1);
+
+    state.round = contested.round;
+    expect(resolveRecruitingRound(state, {}, context).commitments).toEqual([]);
+    state.round = getFirstCommitmentWeek(stars, false);
+    expect(resolveRecruitingRound(state, {}, context).commitments).toHaveLength(1);
+  });
+
   it('commits at the exact threshold and lead boundaries but not below them', () => {
     let boundary = updateRecruitingBoard(
       updateRecruitingBoard(makeState(), 1, [1], context).state,
@@ -152,6 +172,17 @@ describe('recruiting round resolution', () => {
 });
 
 describe('signing day resolution', () => {
+  it('signs the eligible leader below the early commitment threshold', () => {
+    const { state } = updateRecruitingBoard(makeState(), 1, [1], context);
+    const interest = state.prospects[0].interest.find(entry => entry.teamId === 1)!;
+    Object.assign(interest, { initial: 20, earned: 20, lifetimePoints: 20 });
+    state.round = 6;
+
+    expect(resolveRecruitingRound(state, {}, context).commitments).toEqual([]);
+    expect(resolveSigningDay({ ...state, status: 'ready_for_signing_day' }, context)
+      .commitments).toEqual([{ prospectId: 1, teamId: 1, round: 'signing_day' }]);
+  });
+
   it('requires the ready status, finalizes once, and preserves withdrawn interest', () => {
     let state = updateRecruitingBoard(makeState(), 1, [1], context).state;
     const entry = state.prospects[0].interest.find(item => item.teamId === 1)!;

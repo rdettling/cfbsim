@@ -220,7 +220,6 @@ export interface AiPublicInterest {
   teamId: number;
   totalInterest: number;
   lifetimePoints: number;
-  onBoard: boolean;
 }
 
 export interface AiPublicProspect {
@@ -233,7 +232,7 @@ export interface AiPublicProspect {
   interest: AiPublicInterest[];
 }
 
-export interface AiPositionNeed {
+export interface RecruitingPositionNeed {
   returning: number;
   committed: number;
   projected: number;
@@ -258,16 +257,18 @@ export interface AiRecruitingTeamSnapshot {
   remainingBaseSlots: number;
   remainingTargetSlots: number;
   remainingMaximumSlots: number;
-  positions: Record<string, AiPositionNeed>;
+  positions: Record<string, RecruitingPositionNeed>;
   prospectFits: AiTeamProspectFit[];
 }
 
-export interface AiRecruitingSnapshot {
+export interface AiRecruitingMarket {
   year: number;
-  round: RecruitingRound;
   remainingRounds: number;
   seed: number;
   prospects: AiPublicProspect[];
+}
+
+export interface AiRecruitingSnapshot extends AiRecruitingMarket {
   teams: AiRecruitingTeamSnapshot[];
 }
 
@@ -277,7 +278,6 @@ export interface AiRecruitingDecisionDiagnostics {
   meaningfulTargets: number;
   budgetAllocated: number;
   pursuitsAdmitted: number;
-  fundableOpeningsUnfilled: number;
 }
 
 export interface AiRecruitingDecision {

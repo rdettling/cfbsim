@@ -46,12 +46,13 @@ const candidate = (
   id: number,
   position: string,
   score: number,
+  stars = 3,
 ): AiRecruitingCandidate => ({
   prospect: {
     id,
     nationalRank: id,
     position,
-    stars: 3,
+    stars,
     preferenceWeights: {
       prestige: 25,
       proximity: 25,
@@ -66,49 +67,20 @@ const candidate = (
   lifetimePoints: 0,
   competitorInterest: 20,
   competitionViability: 100,
+  biddingRisk: 0,
   publicValue: score,
   tie: id / 100,
 });
 
 describe('AI pursuit admission', () => {
-  it('is exclusive, budget bounded, and input-order invariant', () => {
-    const shared = candidate(1, 'qb', 90);
-    const states = [
-      {
-        team: team(1),
-        candidates: [shared, candidate(2, 'wr', 80)],
-        active: [],
-        minimums: {},
-        maximumAdmissions: 2,
-      },
-      {
-        team: team(2),
-        candidates: [shared, candidate(3, 'wr', 70)],
-        active: [],
-        minimums: {},
-        maximumAdmissions: 2,
-      },
-    ];
-    const first = admitAiRecruitingPursuits(states);
-    const repeated = admitAiRecruitingPursuits(
-      [...states].reverse().map(state => ({
-        ...state,
-        candidates: [...state.candidates].reverse(),
-      })),
-    );
-    const ids = (result: typeof first) =>
-      [...result.admittedByTeam.entries()]
-        .sort(([left], [right]) => left - right)
-        .map(([teamId, admitted]) => [
-          teamId,
-          admitted.map(entry => entry.prospect.id),
-        ]);
-    expect(ids(repeated)).toEqual(ids(first));
-    expect(
-      ids(first)
-        .flatMap(([, admitted]) => admitted as number[])
-        .filter(id => id === 1),
-    ).toHaveLength(1);
+  it('fills only the team’s own fundable openings, independent of candidate order', () => {
+    const source = team(1, { pointBudget: 35 });
+    const featured = candidate(1, 'qb', 90);
+    const other = candidate(2, 'wr', 80);
+    const ids = (candidates: AiRecruitingCandidate[]) =>
+      admitAiRecruitingPursuits(source, candidates, [], {}, 2).map(entry => entry.prospect.id);
+    expect(ids([featured, other])).toEqual([1]);
+    expect(ids([other, featured])).toEqual([1]);
   });
 
   it('recomputes starter shortages and respects the cap', () => {
@@ -119,32 +91,16 @@ describe('AI pursuit admission', () => {
       projected: 1,
       starterShortage: 1,
     };
-    const result = admitAiRecruitingPursuits([
-      {
-        team: sourceTeam,
-        candidates: [
-          candidate(1, 'qb', 90),
-          candidate(2, 'qb', 85),
-          candidate(3, 'wr', 60),
-        ],
-        active: [],
-        minimums: {},
-        maximumAdmissions: 2,
-      },
-    ]);
-    expect(
-      result.admittedByTeam.get(1)?.map(entry => entry.prospect.id),
-    ).toEqual([1, 3]);
+    const result = admitAiRecruitingPursuits(sourceTeam, [
+      candidate(1, 'qb', 90),
+      candidate(2, 'qb', 85),
+      candidate(3, 'wr', 60),
+    ], [], {}, 2);
+    expect(result.map(entry => entry.prospect.id)).toEqual([1, 3]);
 
-    const capped = admitAiRecruitingPursuits([
-      {
-        team: team(1, { pointBudget: 30, perProspectCap: 15 }),
-        candidates: [candidate(1, 'qb', 90)],
-        active: [],
-        minimums: {},
-        maximumAdmissions: 2,
-      },
-    ]);
-    expect(capped.admittedByTeam.get(1)).toEqual([]);
+    const capped = admitAiRecruitingPursuits(
+      team(1, { pointBudget: 30, perProspectCap: 15 }), [candidate(1, 'qb', 90)], [], {}, 2,
+    );
+    expect(capped).toEqual([]);
   });
 });

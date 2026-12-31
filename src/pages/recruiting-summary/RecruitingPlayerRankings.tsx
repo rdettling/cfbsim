@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import { TeamLogo } from '../../components/team/TeamLogo';
 import { DataTable } from '../../components/ui/DataTable';
+import { StarRating } from '../../components/ui/StarRating';
 import type { RecruitingPlayerResult, RecruitingTeamResult } from '../../types/recruiting';
 
 interface RecruitingPlayerRankingsProps {
@@ -168,7 +169,7 @@ export const RecruitingPlayerRankings = ({
                   </ButtonBase>
                 </TableCell>
                 <TableCell>{player.position.toUpperCase()}</TableCell>
-                <TableCell align="right">{player.stars}★</TableCell>
+                <TableCell align="right"><StarRating value={player.stars} /></TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -210,9 +211,7 @@ export const RecruitingPlayerRankings = ({
                   </Typography>
                 </ButtonBase>
               </Box>
-              <Typography sx={{ fontWeight: 700, flexShrink: 0 }}>
-                {player.stars}★
-              </Typography>
+              <StarRating value={player.stars} />
             </Stack>
           ))}
         </Paper>

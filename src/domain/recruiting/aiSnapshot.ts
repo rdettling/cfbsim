@@ -1,55 +1,12 @@
 import type {
-  AiPositionNeed,
   AiRecruitingSnapshot,
   RecruitingSimulationState,
 } from '../../types/recruiting';
-import { ROSTER } from '../rosterConfig';
-import { canRosterAcceptCommitment } from './capacity';
-import { AI_RECRUITING } from './config';
+import { getRecruitingTeamNeeds } from './capacity';
+import { AI_RECRUITING, RECRUITING } from './config';
 import type { RecruitingContext } from './context';
 import { calculateTeamFit } from './fit';
 import { getMaxProspectAllocation, roundRecruitingValue } from './rules';
-
-const positionNeeds = (
-  teamId: number,
-  commitmentIds: number[],
-  state: RecruitingSimulationState,
-  context: RecruitingContext,
-) => {
-  const committedByPosition = new Map<string, number>();
-  const prospectsById = new Map(
-    state.prospects.map(prospect => [prospect.id, prospect]),
-  );
-  commitmentIds.forEach(id => {
-    const position = prospectsById.get(id)?.position;
-    if (position) {
-      committedByPosition.set(
-        position,
-        (committedByPosition.get(position) ?? 0) + 1,
-      );
-    }
-  });
-  const roster = context.rostersByTeamId.get(teamId);
-  return Object.fromEntries(
-    Object.entries(ROSTER).map(([position, config]) => {
-      const returning = roster?.positions.get(position)?.count ?? 0;
-      const committed = committedByPosition.get(position) ?? 0;
-      const projected = returning + committed;
-      return [
-        position,
-        {
-          returning,
-          committed,
-          projected,
-          starters: config.starters,
-          softTarget: config.total,
-          starterShortage: Math.max(0, config.starters - projected),
-          softDeficit: Math.max(0, config.total - projected),
-        } satisfies AiPositionNeed,
-      ];
-    }),
-  );
-};
 
 export type AiRecruitingFitLookup = Map<number, Map<number, number>>;
 
@@ -88,14 +45,6 @@ export const buildAiRecruitingSnapshot = (
   const sourceProspectsById = new Map(
     state.prospects.map(prospect => [prospect.id, prospect]),
   );
-  const boardTeamsByProspect = new Map<number, Set<number>>();
-  state.teams.forEach(team => {
-    team.board.forEach(prospectId => {
-      const teams = boardTeamsByProspect.get(prospectId) ?? new Set<number>();
-      teams.add(team.teamId);
-      boardTeamsByProspect.set(prospectId, teams);
-    });
-  });
   const prospects = [...state.prospects]
     .sort((left, right) => left.id - right.id)
     .map(prospect => ({
@@ -105,7 +54,9 @@ export const buildAiRecruitingSnapshot = (
       stars: prospect.stars,
       preferenceWeights: { ...prospect.preferenceWeights },
       committedTeamId: prospect.committedTeamId,
-      interest: [...prospect.interest]
+      // Board edits can create entries before any points are submitted.
+      interest: prospect.interest
+        .filter(entry => entry.lifetimePoints > 0)
         .sort((left, right) => left.teamId - right.teamId)
         .map(entry => ({
           teamId: entry.teamId,
@@ -113,43 +64,18 @@ export const buildAiRecruitingSnapshot = (
             entry.initial + entry.earned,
           ),
           lifetimePoints: entry.lifetimePoints,
-          onBoard:
-            boardTeamsByProspect.get(prospect.id)?.has(entry.teamId) ??
-            false,
         })),
     }));
 
   const teams = [...state.teams]
     .sort((left, right) => left.teamId - right.teamId)
     .map(teamState => {
-      const team = context.teamsById.get(teamState.teamId);
-      const roster = context.rostersByTeamId.get(teamState.teamId);
-      if (!team || !roster) {
-        throw new Error(
-          `Recruiting context is missing team ${teamState.teamId}.`,
-        );
-      }
-      const committedPositions = teamState.commitmentIds
-        .map(id => sourceProspectsById.get(id)?.position)
-        .filter((position): position is string => Boolean(position));
-      const canAcceptByPosition = new Map(
-        Object.keys(ROSTER).map(position => [
-          position,
-          canRosterAcceptCommitment(
-            roster,
-            teamState.oversignCapacity,
-            [...committedPositions, position],
-          ),
-        ]),
-      );
-      const remainingBaseSlots = Math.max(
-        0,
-        teamState.baseSigningCapacity - teamState.commitmentIds.length,
-      );
-      const remainingMaximumSlots = Math.max(
-        0,
-        teamState.oversignCapacity - teamState.commitmentIds.length,
-      );
+      const {
+        positions,
+        canAcceptByPosition,
+        remainingBaseSlots,
+        remainingMaximumSlots,
+      } = getRecruitingTeamNeeds(teamState, context, sourceProspectsById);
       const remainingTargetSlots = Math.min(
         remainingMaximumSlots,
         Math.max(
@@ -174,12 +100,7 @@ export const buildAiRecruitingSnapshot = (
         remainingBaseSlots,
         remainingTargetSlots,
         remainingMaximumSlots,
-        positions: positionNeeds(
-          teamState.teamId,
-          teamState.commitmentIds,
-          state,
-          context,
-        ),
+        positions,
         prospectFits: prospects.map(prospect => {
           const fit = fits.get(prospect.id);
           if (fit === undefined) {
@@ -200,8 +121,7 @@ export const buildAiRecruitingSnapshot = (
 
   return {
     year: state.year,
-    round: state.round,
-    remainingRounds: 7 - state.round,
+    remainingRounds: RECRUITING.rounds + 1 - state.round,
     seed: state.seed,
     prospects,
     teams,

@@ -4,12 +4,8 @@ import type {
   RecruitingSimulationState,
 } from '../../../src/types/recruiting';
 import type { AiRecruitingCycleReport } from './types';
-import { applyAiRecruitingDecisions } from '../../../src/domain/recruiting/aiRound';
-import {
-  buildAiRecruitingFitLookup,
-  buildAiRecruitingSnapshot,
-} from '../../../src/domain/recruiting/aiSnapshot';
-import { planAiRecruitingDecisions } from '../../../src/domain/recruiting/aiStrategy';
+import { prepareRecruitingRound, type RecruitingRoundSubmission } from '../../../src/domain/recruiting/aiRound';
+import { buildAiRecruitingFitLookup } from '../../../src/domain/recruiting/aiSnapshot';
 import type { RecruitingContext } from '../../../src/domain/recruiting/context';
 import {
   resolveRecruitingRound,
@@ -27,9 +23,10 @@ const checksum = (value: unknown) => {
   return hash.toString(16).padStart(8, '0');
 };
 
-export const runAiRecruitingCycle = (
+export const runRecruitingCycle = (
   source: RecruitingSimulationState,
   context: RecruitingContext,
+  chooseManualRound?: (state: RecruitingSimulationState) => RecruitingRoundSubmission | undefined,
 ) => {
   let state = structuredClone(source);
   const decisionsByRound: AiRecruitingDecision[][] = [];
@@ -40,26 +37,9 @@ export const runAiRecruitingCycle = (
   const fitLookup = buildAiRecruitingFitLookup(state, context);
 
   while (state.status === 'active') {
-    const snapshot = buildAiRecruitingSnapshot(
-      state,
-      context,
-      fitLookup,
-    );
-    const decisions = planAiRecruitingDecisions(
-      snapshot,
-      state.teams.map(team => team.teamId),
-    );
-    const prepared = applyAiRecruitingDecisions(
-      state,
-      decisions,
-      context,
-    );
-    const allocations = Object.fromEntries(
-      decisions.map(decision => [
-        decision.teamId,
-        { ...decision.allocations },
-      ]),
-    );
+    const manual = chooseManualRound?.(state);
+    const prepared = prepareRecruitingRound(state, context, { manual, fitLookup });
+    const { decisions } = prepared;
     decisions.forEach(decision => {
       allocatedPoints += decision.diagnostics.budgetAllocated;
       availablePoints +=
@@ -68,7 +48,7 @@ export const runAiRecruitingCycle = (
     });
     const resolution = resolveRecruitingRound(
       prepared.state,
-      allocations,
+      prepared.allocations,
       context,
     );
     resolution.commitments.forEach(commitment => {
@@ -160,23 +140,31 @@ export const runAiRecruitingCycle = (
   );
   const totalCommitments = commitments.length;
   const allDecisions = decisionsByRound.flat();
-  const meaningfulPursuitCounts = state.prospects.map(
-    prospect =>
-      prospect.interest.filter(
-        entry =>
-          entry.lifetimePoints >= RECRUITING.meaningfulPursuitPoints,
-      ).length,
-  );
-  const meaningfulPursuits = meaningfulPursuitCounts.reduce(
-    (sum, count) => sum + count,
-    0,
-  );
-  const meaningfullyPursuedProspects = meaningfulPursuitCounts.filter(
-    count => count > 0,
-  ).length;
-  const contestedMeaningfulProspects = meaningfulPursuitCounts.filter(
-    count => count > 1,
-  ).length;
+  const competitionByStar: AiRecruitingCycleReport['competitionByStar'] = {};
+  let meaningfulPursuits = 0;
+  let meaningfullyPursuedProspects = 0;
+  let contestedMeaningfulProspects = 0;
+  for (const prospect of state.prospects) {
+    const count = prospect.interest.filter(
+      entry => entry.lifetimePoints >= RECRUITING.meaningfulPursuitPoints,
+    ).length;
+    const tier = (competitionByStar[prospect.stars] ??= {
+      available: 0, pursued: 0, contested: 0, contestedShare: 0,
+    });
+    tier.available++;
+    meaningfulPursuits += count;
+    if (count > 0) {
+      tier.pursued++;
+      meaningfullyPursuedProspects++;
+    }
+    if (count > 1) {
+      tier.contested++;
+      contestedMeaningfulProspects++;
+    }
+  }
+  for (const tier of Object.values(competitionByStar)) {
+    tier.contestedShare = tier.contested / tier.available;
+  }
   const report: AiRecruitingCycleReport = {
     seed: source.seed,
     checksum: checksum(state),
@@ -204,13 +192,9 @@ export const runAiRecruitingCycle = (
       meaningfullyPursuedProspects > 0
         ? contestedMeaningfulProspects / meaningfullyPursuedProspects
         : 0,
+    competitionByStar,
     pursuitsAdmitted: allDecisions.reduce(
       (sum, decision) => sum + decision.diagnostics.pursuitsAdmitted,
-      0,
-    ),
-    fundableOpeningsUnfilled: allDecisions.reduce(
-      (sum, decision) =>
-        sum + decision.diagnostics.fundableOpeningsUnfilled,
       0,
     ),
     baseSignings: completedBaseCapacity,

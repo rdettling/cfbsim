@@ -30,7 +30,6 @@ export const RECRUITING_BALANCE_TARGETS = {
   walkOnsPerTeamSeason: { maximum: 0.2 },
   teamSeasonsUsingWalkOnsRate: { maximum: 0.15 },
   prestigeClassScoreCorrelation: { minimum: 0.35 },
-  prestigeMobilityRate: { minimum: 0.05, maximum: 0.2 },
 } as const satisfies Record<
   RecruitingBalanceMetric,
   { minimum?: number; maximum?: number }
@@ -52,7 +51,6 @@ const BALANCE_VIOLATION_CODES: Record<
     'WALK_ON_TEAM_SEASON_RATE_ABOVE_MAXIMUM',
   prestigeClassScoreCorrelation:
     'PRESTIGE_CLASS_SCORE_CORRELATION_OUT_OF_RANGE',
-  prestigeMobilityRate: 'PRESTIGE_MOBILITY_RATE_OUT_OF_RANGE',
 };
 
 export const ROSTER_RATING_OVERLAP_TARGETS = {

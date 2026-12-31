@@ -1,10 +1,11 @@
 import { loadRecruitingLifecycleSnapshot } from '../../../db/recruitingRepo';
-import type { RecruitingRound } from '../../../types/recruiting';
-import { buildAiRecruitingSnapshot } from '../../recruiting/aiSnapshot';
+import { getRecruitingBidForecast } from '../../recruiting/bidForecast';
+import { getRecruitingTeamNeeds } from '../../recruiting/capacity';
 import { RECRUITING } from '../../recruiting/config';
 import { buildRecruitingContext } from '../../recruiting/context';
 import { calculateTeamFit } from '../../recruiting/fit';
 import {
+  getFirstCommitmentWeek,
   getMaxProspectAllocation,
   roundRecruitingValue,
 } from '../../recruiting/rules';
@@ -49,7 +50,8 @@ export const loadRecruiting = async () => {
   }
 
   const userTeam = envelope.team;
-  const userState = state.teams.find(team => team.teamId === userTeam.id);
+  const stateIndex = indexRecruitingState(state);
+  const userState = stateIndex.teamsById.get(userTeam.id);
   if (!userState) {
     throw new Error(
       `Recruiting state is missing the user team ${userTeam.id}.`,
@@ -57,26 +59,19 @@ export const loadRecruiting = async () => {
   }
 
   const context = buildRecruitingContext(league.teams, players);
-  const publicSnapshot = buildAiRecruitingSnapshot(state, context);
-  const publicUser = publicSnapshot.teams.find(
-    team => team.teamId === userTeam.id,
-  );
-  if (!publicUser) {
-    throw new Error(
-      `Recruiting snapshot is missing the user team ${userTeam.id}.`,
-    );
+  for (const { teamId } of state.teams) {
+    if (!context.teamsById.has(teamId)) {
+      throw new Error(`Recruiting context is missing team ${teamId}.`);
+    }
   }
-
-  const teamsById = new Map(league.teams.map(team => [team.id, team]));
-  const teamStatesById = new Map(
-    state.teams.map(team => [team.teamId, team]),
-  );
-  const fitsByProspectId = new Map(
-    publicUser.prospectFits.map(entry => [entry.prospectId, entry]),
+  const needs = getRecruitingTeamNeeds(
+    userState,
+    context,
+    stateIndex.prospectsById,
   );
   const phase =
     state.status === 'ready_for_signing_day' ? 'signing_day' : 'round';
-  const stateIndex = indexRecruitingState(state);
+  const bidForecast = getRecruitingBidForecast(state, context, userTeam.id);
 
   const prospects = [...state.prospects]
     .sort(
@@ -93,6 +88,7 @@ export const loadRecruiting = async () => {
       );
       const leader = candidates[0];
       const runnerUp = candidates[1];
+      const projectedRivals = bidForecast.rivalsByProspect.get(prospect.id) ?? [];
       const leadMargin = leader
         ? roundRecruitingValue(
             leader.totalInterest - (runnerUp?.totalInterest ?? 0),
@@ -103,8 +99,8 @@ export const loadRecruiting = async () => {
       );
       const standings = prospect.interest
         .map(entry => {
-          const team = teamsById.get(entry.teamId);
-          const teamState = teamStatesById.get(entry.teamId);
+          const team = context.teamsById.get(entry.teamId);
+          const teamState = stateIndex.teamsById.get(entry.teamId);
           if (!team || !teamState) {
             throw new Error(
               `Recruiting interest references unknown team ${entry.teamId}.`,
@@ -133,18 +129,17 @@ export const loadRecruiting = async () => {
       const commitmentTeam =
         prospect.committedTeamId === null
           ? null
-          : teamsById.get(prospect.committedTeamId);
+          : context.teamsById.get(prospect.committedTeamId);
       if (prospect.committedTeamId !== null && !commitmentTeam) {
         throw new Error(
           `Recruiting commitment references unknown team ${prospect.committedTeamId}.`,
         );
       }
-      const fit = fitsByProspectId.get(prospect.id);
-      if (!fit) {
-        throw new Error(
-          `Recruiting snapshot is missing prospect ${prospect.id}.`,
-        );
-      }
+      const canAcceptCommitment =
+        prospect.committedTeamId === null &&
+        needs.canAcceptByPosition.get(prospect.position) === true;
+      const userFit = calculateTeamFit(prospect, userTeam, context);
+      const userInterest = prospect.interest.find(entry => entry.teamId === userTeam.id);
 
       return {
         id: prospect.id,
@@ -155,14 +150,18 @@ export const loadRecruiting = async () => {
         position: prospect.position,
         stars: prospect.stars,
         preferenceWeights: { ...prospect.preferenceWeights },
-        userFit: calculateTeamFit(prospect, userTeam, context),
+        userFit,
+        userBid: {
+          currentInterest: roundRecruitingValue(userInterest ? getRecruitingInterestTotal(userInterest) : userFit * 0.4),
+          fit: userInterest?.fit ?? userFit,
+          aiPoints: bidForecast.userAllocations[prospect.id] ?? 0,
+        },
         onUserBoard: userState.board.includes(prospect.id),
         canAdd:
-          prospect.committedTeamId === null &&
+          canAcceptCommitment &&
           !userState.board.includes(prospect.id) &&
-          userState.board.length < RECRUITING.boardLimit &&
-          fit.canAccept,
-        canAcceptCommitment: fit.canAccept,
+          userState.board.length < RECRUITING.boardLimit,
+        canAcceptCommitment,
         commitment:
           commitmentTeam && prospect.committedRound
             ? {
@@ -172,6 +171,11 @@ export const loadRecruiting = async () => {
               }
             : null,
         standings,
+        projectedRivalOffers: projectedRivals.map(rival => ({
+          ...rival,
+          teamName: context.teamsById.get(rival.teamId)!.name,
+        })),
+        firstDecisionWeek: getFirstCommitmentWeek(prospect.stars, Boolean(runnerUp || projectedRivals.length)),
         leaderTeamId: leader?.team.teamId ?? null,
         leaderInterest: leader
           ? roundRecruitingValue(leader.totalInterest)
@@ -196,7 +200,7 @@ export const loadRecruiting = async () => {
     cursor: {
       stage: 'recruiting' as const,
       year: state.year,
-      round: state.round as RecruitingRound,
+      round: state.round,
       status: state.status,
       version: state.version,
     },
@@ -209,9 +213,9 @@ export const loadRecruiting = async () => {
       commitmentIds: [...userState.commitmentIds],
       baseSigningCapacity: userState.baseSigningCapacity,
       maximumSigningCapacity: userState.oversignCapacity,
-      remainingBaseSlots: publicUser.remainingBaseSlots,
-      remainingMaximumSlots: publicUser.remainingMaximumSlots,
-      positions: Object.entries(publicUser.positions).map(
+      remainingBaseSlots: needs.remainingBaseSlots,
+      remainingMaximumSlots: needs.remainingMaximumSlots,
+      positions: Object.entries(needs.positions).map(
         ([position, need]) => ({
           position,
           ...need,

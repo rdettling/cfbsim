@@ -117,11 +117,9 @@ describe('recruiting fit', () => {
     expect(fits[0]).toBeGreaterThan(0);
     expect(fits[2]).toBeGreaterThan(fits[1]);
     expect(fits[1]).toBeGreaterThan(fits[0]);
-    expect(
-      prestigeTeams.map(team =>
-        calculateTeamFit(fiveStar, team, fitContext),
-      ),
-    ).toEqual(fits);
+    expect(calculateTeamFit(fiveStar, prestigeTeams[0], fitContext)).toBe(fits[0]);
+    expect(calculateTeamFit(fiveStar, prestigeTeams[1], fitContext)).toBeLessThan(fits[1]);
+    expect(calculateTeamFit(fiveStar, prestigeTeams[2], fitContext)).toBe(fits[2]);
   });
 
   it('gives three-stars a strong linear prestige preference without changing two-star fit', () => {
@@ -146,7 +144,7 @@ describe('recruiting fit', () => {
 describe('recruiting scalar rules and capacity', () => {
   it('calculates budgets, interest, and protected-freshman capacity', () => {
     expect([1, 2, 3, 4, 5, 6, 7].map(getRecruitingBudget)).toEqual([
-      90, 95, 100, 105, 110, 115, 120,
+      100, 110, 120, 130, 140, 150, 160,
     ]);
     expect(getMaxProspectAllocation(105)).toBe(26);
     expect(calculateInterestGain(20, 50)).toBe(20);
@@ -245,7 +243,7 @@ describe('board and allocation validation', () => {
     );
     const updated = updateRecruitingBoard(state, 1, [1], context).state;
     expect(
-      validateAllocations(updated, 1, { 1: 27 }).map(item => item.code),
+      validateAllocations(updated, 1, { 1: getMaxProspectAllocation(updated.teams[0].pointBudget) + 1 }).map(item => item.code),
     ).toContain('PROSPECT_CAP_EXCEEDED');
     expect(
       validateAllocations(updated, 1, { 2: 1 }).map(item => item.code),

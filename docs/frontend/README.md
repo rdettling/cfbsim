@@ -176,7 +176,7 @@ Starters through the league command.
 | Onboarding | Side-by-side desktop workspace; explicit local steps below `lg` |
 | Offseason actions | Persistent stage flow, guarded forward simulation, and authoritative route recovery |
 | Season actions | Compact week rail and a simple Advance menu with explicit future-week destinations |
-| Interactive recruiting | Board-first workspace at every breakpoint; prospect market and shared public prospect details in responsive dialogs |
+| Interactive recruiting | Board-first workspace with targets and commitments. The Prospect Market shows details alongside the list on desktop and inside the same dialog on narrow screens. |
 | Interactive roster cuts | Full active-roster selection with protected, recommended, selected, and blocked states |
 
 Next Season Setup pairs the effective conference and playoff outcomes with

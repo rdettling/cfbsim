@@ -118,6 +118,7 @@ describe('loadRecruiting', () => {
       leaderInterest: 57,
       commitmentThresholdRemaining: 0,
       commitmentLeadRemaining: 0,
+      userBid: { currentInterest: 57, fit: 80, aiPoints: 26 },
       standings: [
         {
           teamId: 1,

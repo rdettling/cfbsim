@@ -32,6 +32,7 @@ describe('public recruiting standings', () => {
       seed: 91,
       prospects: [
         buildRecruitingProspect({
+          stars: 3,
           interest: [
             {
               teamId: 1,

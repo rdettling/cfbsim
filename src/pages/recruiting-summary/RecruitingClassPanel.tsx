@@ -12,6 +12,7 @@ import {
   Typography,
 } from '@mui/material';
 import { ConferenceLogo, TeamLogo } from '../../components/team/TeamLogo';
+import { StarRating } from '../../components/ui/StarRating';
 import type { RecruitingTeamResult } from '../../types/recruiting';
 
 interface RecruitingClassPanelProps {
@@ -97,7 +98,7 @@ export const RecruitingClassPanel = ({
                     </Typography>
                   </TableCell>
                   <TableCell>{player.position.toUpperCase()}</TableCell>
-                  <TableCell align="right">{player.stars}★</TableCell>
+                  <TableCell align="right"><StarRating value={player.stars} /></TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -148,10 +149,10 @@ export const RecruitingClassPanel = ({
                     display: 'block',
                   }}
                 >
-                  {player.position.toUpperCase()} · {player.stars}★
+                  {player.position.toUpperCase()}
                 </Typography>
               </Box>
-              <Typography sx={{ fontWeight: 700 }}>{player.stars}★</Typography>
+              <StarRating value={player.stars} />
             </Stack>
           ))}
         </Stack>

@@ -13,6 +13,7 @@ import {
 } from '../src/types/league';
 import type { NamesData } from '../src/types/baseData';
 import { runRecruitingEvaluationSuite } from './evaluation/recruiting/evaluation';
+import { runRecruitingEffortEvaluation } from './evaluation/recruiting/effortEvaluation';
 import type { RedshirtPolicy } from './evaluation/recruiting/redshirts';
 import { RECRUIT_STAR_COUNTS } from '../src/domain/recruiting/config';
 import { createSeededRandom } from '../src/domain/utils/random';
@@ -53,6 +54,9 @@ const parseArguments = (arguments_: string[]) => {
     seeds: DEFAULT_SEEDS,
     seasons: DEFAULT_SEASONS,
     replaySeeds: DEFAULT_REPLAY_SEEDS,
+    mode: 'balance' as 'balance' | 'effort',
+    tiers: [1, 2, 3, 4, 5, 6, 7],
+    teamName: undefined as string | undefined,
     threeStars: RECRUIT_STAR_COUNTS[3],
     twoStars: RECRUIT_STAR_COUNTS[2],
     redshirtPolicy: 'all' as RedshirtPolicy | undefined,
@@ -83,6 +87,12 @@ const parseArguments = (arguments_: string[]) => {
         throw new Error('--replay-seeds must be a nonnegative integer.');
       }
       options.replaySeeds = Number(value);
+    } else if (name === '--mode' && (value === 'balance' || value === 'effort')) {
+      options.mode = value;
+    } else if (name === '--tiers' && value) {
+      options.tiers = [...new Set(value.split(',').map(tier => parseInteger('--tiers', tier, 7)))];
+    } else if (name === '--team' && value) {
+      options.teamName = value;
     } else if (name === '--three-stars') {
       options.threeStars = parseInteger('--three-stars', value);
     } else if (name === '--two-stars') {
@@ -97,6 +107,9 @@ const parseArguments = (arguments_: string[]) => {
     } else {
       throw new Error(`Unknown evaluation argument: ${name ?? '(missing)'}.`);
     }
+  }
+  if (options.teamName && options.mode !== 'effort') {
+    throw new Error('--team requires effort mode.');
   }
   return options;
 };
@@ -280,39 +293,46 @@ league.teams.forEach(team => {
 });
 league.info.currentYear = START_YEAR;
 
-const report = runRecruitingEvaluationSuite({
+const input = {
   league,
   players,
   names,
   states,
   history,
   prestigeConfig,
-  rootSeed: options.seed,
-  seedCount: options.seeds,
-  replaySeedCount: options.replaySeeds,
-  seasonsPerSeed: options.seasons,
   startYear: START_YEAR,
   recruitStarCounts,
   redshirtPolicy: options.redshirtPolicy,
   redshirtQuarterbackTeamId: redshirtQuarterbackTeam?.id,
-});
+};
 
-console.log(
-  JSON.stringify(
-    {
-      ...report,
-      redshirtPolicy: options.redshirtPolicy ?? 'none',
-      ...(redshirtQuarterbackTeam && { redshirtQuarterbackTeam: redshirtQuarterbackTeam.name }),
-      runtimeMs: Math.round(performance.now() - startedAt),
-    },
-    null,
-    2,
-  ),
-);
-if (
-  report.structuralViolations.length ||
-  report.reproducibilityFailures ||
-  report.balanceViolations.length
-) {
-  process.exitCode = 1;
+const printReport = (report: object) => {
+  console.log(JSON.stringify({
+    ...report,
+    redshirtPolicy: options.redshirtPolicy ?? 'none',
+    ...(redshirtQuarterbackTeam && { redshirtQuarterbackTeam: redshirtQuarterbackTeam.name }),
+    runtimeMs: Math.round(performance.now() - startedAt),
+  }, null, 2));
+};
+
+if (options.mode === 'effort') {
+  printReport(runRecruitingEffortEvaluation({
+    ...input, seed: options.seed, seedCount: options.seeds, tiers: options.tiers, teamName: options.teamName,
+  }));
+} else {
+  const report = runRecruitingEvaluationSuite({
+    ...input,
+    rootSeed: options.seed,
+    seedCount: options.seeds,
+    replaySeedCount: options.replaySeeds,
+    seasonsPerSeed: options.seasons,
+  });
+  printReport(report);
+  if (
+    report.structuralViolations.length ||
+    report.reproducibilityFailures ||
+    report.balanceViolations.length
+  ) {
+    process.exitCode = 1;
+  }
 }

@@ -100,6 +100,20 @@ export const runRecruitingEvaluationSuite = ({
     (sum, season) => sum + season.contestedMeaningfulProspects,
     0,
   );
+  const competitionByStar: RecruitingEvaluationAggregate['competitionByStar'] = {};
+  for (const season of allSeasons) {
+    for (const [stars, tier] of Object.entries(season.competitionByStar)) {
+      const aggregate = (competitionByStar[Number(stars)] ??= {
+        available: 0, pursued: 0, contested: 0, contestedShare: 0,
+      });
+      aggregate.available += tier.available;
+      aggregate.pursued += tier.pursued;
+      aggregate.contested += tier.contested;
+    }
+  }
+  for (const tier of Object.values(competitionByStar)) {
+    tier.contestedShare = round(tier.contested / tier.available);
+  }
   const structuralViolations = [
     ...(reproducibilityFailures
       ? [`${reproducibilityFailures} reproducibility failures`]
@@ -155,12 +169,9 @@ export const runRecruitingEvaluationSuite = ({
               meaningfullyPursuedProspects,
           )
         : 0,
+    competitionByStar,
     pursuitsAdmitted: allSeasons.reduce(
       (sum, season) => sum + season.pursuitsAdmitted,
-      0,
-    ),
-    fundableOpeningsUnfilled: allSeasons.reduce(
-      (sum, season) => sum + season.fundableOpeningsUnfilled,
       0,
     ),
     lowPrestigeEliteWins: eliteWins,

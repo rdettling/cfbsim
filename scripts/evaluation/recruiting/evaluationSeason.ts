@@ -10,7 +10,7 @@ import { applyRosterCutIds, assertFinalRosters, recommendRosterCuts } from '../.
 import { recalculateTeamRatings, recalculateTeamStrengths, setStarters } from '../../../src/domain/rosterRatings';
 import { POSITION_ORDER } from '../../../src/domain/rosterConfig';
 import { generateWalkOns } from '../../../src/domain/walkOns';
-import { runAiRecruitingCycle } from './aiCycle';
+import { runRecruitingCycle } from './recruitingCycle';
 import { calculateRecruitingClassScore } from '../../../src/domain/recruiting/classScoring';
 import { RECRUITING, RECRUIT_STAR_COUNTS, type RecruitStarCounts } from '../../../src/domain/recruiting/config';
 import { buildRecruitingContext } from '../../../src/domain/recruiting/context';
@@ -106,7 +106,7 @@ export const runRecruitingEvaluation = ({
       }),
       teams: createTeamRecruitingStates(league.teams, context),
     };
-    const cycle = runAiRecruitingCycle(initialState, context);
+    const cycle = runRecruitingCycle(initialState, context);
     const committedProspectIds = cycle.commitments.map(
       commitment => commitment.prospectId,
     );
@@ -310,9 +310,8 @@ export const runRecruitingEvaluation = ({
       meaningfulCompetitionRate: round(
         cycle.report.meaningfulCompetitionRate,
       ),
+      competitionByStar: cycle.report.competitionByStar,
       pursuitsAdmitted: cycle.report.pursuitsAdmitted,
-      fundableOpeningsUnfilled:
-        cycle.report.fundableOpeningsUnfilled,
       baseCapacityCompletion: totalBase
         ? round(totalBaseSignings / totalBase)
         : 1,

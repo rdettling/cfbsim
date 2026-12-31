@@ -30,6 +30,7 @@
     "eval:player-ratings": "tsx scripts/eval_player_ratings.ts",
     "tune:sim": "tsx scripts/tune_sim.ts",
     "eval:recruiting-balance": "tsx scripts/eval_recruiting_balance.ts",
+    "eval:recruiting-effort": "tsx scripts/eval_recruiting_balance.ts --mode effort",
     "eval:news": "tsx scripts/eval_news.ts",
     "eval:awards": "tsx scripts/eval_awards.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit --project tsconfig.scripts.json"

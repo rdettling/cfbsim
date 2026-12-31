@@ -1,3 +1,4 @@
+import type { RecruitingRound } from '../../types/recruiting';
 import {
   FINAL_ROSTER_SIZE,
   MAX_ROSTER_SIZE,
@@ -28,7 +29,74 @@ export const AI_RECRUITING = {
   softDeficitNeed: 70,
   otherNeed: 20,
   targetOversignings: 2,
+  depthFitBonusThreshold: 40,
+  depthFitBonusWeight: 0.7,
+  rosterFillRounds: 2,
+  eliteRace: {
+    maxGapInWeeklyGains: 1.5,
+    crowdPenaltyPerAdditionalRival: 40,
+    gapPenaltyWeight: 0.3,
+  },
+  depthRace: {
+    entryPenalty: 65,
+    gapPenaltyWeight: 1.2,
+  },
 } as const;
+
+interface RecruitingStarPolicy {
+  elite: boolean;
+  firstContestedWeek: RecruitingRound;
+  firstUnopposedWeek: RecruitingRound;
+  prestigeWeight: number;
+  prestigeExponent: number;
+  roundPrestigeInput: boolean;
+  scoutingWeight: number;
+  priorityBonus: number;
+  preferredFit: number;
+  rewardsDepthFit: boolean;
+}
+
+const depthRecruit: RecruitingStarPolicy = {
+  elite: false,
+  firstContestedWeek: 1,
+  firstUnopposedWeek: 1,
+  prestigeWeight: 0,
+  prestigeExponent: 1,
+  roundPrestigeInput: false,
+  scoutingWeight: 80,
+  priorityBonus: 0,
+  preferredFit: 0,
+  rewardsDepthFit: true,
+};
+
+const fourStarRecruit: RecruitingStarPolicy = {
+  elite: true,
+  firstContestedWeek: 2,
+  firstUnopposedWeek: 3,
+  prestigeWeight: 0.9,
+  prestigeExponent: 1.7,
+  roundPrestigeInput: true,
+  scoutingWeight: 56,
+  priorityBonus: 24,
+  preferredFit: 43,
+  rewardsDepthFit: false,
+};
+
+export const RECRUITING_STAR_POLICY: Readonly<Record<number, RecruitingStarPolicy>> = {
+  1: depthRecruit,
+  2: depthRecruit,
+  3: { ...depthRecruit, prestigeWeight: 0.65, rewardsDepthFit: false },
+  4: fourStarRecruit,
+  5: {
+    ...fourStarRecruit,
+    firstUnopposedWeek: 4,
+    prestigeExponent: 2,
+    roundPrestigeInput: false,
+    scoutingWeight: 8,
+    priorityBonus: 53,
+    preferredFit: 65,
+  },
+};
 
 export type RecruitStarCounts = Readonly<Record<number, number>>;
 

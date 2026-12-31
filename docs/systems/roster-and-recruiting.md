@@ -185,6 +185,23 @@ The simulation action preserves the current round's submitted allocations,
 gives AI control of later rounds, resolves Signing Day, creates freshmen, and
 enters Recruiting Summary atomically.
 
+**My Board** shows targets with weekly point fields and a separate Committed
+view. **Prospect Market** opens the list of recruits. Selecting a prospect
+shows their board action and a race chart that combines current interest with
+forecast gains and bid points. The chart prioritizes current and projected
+contenders and shows prospect preferences beneath the chart. Other schools can
+be expanded in the same dialog. Prospects on the board can have their weekly
+bid edited in either view. Selecting a roster need opens the market filtered
+to that position. The chart previews the user's AI-only bid when the user has
+no draft allocations for the week. Drafting points updates the user's projected
+interest in the chart. After advancing the week, current interest reflects the
+resolved bids, and commitments appear in the Committed view.
+
+With zero assigned points, the team follows the same AI plan whether the
+player advances one week or selects **Results**. AI-managed weeks can drop
+inactive pursuits from the board. With assigned points, the AI honors those
+minimums and spends the remaining feasible budget.
+
 The page exposes names, states, positions, stars, national ranks, preferences,
 team fit, offers, lifetime points, standings, and commitments. Exact ratings,
 future ratings, seeds, and AI scores remain private.
@@ -192,7 +209,7 @@ Roster Cuts is the first stage that reveals a freshman's exact current rating.
 
 ## Points and Commitments
 
-Weekly budgets range from 90 to 120 by prestige. A team may spend at most 25%
+Weekly budgets range from 100 to 160 by prestige. A team may spend at most 25%
 of its budget on one prospect. Initial interest is 40% of team fit, and weekly
 interest uses:
 
@@ -200,10 +217,12 @@ interest uses:
 interest gain = points × (0.75 + fit / 200)
 ```
 
-A prospect commits after reaching 55 interest with a lead of at least 10.
-Before Signing Day, a prospect who reaches the threshold without the required
-lead remains available. Signing Day resolves all remaining prospects with at
-least 55 interest; exact ties use the persisted recruiting seed.
+An early commitment requires 55 interest and a lead of at least 10. Four- and
+five-stars consider competing offers starting in Week 2. A four-star with a
+single eligible offer can commit starting in Week 3, and a five-star can do so
+starting in Week 4. On Signing Day, each remaining prospect signs with the eligible school that
+has the most interest. Eligibility requires an active offer, 20 lifetime
+points, and room in the class. Exact ties use the persisted recruiting seed.
 
 ## Persisted State and Commands
 
@@ -216,8 +235,10 @@ updates, round advancement, AI completion, and Signing Day. Each command checks
 the expected stage, year, round, status, and version inside its transaction.
 Stale or invalid commands leave every store unchanged.
 
-`loadRecruiting()` returns a read-only public projection. Weekly point edits
-remain local until round advancement; board changes persist immediately.
+`loadRecruiting()` returns a read-only public projection. The loader and AI
+snapshot both derive positional needs and signing room from
+`src/domain/recruiting/capacity.ts`. Weekly point edits remain local until
+round advancement. Board changes persist immediately.
 Conflicts reload IndexedDB instead of merging assumptions into newer state.
 
 ## Signing Day and Roster Cuts
@@ -225,7 +246,8 @@ Conflicts reload IndexedDB instead of merging assumptions into newer state.
 Signing Day requires round six and `ready_for_signing_day`. Finalization
 resolves remaining commitments, converts each commitment into one freshman,
 advances the player ID counter, marks recruiting finalized, and enters
-`recruiting_summary` in one transaction.
+`recruiting_summary` in one transaction. Manual Signing Day and AI completion
+share the same result writes.
 
 `initializeRosterFinalization()` validates that aggregate, generates walk-ons
 for shortages, and enters `roster_cuts`. Incoming freshmen are protected. User

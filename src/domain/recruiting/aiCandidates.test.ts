@@ -67,6 +67,7 @@ const candidate = (
   lifetimePoints: 0,
   competitorInterest: 20,
   competitionViability: 100,
+  biddingRisk: 0,
   publicValue: 60,
   tie: player.id / 100,
   ...overrides,
@@ -119,14 +120,16 @@ describe('AI recruiting candidate priority', () => {
     ).toBe(false);
   });
 
-  it('uses the existing public weighted score', () => {
+  it('includes public value, fit, need, scouting preference, and bidding risk', () => {
     const value = candidate(prospect(1, 'wr'), {
       publicValue: 80,
       fit: 60,
       competitionViability: 40,
+      biddingRisk: 15,
+      tie: 0.75,
     });
     expect(scoreAiRecruitingCandidate(value, team(), new Map())).toBe(
-      80 * 0.35 + 60 * 0.3 + 70 * 0.25 + 40 * 0.1,
+      80 * 0.35 + 60 * 0.3 + 70 * 0.25 + 40 * 0.1 + 20 - 15,
     );
   });
 });

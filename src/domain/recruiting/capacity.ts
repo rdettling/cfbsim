@@ -1,3 +1,8 @@
+import type {
+  RecruitingPositionNeed,
+  RecruitingProspect,
+  TeamRecruitingState,
+} from '../../types/recruiting';
 import type { RecruitingContext, TeamRosterContext } from './context';
 import { ROSTER } from '../rosterConfig';
 import { RECRUITING } from './config';
@@ -90,4 +95,57 @@ export const canAcceptCommitment = (
     capacity.maximum,
     incomingPositions,
   );
+};
+
+export const getRecruitingTeamNeeds = (
+  team: TeamRecruitingState,
+  context: RecruitingContext,
+  prospectsById: ReadonlyMap<number, RecruitingProspect>,
+) => {
+  const roster = context.rostersByTeamId.get(team.teamId);
+  if (!roster || !context.teamsById.has(team.teamId)) {
+    throw new Error(`Recruiting context is missing team ${team.teamId}.`);
+  }
+
+  const committedPositions = team.commitmentIds
+    .map(id => prospectsById.get(id)?.position)
+    .filter((position): position is string => Boolean(position));
+  const committedCounts = countPositions(committedPositions);
+  const positions: Record<string, RecruitingPositionNeed> = {};
+  const canAcceptByPosition = new Map<string, boolean>();
+  for (const [position, config] of Object.entries(ROSTER)) {
+    const returning = roster.positions.get(position)?.count ?? 0;
+    const committed = committedCounts[position] ?? 0;
+    const projected = returning + committed;
+    positions[position] = {
+      returning,
+      committed,
+      projected,
+      starters: config.starters,
+      softTarget: config.total,
+      starterShortage: Math.max(0, config.starters - projected),
+      softDeficit: Math.max(0, config.total - projected),
+    };
+    canAcceptByPosition.set(
+      position,
+      canRosterAcceptCommitment(
+        roster,
+        team.oversignCapacity,
+        [...committedPositions, position],
+      ),
+    );
+  }
+
+  return {
+    positions,
+    canAcceptByPosition,
+    remainingBaseSlots: Math.max(
+      0,
+      team.baseSigningCapacity - team.commitmentIds.length,
+    ),
+    remainingMaximumSlots: Math.max(
+      0,
+      team.oversignCapacity - team.commitmentIds.length,
+    ),
+  };
 };

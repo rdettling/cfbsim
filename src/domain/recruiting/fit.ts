@@ -1,24 +1,19 @@
 import type { Team } from '../../types/domain';
 import type { RecruitingProspect } from '../../types/recruiting';
 import { ROSTER } from '../rosterConfig';
-import { STAR_FRESHMAN_RATING_ESTIMATES } from './config';
+import { RECRUITING_STAR_POLICY, STAR_FRESHMAN_RATING_ESTIMATES } from './config';
 import type { RecruitingContext } from './context';
 
 const clamp = (value: number, min = 0, max = 100) =>
   Math.min(max, Math.max(min, value));
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
-const ELITE_PRESTIGE_BLEND = 0.9;
-const ELITE_PRESTIGE_EXPONENT = 2;
-const THREE_STAR_PRESTIGE_BLEND = 0.65;
+const prestigeRatio = (prestige: number) => (clamp(prestige, 1, 7) - 1) / 6;
 
 export const calculatePrestigeFit = (prestige: number) =>
-  round3(((clamp(prestige, 1, 7) - 1) / 6) * 100);
+  round3(prestigeRatio(prestige) * 100);
 
 export const calculateElitePrestigeFit = (prestige: number) =>
-  round3(
-    ((clamp(prestige, 1, 7) - 1) / 6) ** ELITE_PRESTIGE_EXPONENT *
-      100,
-  );
+  round3(prestigeRatio(prestige) ** 2 * 100);
 
 export const calculateProximityFit = (
   prospectState: string,
@@ -78,25 +73,21 @@ export const calculateTeamFit = (
   context: RecruitingContext,
 ) => {
   const weights = prospect.preferenceWeights;
+  const policy = RECRUITING_STAR_POLICY[prospect.stars];
+  const linearPrestigeFit = calculatePrestigeFit(team.prestige);
   const preferenceFit =
-    calculatePrestigeFit(team.prestige) * weights.prestige +
+    linearPrestigeFit * weights.prestige +
     calculateProximityFit(prospect.state, team.state) * weights.proximity +
     calculatePlayingTimeFit(prospect, team.id, context) *
       weights.playingTime +
     calculateRecentSuccessFit(team.ranking, context.teamCount) *
       weights.recentSuccess;
   const fit = preferenceFit / 100;
-  const elitePrestigeFit = calculateElitePrestigeFit(team.prestige);
-  const prestigeFit = calculatePrestigeFit(team.prestige);
-  return round3(
-    clamp(
-      prospect.stars >= 4
-        ? fit * (1 - ELITE_PRESTIGE_BLEND) +
-            elitePrestigeFit * ELITE_PRESTIGE_BLEND
-        : prospect.stars === 3
-          ? fit * (1 - THREE_STAR_PRESTIGE_BLEND) +
-              prestigeFit * THREE_STAR_PRESTIGE_BLEND
-        : fit,
-    ),
-  );
+  if (!policy.prestigeWeight) return round3(clamp(fit));
+
+  const prestigeInput = policy.roundPrestigeInput
+    ? linearPrestigeFit / 100
+    : prestigeRatio(team.prestige);
+  const prestigeFit = round3(prestigeInput ** policy.prestigeExponent * 100);
+  return round3(clamp(fit * (1 - policy.prestigeWeight) + prestigeFit * policy.prestigeWeight));
 };

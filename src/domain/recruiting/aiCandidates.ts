@@ -1,9 +1,9 @@
 import type {
   AiPublicProspect,
-  AiRecruitingSnapshot,
+  AiRecruitingMarket,
   AiRecruitingTeamSnapshot,
 } from '../../types/recruiting';
-import { AI_RECRUITING } from './config';
+import { AI_RECRUITING, RECRUITING, RECRUITING_STAR_POLICY } from './config';
 import { createSeededRandom } from '../utils/random';
 import {
   calculateInterestGain,
@@ -18,6 +18,7 @@ export interface AiRecruitingCandidate {
   lifetimePoints: number;
   competitorInterest: number;
   competitionViability: number;
+  biddingRisk: number;
   publicValue: number;
   tie: number;
 }
@@ -52,17 +53,24 @@ export const scoreAiRecruitingCandidate = (
   candidate: AiRecruitingCandidate,
   team: AiRecruitingTeamSnapshot,
   selectedByPosition: ReadonlyMap<string, number>,
-) =>
-  candidate.publicValue * AI_RECRUITING.scoreValueWeight +
-  candidate.fit * AI_RECRUITING.scoreFitWeight +
-  needValue(
-    team,
-    candidate.prospect.position,
-    selectedByPosition.get(candidate.prospect.position) ?? 0,
-  ) *
-    AI_RECRUITING.scoreNeedWeight +
-  candidate.competitionViability *
-    AI_RECRUITING.scoreCompetitionWeight;
+) => {
+  const policy = RECRUITING_STAR_POLICY[candidate.prospect.stars];
+  const fitPriority = policy.rewardsDepthFit
+    ? (candidate.fit - AI_RECRUITING.depthFitBonusThreshold) * AI_RECRUITING.depthFitBonusWeight
+    : 0;
+  const position = candidate.prospect.position;
+  const need = needValue(team, position, selectedByPosition.get(position) ?? 0);
+  return (
+    candidate.publicValue * AI_RECRUITING.scoreValueWeight +
+    candidate.fit * AI_RECRUITING.scoreFitWeight +
+    need * AI_RECRUITING.scoreNeedWeight +
+    candidate.competitionViability * AI_RECRUITING.scoreCompetitionWeight +
+    (candidate.tie - 0.5) * policy.scoutingWeight +
+    policy.priorityBonus +
+    fitPriority -
+    candidate.biddingRisk
+  );
+};
 
 export const getAiRecruitingCandidatePriority = (
   team: AiRecruitingTeamSnapshot,
@@ -73,7 +81,7 @@ export const getAiRecruitingCandidatePriority = (
   const need = team.positions[position];
   return {
     starterShortage: Boolean(
-      candidate.prospect.stars <= 3 &&
+      !RECRUITING_STAR_POLICY[candidate.prospect.stars].elite &&
         need &&
         need.projected +
           (selectedByPosition.get(position) ?? 0) <
@@ -159,17 +167,17 @@ export const orderAiRecruitingCandidates = (
 };
 
 export const buildAiRecruitingCandidates = (
-  snapshot: AiRecruitingSnapshot,
+  market: AiRecruitingMarket,
   team: AiRecruitingTeamSnapshot,
 ) => {
   if (team.remainingMaximumSlots <= 0) {
     return [] as AiRecruitingCandidate[];
   }
   const prospectsById = new Map(
-    snapshot.prospects.map(prospect => [prospect.id, prospect]),
+    market.prospects.map(prospect => [prospect.id, prospect]),
   );
-  const random = createSeededRandom(snapshot.seed);
-  const publicValues = buildPublicRecruitingValues(snapshot.prospects);
+  const random = createSeededRandom(market.seed);
+  const publicValues = buildPublicRecruitingValues(market.prospects);
   return team.prospectFits.flatMap(teamFit => {
     const prospect = prospectsById.get(teamFit.prospectId);
     if (
@@ -185,18 +193,38 @@ export const buildAiRecruitingCandidates = (
     const ownInterest =
       ownEntry?.totalInterest ??
       roundRecruitingValue(teamFit.fit * 0.4);
-    const competitorInterest = prospect.interest
-      .filter(entry => entry.teamId !== team.teamId)
-      .reduce(
-        (maximum, entry) => Math.max(maximum, entry.totalInterest),
-        0,
-      );
-    const maxCatchup = roundRecruitingValue(
-      calculateInterestGain(team.perProspectCap, teamFit.fit) *
-        snapshot.remainingRounds,
-    );
-    if (ownInterest + maxCatchup < competitorInterest) return [];
+    let competitorInterest = 0;
+    let establishedRivals = 0;
+    for (const entry of prospect.interest) {
+      if (entry.teamId === team.teamId) continue;
+      competitorInterest = Math.max(competitorInterest, entry.totalInterest);
+      if (entry.lifetimePoints >= RECRUITING.meaningfulPursuitPoints) establishedRivals++;
+    }
+    const weeklyGain = calculateInterestGain(team.perProspectCap, teamFit.fit);
+    const maxCatchup = roundRecruitingValue(weeklyGain * market.remainingRounds);
     const gap = Math.max(0, competitorInterest - ownInterest);
+    const policy = RECRUITING_STAR_POLICY[prospect.stars];
+    const { elite } = policy;
+    const fillingOpenSlots = market.remainingRounds <= AI_RECRUITING.rosterFillRounds &&
+      team.remainingBaseSlots > 0;
+    const likelyTooLate = elite
+      ? gap > weeklyGain * AI_RECRUITING.eliteRace.maxGapInWeeklyGains
+      : gap > RECRUITING.commitmentLead / 2 &&
+        competitorInterest >= RECRUITING.commitmentThreshold - weeklyGain;
+    if (
+      gap > maxCatchup ||
+      (fillingOpenSlots && gap > 0) ||
+      likelyTooLate
+    ) {
+      return [];
+    }
+    const openingRisk = Math.max(0, policy.preferredFit - teamFit.fit);
+    const entryRisk = !ownEntry && competitorInterest > 0
+      ? (elite
+          ? Math.max(0, establishedRivals - 1) * AI_RECRUITING.eliteRace.crowdPenaltyPerAdditionalRival
+          : AI_RECRUITING.depthRace.entryPenalty)
+      : 0;
+    const gapWeight = (elite ? AI_RECRUITING.eliteRace : AI_RECRUITING.depthRace).gapPenaltyWeight;
     return [
       {
         prospect,
@@ -204,16 +232,14 @@ export const buildAiRecruitingCandidates = (
         ownInterest,
         lifetimePoints: ownEntry?.lifetimePoints ?? 0,
         competitorInterest,
-        competitionViability:
-          gap === 0
-            ? 100
-            : clamp(100 - (gap / Math.max(1, maxCatchup)) * 100),
+        competitionViability: clamp(100 - (gap / Math.max(1, maxCatchup)) * 100),
+        biddingRisk: openingRisk + entryRisk + gap * gapWeight,
         publicValue:
           publicValues.get(prospect.id) ??
           prospect.stars * 20 * AI_RECRUITING.publicValueStarsWeight,
         tie: random
           .fork(
-            `ai:candidate:${snapshot.year}:${snapshot.round}:${team.teamId}:${prospect.id}`,
+            `ai:candidate:${market.year}:${team.teamId}:${prospect.id}`,
           )
           .next(),
       },

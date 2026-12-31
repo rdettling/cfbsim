@@ -7,6 +7,7 @@ import { RECRUITING } from './config';
 import type { RecruitingContext } from './context';
 import {
   calculateInterestGain,
+  getFirstCommitmentWeek,
   RecruitingRuleViolationError,
   roundRecruitingValue,
 } from './rules';
@@ -85,7 +86,7 @@ export const resolveRecruitingRound = (
 
   const commitments: RecruitingCommitmentEvent[] = [];
   [...state.prospects]
-    .filter(prospect => prospect.committedTeamId === null)
+    .filter(prospect => prospect.committedTeamId === null && state.round >= getFirstCommitmentWeek(prospect.stars, true))
     .sort((left, right) => left.nationalRank - right.nationalRank)
     .forEach(prospect => {
       const candidates = getRecruitingCommitmentCandidates(
@@ -98,6 +99,7 @@ export const resolveRecruitingRound = (
       const leader = candidates[0];
       if (!leader) return;
       const runnerUp = candidates[1];
+      if (state.round < getFirstCommitmentWeek(prospect.stars, Boolean(runnerUp))) return;
       const lead =
         leader.totalInterest - (runnerUp?.totalInterest ?? 0);
       if (
@@ -157,18 +159,19 @@ export const resolveSigningDay = (
         'signing_day',
         { prospectsById, teamsById },
       );
-      if (!candidates[0]) return;
+      const leader = candidates[0];
+      if (!leader) return;
       commit(
         state,
         prospect.id,
-        candidates[0].team.teamId,
+        leader.team.teamId,
         'signing_day',
         prospectsById,
         teamsById,
       );
       commitments.push({
         prospectId: prospect.id,
-        teamId: candidates[0].team.teamId,
+        teamId: leader.team.teamId,
         round: 'signing_day',
       });
     });

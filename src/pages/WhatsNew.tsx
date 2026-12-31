@@ -4,6 +4,10 @@ import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 
 const releases = [
   {
+    date: '2026-12-31',
+    notes: 'Overhauled recruiting with a simpler board and an in-game guide. In the Prospect Market, you can compare current interest and forecasted rival bids, add recruits to your board, and assign weekly points. Schools bid independently, with more competition for four- and five-star recruits. Your AI staff spends any points you leave unassigned.',
+  },
+  {
     date: '2026-12-30',
     notes: 'Added a 2027 start year and a customizable 24-team playoff. Improved game simulation logic.',
   },

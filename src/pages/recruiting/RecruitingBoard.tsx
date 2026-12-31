@@ -1,32 +1,37 @@
+import { useState } from 'react';
 import {
-  Box,
   Button,
-  Chip,
   Paper,
   Stack,
+  Tab,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Tabs,
   Typography,
 } from '@mui/material';
 import type { RecruitingPageData } from '../../types/pages';
 import { RecruitingBoardRow } from './RecruitingBoardRow';
 
 type Prospect = RecruitingPageData['prospects'][number];
+type Recruiting = NonNullable<RecruitingPageData['userRecruiting']>;
 
 interface RecruitingBoardProps {
-  prospects: Prospect[];
+  targets: Prospect[];
+  commitments: Prospect[];
+  recruiting: Recruiting;
   allocations: Record<number, number>;
-  pointBudget: number;
-  perProspectCap: number;
-  userTeamId: number;
+  availablePoints: number;
   meaningfulPursuitPoints: number;
-  positionNeeds: NonNullable<
-    RecruitingPageData['userRecruiting']
-  >['positions'];
   busy: boolean;
   editable: boolean;
-  onSelect: (prospectId: number) => void;
+  onSelect: (prospect: Prospect) => void;
   onAllocationChange: (prospectId: number, points: number) => void;
   onRemove: (prospectId: number) => void;
-  onAddRecruits: () => void;
+  onOpenMarket: () => void;
   onClear: () => void;
   advanceLabel: string;
   advanceDisabled: boolean;
@@ -34,167 +39,105 @@ interface RecruitingBoardProps {
 }
 
 export const RecruitingBoard = ({
-  prospects,
+  targets,
+  commitments,
+  recruiting,
   allocations,
-  pointBudget,
-  perProspectCap,
-  userTeamId,
+  availablePoints,
   meaningfulPursuitPoints,
-  positionNeeds,
   busy,
   editable,
   onSelect,
   onAllocationChange,
   onRemove,
-  onAddRecruits,
+  onOpenMarket,
   onClear,
   advanceLabel,
   advanceDisabled,
   onAdvance,
 }: RecruitingBoardProps) => {
-  const allocated = Object.values(allocations).reduce(
-    (total, points) => total + points,
-    0,
-  );
+  const [tab, setTab] = useState<'targets' | 'committed'>('targets');
+  const showingTargets = tab === 'targets';
+  const prospects = showingTargets ? targets : commitments;
 
   return (
-    <Paper
-      component="section"
-      aria-labelledby="recruiting-board-title"
-      variant="outlined"
-      sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        minHeight: 0,
-        height: '100%',
-        overflow: 'hidden',
-      }}
-    >
-      <Stack
-        direction="row"
-        spacing={1}
-        sx={{
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          px: 1.5,
-          py: 1.1,
-          borderBottom: '1px solid',
-          borderColor: 'divider',
-        }}
-      >
-        <Box>
-          <Typography id="recruiting-board-title" component="h2" variant="h6">
-            My Board
-          </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Your minimums: {allocated} · AI can assign up to{' '}
-            {Math.max(0, pointBudget - allocated)}
-          </Typography>
-        </Box>
-        <Button
-          variant="outlined"
-          size="small"
-          onClick={onAddRecruits}
-          disabled={!editable || busy}
-        >
-          Add Recruits
+    <Paper component="section" aria-label="Recruiting board" variant="outlined"
+      sx={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
+      <Stack direction="row" spacing={0.75} useFlexGap
+        sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', px: 1,
+          borderBottom: 1, borderColor: 'divider' }}>
+        <Tabs value={tab} onChange={(_, value: typeof tab) => setTab(value)} aria-label="Recruiting board views"
+          sx={{ minHeight: 42, '& .MuiTab-root': { minHeight: 42 } }}>
+          <Tab value="targets" id="board-targets-tab" aria-controls="recruiting-board-panel"
+            label={`Targets (${targets.length}/${recruiting.boardLimit})`} />
+          <Tab value="committed" id="board-committed-tab" aria-controls="recruiting-board-panel"
+            label={`Committed (${commitments.length})`} />
+        </Tabs>
+        <Button variant="outlined" size="small" onClick={onOpenMarket} disabled={busy} sx={{ mx: 0.5, my: 0.75 }}>
+          Prospect Market
         </Button>
       </Stack>
-      <Stack
-        direction="row"
-        spacing={0.75}
-        sx={{
-          px: 1.25,
-          py: 0.9,
-          flexWrap: 'wrap',
-          rowGap: 0.75,
-          borderBottom: '1px solid',
-          borderColor: 'divider',
-        }}
-      >
-        {positionNeeds
-          .filter(need => need.softDeficit > 0 || need.starterShortage > 0)
-          .map(need => (
-            <Chip
-              key={need.position}
-              size="small"
-              color={need.starterShortage > 0 ? 'warning' : 'default'}
-              variant="outlined"
-              label={`${need.position.toUpperCase()} ${need.projected}/${need.softTarget}`}
-            />
-          ))}
-      </Stack>
-      {prospects.length === 0 ? (
-        <Box sx={{ p: 3, textAlign: 'center' }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-            Start your recruiting board
-          </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.5 }}>
-            Add prospects, assign any points you want to control, and let AI
-            handle the rest.
-          </Typography>
-          <Button
-            variant="contained"
-            onClick={onAddRecruits}
-            disabled={!editable || busy}
-          >
-            Add Recruits
-          </Button>
-        </Box>
-      ) : (
-        <Stack sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-          {prospects.map((prospect, index) => {
-            const points = allocations[prospect.id] ?? 0;
-            const maximum = Math.min(
-              perProspectCap,
-              pointBudget - allocated + points,
-            );
-            return (
-              <RecruitingBoardRow
-                key={prospect.id}
-                prospect={prospect}
-                points={points}
-                maximum={maximum}
-                userTeamId={userTeamId}
-                meaningfulPursuitPoints={meaningfulPursuitPoints}
-                editable={editable}
-                busy={busy}
-                last={index === prospects.length - 1}
-                onSelect={() => onSelect(prospect.id)}
-                onAllocationChange={value =>
-                  onAllocationChange(prospect.id, value)
-                }
-                onRemove={() => onRemove(prospect.id)}
-              />
-            );
-          })}
-        </Stack>
-      )}
-      <Stack
-        direction="row"
-        sx={{
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          p: 1.25,
-          borderTop: '1px solid',
-          borderColor: 'divider',
-        }}
-      >
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          Weekly cap: {perProspectCap} per recruit
+
+      <TableContainer role="tabpanel" id="recruiting-board-panel" aria-labelledby={`board-${tab}-tab`}
+        sx={{ flex: 1, minHeight: 0, maxHeight: { xs: '36dvh', sm: '50dvh', lg: 'none' }, overflow: 'auto' }}>
+        {prospects.length > 0 ? (
+          <Table size="small" stickyHeader aria-label={showingTargets ? 'Recruiting targets' : 'Committed recruits'}
+            sx={{ tableLayout: 'fixed', '& th': { color: 'text.secondary', bgcolor: 'background.default' },
+              '& .MuiTableCell-root': { px: { xs: 1.25, sm: 2 } } }}>
+            <TableHead>
+              <TableRow>
+                <TableCell>Prospect</TableCell>
+                <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' }, width: 80 }}>Fit</TableCell>
+                <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' }, width: { sm: '30%', lg: '28%' } }}>
+                  {showingTargets ? 'Race' : 'Committed'}
+                </TableCell>
+                {showingTargets && <TableCell align="right" sx={{ width: { xs: 156, sm: 180 } }}>This week’s bid</TableCell>}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {prospects.map(prospect => (
+                <RecruitingBoardRow key={prospect.id} prospect={prospect}
+                  points={allocations[prospect.id] ?? 0}
+                  availablePoints={availablePoints}
+                  perProspectCap={recruiting.perProspectCap}
+                  userTeamId={recruiting.teamId}
+                  meaningfulPursuitPoints={meaningfulPursuitPoints}
+                  showingTargets={showingTargets}
+                  editable={editable}
+                  busy={busy}
+                  onSelect={() => onSelect(prospect)}
+                  onAllocationChange={value => onAllocationChange(prospect.id, value)}
+                  onRemove={() => onRemove(prospect.id)}
+                />
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <Stack sx={{ alignItems: 'flex-start', p: { xs: 2, sm: 3 }, gap: 0.5 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+              {showingTargets ? 'Your board is empty' : 'No commitments yet'}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {showingTargets
+                ? 'Add targets from the Prospect Market, or advance a week to let the AI build your board.'
+                : 'Recruits who choose your program appear here.'}
+            </Typography>
+          </Stack>
+        )}
+      </TableContainer>
+
+      <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', justifyContent: 'space-between',
+        borderTop: 1, borderColor: 'divider', px: { xs: 1.25, sm: 2 }, py: 1.25 }}>
+        <Typography variant="caption" color="text.secondary">
+          {editable && `${recruiting.perProspectCap} pts max per recruit`}
         </Typography>
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <Button
-            onClick={onClear}
-            disabled={!editable || busy || allocated === 0}
-          >
-            Clear Points
-          </Button>
-          <Button
-            variant="contained"
-            onClick={onAdvance}
-            disabled={advanceDisabled}
-          >
+        <Stack direction="row" spacing={{ xs: 0.5, sm: 1 }} useFlexGap sx={{ flexShrink: 0, alignItems: 'center' }}>
+          {editable && (
+            <Button size="small" onClick={onClear} disabled={busy || !Object.values(allocations).some(Boolean)}>
+              Clear Points
+            </Button>
+          )}
+          <Button variant="contained" onClick={onAdvance} disabled={advanceDisabled}>
             {advanceLabel}
           </Button>
         </Stack>

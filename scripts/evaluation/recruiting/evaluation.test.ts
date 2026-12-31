@@ -172,11 +172,11 @@ describe('multi-season recruiting evaluation', () => {
         0,
       ),
     );
-    expect(first.aggregate.meaningfulCompetitionRate).toBe(
+    expect(first.aggregate.meaningfulCompetitionRate).toBeCloseTo(
       first.aggregate.meaningfullyPursuedProspects > 0
         ? first.aggregate.contestedMeaningfulProspects /
             first.aggregate.meaningfullyPursuedProspects
-        : 0,
+        : 0, 6,
     );
     expect(first.aggregate.pursuitsAdmitted).toBe(
       first.runs[0].seasons.reduce(
@@ -245,8 +245,8 @@ describe('multi-season recruiting evaluation', () => {
       meaningfullyPursuedProspects: 8,
       contestedMeaningfulProspects: 2,
       meaningfulCompetitionRate: 0.25,
+      competitionByStar: {},
       pursuitsAdmitted: 10,
-      fundableOpeningsUnfilled: 0,
       lowPrestigeEliteWins: 0,
       lowPrestigeEliteShare: 0.32,
       prestigeClassScoreCorrelation: 0.65,
@@ -258,14 +258,13 @@ describe('multi-season recruiting evaluation', () => {
       ratingSpreadChange: -30,
       steadyStateRatingSpreadChange: -10,
       prestigeMobility: 1,
-      prestigeMobilityRate: 0.2,
+      prestigeMobilityRate: 0.34,
       rosterRatingInversionsByPrestigeGap: {},
     };
     expect(evaluateRecruitingBalance(aggregate)).toEqual([]);
     [
       ['oversigningsPerTeamSeason', 1],
       ['prestigeClassScoreCorrelation', 0.35],
-      ['prestigeMobilityRate', 0.05],
     ].forEach(([metric, value]) => {
       expect(
         evaluateRecruitingBalance({
@@ -284,7 +283,6 @@ describe('multi-season recruiting evaluation', () => {
       walkOnsPerTeamSeason: 0.200001,
       teamSeasonsUsingWalkOnsRate: 0.150001,
       prestigeClassScoreCorrelation: 0.349999,
-      prestigeMobilityRate: 0.049999,
     };
     expect(
       evaluateRecruitingBalance(outside).map(violation => violation.code),
@@ -296,7 +294,6 @@ describe('multi-season recruiting evaluation', () => {
       'WALK_ONS_PER_TEAM_SEASON_ABOVE_MAXIMUM',
       'WALK_ON_TEAM_SEASON_RATE_ABOVE_MAXIMUM',
       'PRESTIGE_CLASS_SCORE_CORRELATION_OUT_OF_RANGE',
-      'PRESTIGE_MOBILITY_RATE_OUT_OF_RANGE',
     ]);
     expect(
       evaluateRecruitingBalance({

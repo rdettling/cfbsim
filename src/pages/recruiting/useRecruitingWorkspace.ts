@@ -57,14 +57,9 @@ type CommandResult =
 
 export const useRecruitingWorkspace = (
   data: RecruitingPageData | null,
-  refetch: () => Promise<void>,
+  refresh: () => Promise<void>,
 ) => {
   const navigate = useNavigate();
-  const [marketOpen, setMarketOpen] = useState(false);
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const [selectedProspectId, setSelectedProspectId] = useState<number | null>(
-    null,
-  );
   const [draftAllocations, setDraftAllocations] = useState<
     Record<number, number>
   >({});
@@ -89,37 +84,19 @@ export const useRecruitingWorkspace = (
         ),
       );
     }
-    if (
-      selectedProspectId &&
-      !data.prospects.some(prospect => prospect.id === selectedProspectId)
-    ) {
-      setDetailsOpen(false);
-    }
-    setSelectedProspectId(current => {
-      if (current && data.prospects.some(prospect => prospect.id === current)) {
-        return current;
-      }
-      return data.userRecruiting?.boardIds[0] ?? data.prospects[0]?.id ?? null;
-    });
   }, [data]);
 
-  const selectedProspect =
-    data?.prospects.find(prospect => prospect.id === selectedProspectId) ??
-    null;
-  const boardProspects = useMemo(
-    () =>
-      data?.userRecruiting
-        ? data.userRecruiting.boardIds
-            .map(id => data.prospects.find(prospect => prospect.id === id))
-            .filter(
-              (
-                prospect,
-              ): prospect is RecruitingPageData['prospects'][number] =>
-                Boolean(prospect),
-            )
-        : [],
-    [data],
-  );
+  const { boardProspects, committedProspects } = useMemo(() => {
+    const byId = new Map(data?.prospects.map(prospect => [prospect.id, prospect]));
+    const findProspects = (ids: number[]) => ids.flatMap(id => {
+      const prospect = byId.get(id);
+      return prospect ? [prospect] : [];
+    });
+    return {
+      boardProspects: findProspects(data?.userRecruiting?.boardIds ?? []),
+      committedProspects: findProspects(data?.userRecruiting?.commitmentIds ?? []),
+    };
+  }, [data]);
   const draftPoints = Object.values(draftAllocations).reduce(
     (total, points) => total + points,
     0,
@@ -154,7 +131,7 @@ export const useRecruitingWorkspace = (
       if (options.navigateOnSuccess && result.route) {
         navigate(result.route);
       } else {
-        await refetch();
+        await refresh();
       }
     } catch (commandError) {
       const stale = commandError instanceof RecruitingConflictError;
@@ -167,7 +144,7 @@ export const useRecruitingWorkspace = (
             : 'The recruiting action failed.',
       });
       if (stale) {
-        await refetch();
+        await refresh();
         if (
           commandError.code === 'STAGE_MISMATCH' &&
           isLeagueStage(commandError.actual)
@@ -192,26 +169,20 @@ export const useRecruitingWorkspace = (
 
   const changeBoard = (prospectId: number, add: boolean) => {
     if (!guard || !data?.userRecruiting) return;
-    const board = add
-      ? [...data.userRecruiting.boardIds, prospectId]
-      : data.userRecruiting.boardIds.filter(id => id !== prospectId);
+    const boardIds = data.userRecruiting.boardIds;
+    if (boardIds.includes(prospectId) === add) return;
+    const board = add ? [...boardIds, prospectId] : boardIds.filter(id => id !== prospectId);
     void runCommand(
       () => updateRecruitingBoard({ ...guard, prospectIds: board }),
-      () =>
-        add
-          ? 'Prospect added to your board.'
-          : 'Prospect removed from your board.',
+      () => add ? 'Prospect added to your board.' : 'Prospect removed from your board.',
       {
         onSuccess: () => {
-          if (add) {
-            setSelectedProspectId(prospectId);
-          } else {
-            setDraftAllocations(current => {
-              const next = { ...current };
-              delete next[prospectId];
-              return next;
-            });
-          }
+          if (add) return;
+          setDraftAllocations(current => {
+            const next = { ...current };
+            delete next[prospectId];
+            return next;
+          });
         },
       },
     );
@@ -220,18 +191,19 @@ export const useRecruitingWorkspace = (
   const advanceWeek = () => {
     if (!guard || !allocationsValid || !data?.userRecruiting) return;
     const userTeamId = data.userRecruiting.teamId;
+    const allocations = normalizedAllocations(draftAllocations);
     void runCommand(
       () =>
         advanceRecruitingRound({
           ...guard,
-          allocations: normalizedAllocations(draftAllocations),
+          allocations,
         }),
       result => {
         const advanced = result as RecruitingRoundCommandResult;
         const commitments = advanced.commitments.filter(
           commitment => commitment.teamId === userTeamId,
         ).length;
-        return `Week completed. AI assigned ${advanced.assistance.pointsAdded} points and added ${advanced.assistance.prospectIdsAdded.length} target${advanced.assistance.prospectIdsAdded.length === 1 ? '' : 's'}; your team received ${commitments} commitment${commitments === 1 ? '' : 's'}.`;
+        return `Week complete. The AI assigned ${advanced.assistance.pointsAdded} points. Your team received ${commitments} commitment${commitments === 1 ? '' : 's'}.`;
       },
     );
   };
@@ -246,19 +218,9 @@ export const useRecruitingWorkspace = (
     );
   };
 
-  const showProspect = (prospectId: number) => {
-    setSelectedProspectId(prospectId);
-    setDetailsOpen(true);
-  };
-
   return {
-    marketOpen,
-    setMarketOpen,
-    detailsOpen,
-    setDetailsOpen,
-    selectedProspectId,
-    selectedProspect,
     boardProspects,
+    committedProspects,
     draftAllocations,
     setDraftAllocations,
     draftPoints,
@@ -269,7 +231,6 @@ export const useRecruitingWorkspace = (
     changeBoard,
     advanceWeek,
     resolveSigningDay,
-    showProspect,
     clearPoints: () => setDraftAllocations({}),
   };
 };

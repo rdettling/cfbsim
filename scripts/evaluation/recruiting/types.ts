@@ -1,5 +1,12 @@
 import type { RecruitingSimulationStatus } from '../../../src/types/recruiting';
 
+export interface RecruitingCompetitionSummary {
+  available: number;
+  pursued: number;
+  contested: number;
+  contestedShare: number;
+}
+
 export interface AiRecruitingCycleReport {
   seed: number;
   checksum: string;
@@ -14,8 +21,8 @@ export interface AiRecruitingCycleReport {
   meaningfullyPursuedProspects: number;
   contestedMeaningfulProspects: number;
   meaningfulCompetitionRate: number;
+  competitionByStar: Record<number, RecruitingCompetitionSummary>;
   pursuitsAdmitted: number;
-  fundableOpeningsUnfilled: number;
   baseSignings: number;
   oversignings: number;
   baseCapacityCompletion: number;
@@ -141,8 +148,8 @@ export interface RecruitingEvaluationSeason {
   meaningfullyPursuedProspects: number;
   contestedMeaningfulProspects: number;
   meaningfulCompetitionRate: number;
+  competitionByStar: Record<number, RecruitingCompetitionSummary>;
   pursuitsAdmitted: number;
-  fundableOpeningsUnfilled: number;
   baseCapacityCompletion: number;
   teamsCompletingBaseCapacity: number;
   teamBaseCapacityCompletionRate: number;
@@ -215,8 +222,7 @@ export type RecruitingBalanceMetric =
   | 'teamsUsingAllFourOversignsRate'
   | 'walkOnsPerTeamSeason'
   | 'teamSeasonsUsingWalkOnsRate'
-  | 'prestigeClassScoreCorrelation'
-  | 'prestigeMobilityRate';
+  | 'prestigeClassScoreCorrelation';
 
 export interface RecruitingBalanceViolation {
   code:
@@ -226,8 +232,7 @@ export interface RecruitingBalanceViolation {
     | 'ALL_FOUR_OVERSIGNS_RATE_ABOVE_MAXIMUM'
     | 'WALK_ONS_PER_TEAM_SEASON_ABOVE_MAXIMUM'
     | 'WALK_ON_TEAM_SEASON_RATE_ABOVE_MAXIMUM'
-    | 'PRESTIGE_CLASS_SCORE_CORRELATION_OUT_OF_RANGE'
-    | 'PRESTIGE_MOBILITY_RATE_OUT_OF_RANGE';
+    | 'PRESTIGE_CLASS_SCORE_CORRELATION_OUT_OF_RANGE';
   metric: RecruitingBalanceMetric;
   actual: number;
   minimum?: number;
@@ -249,8 +254,8 @@ export interface RecruitingEvaluationAggregate {
   meaningfullyPursuedProspects: number;
   contestedMeaningfulProspects: number;
   meaningfulCompetitionRate: number;
+  competitionByStar: Record<number, RecruitingCompetitionSummary>;
   pursuitsAdmitted: number;
-  fundableOpeningsUnfilled: number;
   lowPrestigeEliteWins: number;
   lowPrestigeEliteShare: number;
   prestigeClassScoreCorrelation: number;

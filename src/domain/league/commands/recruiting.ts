@@ -1,4 +1,5 @@
-import { getDb } from '../../../db/db';
+import type { IDBPTransaction } from 'idb';
+import { getDb, type CfbSimDB } from '../../../db/db';
 import {
   abortTransaction,
   RECRUITING_KEY,
@@ -9,6 +10,7 @@ import {
   assertCurrentRosterState,
 } from '../../../db/leagueStateValidation';
 import { ROUTES } from '../../../constants/routes';
+import type { PlayerRecord } from '../../../types/db';
 import type { LeagueState } from '../../../types/league';
 import {
   RecruitingConflictError,
@@ -19,18 +21,14 @@ import {
   type RecruitingCommandGuard,
   type RecruitingCommitmentEvent,
   type RecruitingRoundCommandResult,
+  type RecruitingSimulationState,
   type RecruitingState,
   type UpdateRecruitingBoardInput,
 } from '../../../types/recruiting';
 import { validateNamesData, validateStatesData } from '../../baseDataValidation';
 import { applyProgression, projectPlayerProgression } from '../../roster';
 import { buildRecruitingContext } from '../../recruiting/context';
-import { applyAiRecruitingDecisions } from '../../recruiting/aiRound';
-import { buildAiRecruitingSnapshot } from '../../recruiting/aiSnapshot';
-import {
-  planAiRecruitingDecisions,
-  planAssistedRecruitingDecisions,
-} from '../../recruiting/aiStrategy';
+import { prepareRecruitingRound, type RecruitingRoundSubmission } from '../../recruiting/aiRound';
 import { buildCommittedFreshmen } from '../../recruiting/freshmen';
 import { generateProspectPool } from '../../recruiting/generation';
 import {
@@ -39,7 +37,6 @@ import {
 } from '../../recruiting/resolution';
 import { RecruitingRuleViolationError } from '../../recruiting/rules';
 import {
-  cloneRecruitingState,
   createTeamRecruitingStates,
   updateRecruitingBoard as updateBoardState,
 } from '../../recruiting/state';
@@ -48,6 +45,12 @@ import { generateRandomSeed } from '../../utils/randomSeed';
 import { requireRecruitingState } from '../utils/recruitingLifecycleState';
 
 const LEAGUE_KEY = 'current';
+const RECRUITING_RESULT_STORES = [
+  'league',
+  'players',
+  'recruiting',
+  'playerOrigins',
+] as const;
 
 const loadLeagueFromRecord = (
   record: { value: unknown } | undefined,
@@ -147,7 +150,7 @@ const cursor = (
 });
 
 const asPersistedState = (
-  state: Omit<RecruitingState, 'version' | 'pendingUserCutIds'>,
+  state: RecruitingSimulationState,
   source: RecruitingState,
 ): RecruitingState => ({
   ...state,
@@ -310,36 +313,17 @@ export const updateRecruitingBoard = async ({
 };
 
 const planAndResolveRound = (
-  state: RecruitingState,
+  state: RecruitingSimulationState,
   context: ReturnType<typeof buildRecruitingContext>,
-  humanTeamId: number,
-  manualAllocations?: Record<number, number>,
+  manual?: RecruitingRoundSubmission,
 ) => {
-  const teamIds = state.teams.map(team => team.teamId);
-  const decisions = manualAllocations
-    ? planAssistedRecruitingDecisions(
-        buildAiRecruitingSnapshot(state, context),
-        teamIds,
-        {
-          teamId: humanTeamId,
-          allocations: manualAllocations,
-        },
-      )
-    : planAiRecruitingDecisions(
-        buildAiRecruitingSnapshot(state, context),
-        teamIds,
-      );
-  const prepared = applyAiRecruitingDecisions(
-    state,
-    decisions,
-    context,
-  );
+  const prepared = prepareRecruitingRound(state, context, { manual });
   const result = resolveRecruitingRound(
     prepared.state,
     prepared.allocations,
     context,
   );
-  return { decisions, result };
+  return { decisions: prepared.decisions, result };
 };
 
 export const advanceRecruitingRound = async ({
@@ -373,8 +357,7 @@ export const advanceRecruitingRound = async ({
     const planned = planAndResolveRound(
       state,
       context,
-      humanTeamId,
-      allocations,
+      { teamId: humanTeamId, allocations },
     );
     const humanDecision = planned.decisions.find(
       decision => decision.teamId === humanTeamId,
@@ -405,15 +388,41 @@ export const advanceRecruitingRound = async ({
   }
 };
 
+const saveRecruitingResults = async (
+  tx: IDBPTransaction<CfbSimDB, typeof RECRUITING_RESULT_STORES, 'readwrite'>,
+  league: LeagueState,
+  state: RecruitingState,
+  existingPlayers: PlayerRecord[],
+) => {
+  const freshmen = buildCommittedFreshmen({
+    prospects: state.prospects,
+    existingPlayers,
+    nextPlayerId: league.idCounters.player,
+    acquisitionYear: state.year,
+  });
+  league.idCounters.player = freshmen.nextPlayerId;
+  league.info.stage = 'recruiting_summary';
+
+  const playerStore = tx.objectStore('players');
+  for (const player of freshmen.players) {
+    await playerStore.add(player);
+  }
+  const originStore = tx.objectStore('playerOrigins');
+  for (const origin of freshmen.origins) {
+    await originStore.add(origin);
+  }
+  await tx.objectStore('recruiting').put(toRecruitingRecord(state));
+  assertCurrentLeagueState(league);
+  await tx.objectStore('league').put({ key: LEAGUE_KEY, value: league });
+  await tx.done;
+};
+
 export const completeRecruitingWithAi = async ({
   allocations,
   ...guard
 }: CompleteRecruitingWithAiInput): Promise<RecruitingCommandCursor> => {
   const db = await getDb();
-  const tx = db.transaction(
-    ['league', 'players', 'recruiting', 'playerOrigins'],
-    'readwrite',
-  );
+  const tx = db.transaction(RECRUITING_RESULT_STORES, 'readwrite');
   try {
     const { league, state } = loadGuardedRecruitingRecords(
       await tx.objectStore('league').get(LEAGUE_KEY),
@@ -433,22 +442,13 @@ export const completeRecruitingWithAi = async ({
     if (violations.length) {
       throw new RecruitingRuleViolationError(violations);
     }
-
-    let working = cloneRecruitingState(state) as RecruitingState;
+    let working: RecruitingSimulationState = state;
     const commitments: RecruitingCommitmentEvent[] = [];
     let firstRound = true;
     while (working.status === 'active') {
-      const planned = planAndResolveRound(
-        working,
-        context,
-        humanTeamId,
-        firstRound ? allocations : undefined,
-      );
-      working = {
-        ...planned.result.state,
-        version: state.version,
-        pendingUserCutIds: [...state.pendingUserCutIds],
-      };
+      const firstSubmission = firstRound ? { teamId: humanTeamId, allocations } : undefined;
+      const planned = planAndResolveRound(working, context, firstSubmission);
+      working = planned.result.state;
       commitments.push(...planned.result.commitments);
       firstRound = false;
     }
@@ -456,27 +456,7 @@ export const completeRecruitingWithAi = async ({
     const signingDay = resolveSigningDay(working, context);
     commitments.push(...signingDay.commitments);
     const next = asPersistedState(signingDay.state, state);
-    const freshmen = buildCommittedFreshmen({
-      prospects: next.prospects,
-      existingPlayers,
-      nextPlayerId: league.idCounters.player,
-      acquisitionYear: next.year,
-    });
-    league.idCounters.player = freshmen.nextPlayerId;
-    league.info.stage = 'recruiting_summary';
-
-    const playerStore = tx.objectStore('players');
-    for (const player of freshmen.players) {
-      await playerStore.add(player);
-    }
-    const originStore = tx.objectStore('playerOrigins');
-    for (const origin of freshmen.origins) {
-      await originStore.add(origin);
-    }
-    await tx.objectStore('recruiting').put(toRecruitingRecord(next));
-    assertCurrentLeagueState(league);
-    await tx.objectStore('league').put({ key: LEAGUE_KEY, value: league });
-    await tx.done;
+    await saveRecruitingResults(tx, league, next, existingPlayers);
     return cursor(league, next, commitments);
   } catch (error) {
     await abortTransaction(tx);
@@ -488,10 +468,7 @@ export const finalizeRecruiting = async (
   guard: RecruitingCommandGuard & { expectedRound: 6 },
 ): Promise<RecruitingCommandCursor> => {
   const db = await getDb();
-  const tx = db.transaction(
-    ['league', 'players', 'recruiting', 'playerOrigins'],
-    'readwrite',
-  );
+  const tx = db.transaction(RECRUITING_RESULT_STORES, 'readwrite');
   try {
     const { league, state } = loadGuardedRecruitingRecords(
       await tx.objectStore('league').get(LEAGUE_KEY),
@@ -504,27 +481,7 @@ export const finalizeRecruiting = async (
     const context = buildRecruitingContext(league.teams, existingPlayers);
     const result = resolveSigningDay(state, context);
     const next = asPersistedState(result.state, state);
-    const freshmen = buildCommittedFreshmen({
-      prospects: next.prospects,
-      existingPlayers,
-      nextPlayerId: league.idCounters.player,
-      acquisitionYear: next.year,
-    });
-    league.idCounters.player = freshmen.nextPlayerId;
-    league.info.stage = 'recruiting_summary';
-
-    const playerStore = tx.objectStore('players');
-    for (const player of freshmen.players) {
-      await playerStore.add(player);
-    }
-    const originStore = tx.objectStore('playerOrigins');
-    for (const origin of freshmen.origins) {
-      await originStore.add(origin);
-    }
-    await tx.objectStore('recruiting').put(toRecruitingRecord(next));
-    assertCurrentLeagueState(league);
-    await tx.objectStore('league').put({ key: LEAGUE_KEY, value: league });
-    await tx.done;
+    await saveRecruitingResults(tx, league, next, existingPlayers);
     return cursor(league, next, result.commitments);
   } catch (error) {
     await abortTransaction(tx);

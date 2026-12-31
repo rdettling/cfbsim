@@ -54,6 +54,7 @@ findings may remain diagnostic when the owning subsystem document says so.
 | `npm run tune:sim` | Bounded in-memory candidate search; never automatic acceptance |
 | `npm run generate:sim-benchmark -- --check` | Network-backed benchmark regeneration without writes |
 | `npm run eval:recruiting-balance -- --seed 20260727 --seeds 3 --seasons 4 --replay-seeds 1` | Representative multi-season recruiting balance and replay |
+| `npm run eval:recruiting-effort -- --seed 20260727 --seeds 3 --tiers 2,4,7` | Paired recruiting and post-cuts roster outcomes for AI-only recruiting and manual bids |
 | `npm run eval:news -- --seed 20260809 --seeds 3 --seasons 2 --replay-seeds 1` | Representative factual, structural, editorial, and replay audit |
 | `npm run eval:awards` | Awards scoring and evaluation report |
 

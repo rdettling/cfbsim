@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { buildTestPlayer, buildTestTeam } from '../../../src/test/fixtures';
 import { buildRecruitingProspect } from '../../../src/test/recruitingFixtures';
 import type { RecruitingSimulationState } from '../../../src/types/recruiting';
-import { runAiRecruitingCycle } from './aiCycle';
+import { runRecruitingCycle } from './recruitingCycle';
 import { buildRecruitingContext } from '../../../src/domain/recruiting/context';
+import { getMaxProspectAllocation } from '../../../src/domain/recruiting/rules';
 import { createTeamRecruitingStates } from '../../../src/domain/recruiting/state';
 import { ROSTER } from '../../../src/domain/rosterConfig';
 
@@ -55,10 +56,10 @@ const makeState = (): RecruitingSimulationState => ({
   teams: createTeamRecruitingStates(teams, context),
 });
 
-describe('AI recruiting cycle baseline', () => {
+describe('recruiting evaluation cycle', () => {
   it('runs six rounds and signing day reproducibly through production rules', () => {
-    const first = runAiRecruitingCycle(makeState(), context);
-    const second = runAiRecruitingCycle(makeState(), context);
+    const first = runRecruitingCycle(makeState(), context);
+    const second = runRecruitingCycle(makeState(), context);
     expect(first).toEqual(second);
     expect(first.state.status).toBe('finalized');
     expect(first.decisionsByRound).toHaveLength(6);
@@ -90,7 +91,24 @@ describe('AI recruiting cycle baseline', () => {
   it('does not mutate the supplied recruiting state', () => {
     const state = makeState();
     const before = structuredClone(state);
-    runAiRecruitingCycle(state, context);
+    runRecruitingCycle(state, context);
     expect(state).toEqual(before);
+  });
+
+  it('runs a manual opening bid on the same starting state as delegation', () => {
+    const state = makeState();
+    const points = getMaxProspectAllocation(state.teams[0].pointBudget);
+    const original = structuredClone(state);
+    const delegated = runRecruitingCycle(state, context);
+    const assisted = runRecruitingCycle(state, context, round => {
+      if (round.round !== 1) return;
+      return { teamId: 1, board: [1], allocations: { 1: points } };
+    });
+
+    expect(state).toEqual(original);
+    expect(assisted.decisionsByRound[0][0].allocations[1]).toBe(points);
+    expect(assisted.state.prospects.map(prospect => prospect.id)).toEqual(
+      delegated.state.prospects.map(prospect => prospect.id),
+    );
   });
 });

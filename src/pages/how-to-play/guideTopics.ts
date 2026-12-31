@@ -206,24 +206,24 @@ export const GUIDE_GROUPS: { label: string; topics: GuideTopic[] }[] = [
         sections: [
           {
             title: 'Build a board around your needs',
-            text: 'Start with the position counts above My Board. A count like LB 8/9 means eight linebackers for nine roster spots at that position. Select Add Recruits, filter by position and stars, and use Add to put prospects on your board. You can track up to 25 at once. Start with a few players at positions you expect to need.',
+            text: 'Start on My Board, where Targets holds your bids and Committed shows who has chosen your program. Open Prospect Market to find recruits and select a name to see their details. Choose a position under Roster needs to open the market filtered to that position.',
           },
           {
             title: 'Set points and advance the round',
-            text: 'Enter Points beside each priority target or use Max to spend up to the available limit. The weekly cap is 30 per recruit. Your entries set manual minimums for the round and the AI can use the available balance within roster and spending limits. Select Advance Week to resolve the round, then review the updated board and set new points.',
+            text: 'Enter a bid in Prospect Market or on My Board. Use Max to spend up to your cap for that recruit. The AI spends the points you leave available. Select Advance Week to resolve your bids and see where you stand, or choose Results to have the AI finish recruiting.',
             image: {
               file: 'recruiting-board',
-              alt: 'Alabama’s recruiting board with three prospects, 50 assigned points, and 70 points available for the AI',
-              caption: 'Alabama puts 30 points on one prospect and 20 on another, leaving 70 points available for the AI.',
+              alt: 'Alabama’s recruiting board with three prospects, 50 assigned points, and 110 available for the AI',
+              caption: 'Alabama bids 30 points on Jamarion Chambers and 20 on Bryson Hall, leaving 110 points for the AI.',
             },
           },
           {
             title: 'Decide whether to stay in the race',
-            text: 'Open a prospect to compare Fit, preferences, and the Interest standings. Fit measures how well your program matches their priorities. Interest and points show where the pursuit stands. A meaningful pursuit requires 20 lifetime points. An early commitment requires an eligible leader with at least 55 interest and a 10-point lead. If another school is far ahead, consider putting your next round’s points toward a different target.',
+            text: 'Select a prospect to compare fit, preferences, and projected interest after this week’s bids. Add the prospect to your board to edit your bid in the same panel. A meaningful pursuit requires 20 lifetime points. A leader can earn an early commitment with at least 55 interest and a 10-point lead once the prospect is ready to decide. Four- and five-stars wait longer before committing.',
             image: {
               file: 'prospect',
-              alt: 'Atticus Bauer’s prospect details with his preferences and the interest standings for competing programs',
-              caption: 'Open a prospect to compare his priorities with the interest and points each program has accumulated.',
+              alt: 'Prospect Market showing Jamarion Chambers’s bid, team interest bars, and preferences',
+              caption: 'Solid bars show current interest. Striped extensions show forecasted gains from this week’s bids.',
             },
           },
           {
@@ -232,7 +232,7 @@ export const GUIDE_GROUPS: { label: string; topics: GuideTopic[] }[] = [
             image: {
               file: 'recruiting-results',
               alt: 'Alabama’s Recruiting Summary with class rank, number of signees, average stars, and team rankings',
-              caption: 'Alabama signs nine players. Team Rankings compares signed classes and Player Rankings shows the national prospect results.',
+              caption: 'Alabama signs 18 players and ranks sixth. Team Rankings compares signed classes, and Player Rankings shows the national prospect results.',
             },
           },
         ],
