@@ -22,8 +22,8 @@ import {
   initializeRecruiting,
   updateRecruitingBoard,
 } from './recruiting';
+import { getMaxProspectAllocation } from '../../recruiting/rules';
 import { RECRUITING } from '../../recruiting/config';
-import { calculateInterestGain, getMaxProspectAllocation } from '../../recruiting/rules';
 
 const STORES = [
   'baseData',
@@ -326,16 +326,7 @@ describe('persistent recruiting commands', () => {
       seed: 81,
     });
     const initialized = (await loadRecruitingState())!;
-    const userProspect = initialized.prospects.find(prospect => {
-      const interest = prospect.interest.find(entry => entry.teamId === 1);
-      return (
-        interest &&
-        interest.initial + calculateInterestGain(20, interest.fit) <
-          RECRUITING.commitmentThreshold
-      );
-    });
-    expect(userProspect).toBeDefined();
-    const userProspectId = userProspect!.id;
+    const userProspectId = initialized.prospects[0].id;
     await updateRecruitingBoard({
       expectedStage: 'recruiting',
       expectedYear: 2025,
@@ -355,6 +346,7 @@ describe('persistent recruiting commands', () => {
     const user = advanced.teams.find(team => team.teamId === 1)!;
     const ai = advanced.teams.find(team => team.teamId === 2)!;
     expect(advanced).toMatchObject({ round: 2, version: 3 });
+    expect(advanced.prospects.every(prospect => prospect.committedTeamId === null)).toBe(true);
     expect(user.board).toContain(userProspectId);
     expect(user.allocations).toEqual({});
     expect(result.assistance.pointsAdded).toBeGreaterThan(0);
@@ -369,7 +361,8 @@ describe('persistent recruiting commands', () => {
     expect(
       advanced.prospects.some(prospect =>
         prospect.interest.some(
-          entry => entry.teamId === 2 && entry.lifetimePoints >= 20,
+          entry => entry.teamId === 2 &&
+            entry.lifetimePoints >= RECRUITING.meaningfulPursuitPoints,
         ),
       ),
     ).toBe(true);
@@ -446,7 +439,9 @@ describe('persistent recruiting commands', () => {
     });
     expect(completed.teams.every(team => !Object.keys(team.allocations).length))
       .toBe(true);
-    expect(result.commitments.length).toBeGreaterThan(0);
+    const signees = completed.prospects.filter(prospect => prospect.committedTeamId !== null);
+    expect(signees.length).toBeGreaterThan(0);
+    expect(signees.every(prospect => prospect.committedRound === 'signing_day')).toBe(true);
 
     const beforeStale = await snapshot();
     await expect(

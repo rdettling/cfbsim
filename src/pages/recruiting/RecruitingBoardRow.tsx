@@ -7,13 +7,6 @@ import { RecruitingBidControls } from './RecruitingBidControls';
 type Prospect = RecruitingPageData['prospects'][number];
 
 const prospectStatus = (prospect: Prospect, teamId: number, meaningfulPursuitPoints: number) => {
-  if (prospect.commitment) {
-    const week = prospect.commitment.round;
-    return {
-      label: week === 'signing_day' ? 'Signing Day' : `Week ${week}`,
-      color: 'success.dark',
-    };
-  }
   if (!prospect.canAcceptCommitment) return { label: 'No room at position', color: 'warning.dark' };
 
   const own = prospect.standings.find(standing => standing.teamId === teamId);
@@ -25,7 +18,7 @@ const prospectStatus = (prospect: Prospect, teamId: number, meaningfulPursuitPoi
     };
   }
   if (prospect.leaderTeamId !== null) {
-    const gap = prospect.leaderInterest - (own?.totalInterest ?? prospect.userFit * 0.4);
+    const gap = prospect.leaderInterest - prospect.userBid.currentInterest;
     if (gap > 0) return { label: `${gap.toFixed(1)} behind`, color: 'warning.dark' };
   }
   const needed = meaningfulPursuitPoints - (own?.lifetimePoints ?? 0);
@@ -42,7 +35,6 @@ export const RecruitingBoardRow = ({
   perProspectCap,
   userTeamId,
   meaningfulPursuitPoints,
-  showingTargets,
   editable,
   busy,
   onSelect,
@@ -55,7 +47,6 @@ export const RecruitingBoardRow = ({
   perProspectCap: number;
   userTeamId: number;
   meaningfulPursuitPoints: number;
-  showingTargets: boolean;
   editable: boolean;
   busy: boolean;
   onSelect: () => void;
@@ -89,13 +80,13 @@ export const RecruitingBoardRow = ({
       </TableCell>
       <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' } }}>
         <Typography variant="body2" color={status.color}>{status.label}</Typography>
-        {showingTargets && prospect.leaderTeamId !== null && prospect.leaderTeamId !== userTeamId && (
+        {prospect.leaderTeamId !== null && prospect.leaderTeamId !== userTeamId && (
           <Typography component="div" variant="caption" color="text.secondary">
             {prospect.standings.find(standing => standing.leader)?.teamName} leads
           </Typography>
         )}
       </TableCell>
-      {showingTargets && (
+      {editable && (
         <TableCell align="right">
           <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'flex-end', gap: { xs: 0.2, sm: 0.5 } }}>
             <RecruitingBidControls name={name} points={points} availablePoints={availablePoints}

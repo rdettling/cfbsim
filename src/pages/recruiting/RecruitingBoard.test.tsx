@@ -5,18 +5,15 @@ import { RecruitingBoard } from './RecruitingBoard';
 const renderBoard = (advanceLabel: string, editable = true) => renderToStaticMarkup(
   <RecruitingBoard
     targets={[]}
-    commitments={[]}
     allocations={{}}
     availablePoints={100}
     recruiting={{
       teamId: 1,
       pointBudget: 100,
-      perProspectCap: 25,
+      perProspectCap: 20,
       boardLimit: 25,
       boardIds: [],
-      commitmentIds: [],
-      baseSigningCapacity: 12,
-      maximumSigningCapacity: 16,
+      leadingRaces: 0,
       remainingBaseSlots: 12,
       remainingMaximumSlots: 16,
       positions: [],
@@ -36,11 +33,11 @@ const renderBoard = (advanceLabel: string, editable = true) => renderToStaticMar
 );
 
 describe('RecruitingBoard', () => {
-  it('keeps the prospect market, commitments and weekly advancement beside the board', () => {
+  it('keeps the prospect market and weekly advancement beside the board', () => {
     const markup = renderBoard('Advance Week');
 
     expect(markup).toContain('Targets (0/25)');
-    expect(markup).toContain('Committed (0)');
+    expect(markup).not.toContain('Committed');
     expect(markup).toContain('Clear Points');
     expect(markup).toContain('Advance Week');
     expect(markup).toContain('Prospect Market');

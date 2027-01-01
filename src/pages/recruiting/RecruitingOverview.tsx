@@ -1,5 +1,5 @@
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import { Box, ButtonBase, Divider, LinearProgress, Paper, Stack, Typography } from '@mui/material';
+import { Box, ButtonBase, Divider, Paper, Stack, Typography } from '@mui/material';
 import type { RecruitingPageData } from '../../types/pages';
 
 type Recruiting = NonNullable<RecruitingPageData['userRecruiting']>;
@@ -11,7 +11,6 @@ export const RecruitingOverview = ({
   recruiting: Recruiting;
   onBrowsePosition: (position: string) => void;
 }) => {
-  const signed = recruiting.commitmentIds.length;
   const needs = recruiting.positions
     .filter(position => position.softDeficit > 0 || position.starterShortage > 0)
     .sort((left, right) => right.starterShortage - left.starterShortage || right.softDeficit - left.softDeficit);
@@ -22,13 +21,10 @@ export const RecruitingOverview = ({
       <Box sx={{ p: 2 }}>
         <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 700 }}>Signing class</Typography>
         <Stack direction="row" spacing={0.75} sx={{ alignItems: 'baseline', mt: 0.5 }}>
-          <Typography variant="h5" sx={{ fontWeight: 700 }}>{signed}</Typography>
-          <Typography variant="body2" color="text.secondary">committed</Typography>
+          <Typography variant="h5" sx={{ fontWeight: 700 }}>{recruiting.leadingRaces}</Typography>
+          <Typography variant="body2" color="text.secondary">races led</Typography>
         </Stack>
-        <LinearProgress variant="determinate"
-          value={recruiting.maximumSigningCapacity ? signed / recruiting.maximumSigningCapacity * 100 : 0}
-          aria-label="Signing capacity used" sx={{ mt: 0.75, mb: 1, borderRadius: 1 }} />
-        <Typography color="text.secondary" variant="body2">
+        <Typography color="text.secondary" variant="body2" sx={{ mt: 0.75 }}>
           {recruiting.remainingBaseSlots} base slots left · {recruiting.remainingMaximumSlots} total with oversigning
         </Typography>
       </Box>

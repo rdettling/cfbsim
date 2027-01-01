@@ -86,16 +86,12 @@ export const useRecruitingWorkspace = (
     }
   }, [data]);
 
-  const { boardProspects, committedProspects } = useMemo(() => {
+  const boardProspects = useMemo(() => {
     const byId = new Map(data?.prospects.map(prospect => [prospect.id, prospect]));
-    const findProspects = (ids: number[]) => ids.flatMap(id => {
+    return (data?.userRecruiting?.boardIds ?? []).flatMap(id => {
       const prospect = byId.get(id);
       return prospect ? [prospect] : [];
     });
-    return {
-      boardProspects: findProspects(data?.userRecruiting?.boardIds ?? []),
-      committedProspects: findProspects(data?.userRecruiting?.commitmentIds ?? []),
-    };
   }, [data]);
   const draftPoints = Object.values(draftAllocations).reduce(
     (total, points) => total + points,
@@ -190,7 +186,6 @@ export const useRecruitingWorkspace = (
 
   const advanceWeek = () => {
     if (!guard || !allocationsValid || !data?.userRecruiting) return;
-    const userTeamId = data.userRecruiting.teamId;
     const allocations = normalizedAllocations(draftAllocations);
     void runCommand(
       () =>
@@ -200,10 +195,7 @@ export const useRecruitingWorkspace = (
         }),
       result => {
         const advanced = result as RecruitingRoundCommandResult;
-        const commitments = advanced.commitments.filter(
-          commitment => commitment.teamId === userTeamId,
-        ).length;
-        return `Week complete. The AI assigned ${advanced.assistance.pointsAdded} points. Your team received ${commitments} commitment${commitments === 1 ? '' : 's'}.`;
+        return `Bids resolved. The AI assigned ${advanced.assistance.pointsAdded} points.`;
       },
     );
   };
@@ -212,15 +204,13 @@ export const useRecruitingWorkspace = (
     if (!guard || guard.expectedRound !== 6) return;
     void runCommand(
       () => finalizeRecruiting({ ...guard, expectedRound: 6 }),
-      result =>
-        `Signing Day completed with ${result.commitments.length} commitment${result.commitments.length === 1 ? '' : 's'}.`,
+      () => 'Signing Day complete.',
       { navigateOnSuccess: true },
     );
   };
 
   return {
     boardProspects,
-    committedProspects,
     draftAllocations,
     setDraftAllocations,
     draftPoints,

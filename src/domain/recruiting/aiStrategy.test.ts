@@ -5,6 +5,7 @@ import type { RecruitingSimulationState } from '../../types/recruiting';
 import { applyAiRecruitingDecisions, prepareRecruitingRound } from './aiRound';
 import { buildAiRecruitingSnapshot } from './aiSnapshot';
 import { getRecruitingBidForecast } from './bidForecast';
+import { AI_RECRUITING, RECRUITING } from './config';
 import {
   planAiRecruitingDecisions,
   planAssistedRecruitingDecisions,
@@ -132,10 +133,10 @@ describe('AI recruiting decisions', () => {
     state.prospects = [buildRecruitingProspect({ stars: 5 })];
 
     const prepared = prepareRecruitingRound(state, eliteContext);
-    expect(prepared.allocations[1][1]).toBeGreaterThanOrEqual(20);
-    expect(prepared.allocations[2][1]).toBeGreaterThanOrEqual(20);
-    const result = resolveRecruitingRound(prepared.state, prepared.allocations, eliteContext);
-    expect(result.commitments).toEqual([]);
+    expect(prepared.allocations[1][1]).toBeGreaterThanOrEqual(RECRUITING.meaningfulPursuitPoints);
+    expect(prepared.allocations[2][1]).toBeGreaterThanOrEqual(RECRUITING.meaningfulPursuitPoints);
+    const result = resolveRecruitingRound(prepared.state, prepared.allocations);
+    expect(result.prospects[0].committedTeamId).toBeNull();
   });
 
   it('is deterministic, order-independent, concentrated, and validator-safe', () => {
@@ -145,7 +146,7 @@ describe('AI recruiting decisions', () => {
       expect(team.remainingTargetSlots).toBe(
         Math.min(
           team.remainingMaximumSlots,
-          team.remainingBaseSlots + 2,
+          team.remainingBaseSlots + AI_RECRUITING.targetOversignings,
         ),
       );
     });
@@ -177,7 +178,7 @@ describe('AI recruiting decisions', () => {
       )).toBeLessThanOrEqual(snapshot.teams.find(team => team.teamId === decision.teamId)!.pointBudget);
       expect(
         Object.values(decision.allocations).every(
-          points => points >= 20,
+          points => points >= RECRUITING.meaningfulPursuitPoints,
         ),
       ).toBe(true);
     });
@@ -241,13 +242,84 @@ describe('AI recruiting decisions', () => {
     expect(full.allocations).toEqual({});
   });
 
-  it('targets two oversignings while preserving the legal four-player allowance', () => {
+  it('uses late leads to decide whether to keep chasing a contested target', () => {
+    const state = makeState();
+    state.round = 5;
+    state.teams[0].baseSigningCapacity = 1;
+    state.teams[0].board = [1, 2];
+    state.prospects[0].interest = [
+      { teamId: 1, fit: 100, initial: 40, earned: 25, lifetimePoints: 20 },
+      { teamId: 2, fit: 100, initial: 40, earned: 20, lifetimePoints: 20 },
+    ];
+    state.prospects[1].interest = [
+      { teamId: 1, fit: 80, initial: 32, earned: 20, lifetimePoints: 20 },
+      { teamId: 2, fit: 80, initial: 32, earned: 25, lifetimePoints: 20 },
+    ];
+    const plan = () => planAiRecruitingDecisions(buildAiRecruitingSnapshot(state, context), [1])[0];
+
+    expect(plan().board).toContain(2);
+
+    state.prospects[0].interest[1].earned = 30;
+    const behind = plan();
+    expect(behind.board).not.toContain(2);
+    expect(behind.board.some(id => id === 3 || id === 4)).toBe(true);
+  });
+
+  it('reopens a strong-fit elite pursuit that a final bid can still win', () => {
+    const eliteContext = buildRecruitingContext([{ ...teams[0], prestige: 7 }, teams[1]], players);
+    const state = makeState();
+    state.round = 6;
+    state.teams = createTeamRecruitingStates([...eliteContext.teamsById.values()], eliteContext);
+    state.prospects = [buildRecruitingProspect({
+      stars: 5,
+      interest: [
+        { teamId: 1, fit: 95, initial: 38, earned: 25, lifetimePoints: 20 },
+        { teamId: 2, fit: 20, initial: 8, earned: 80, lifetimePoints: 94 },
+      ],
+    })];
+
+    const [decision] = planAiRecruitingDecisions(buildAiRecruitingSnapshot(state, eliteContext), [1]);
+
+    expect(decision.board).toEqual([1]);
+    expect(decision.allocations[1]).toBeGreaterThan(0);
+  });
+
+  it('uses leftover points to open one winnable challenge after covering the class target', () => {
+    const state = makeState();
+    state.round = 3;
+    state.teams[0].board = [1];
+    state.prospects[0].interest = [
+      { teamId: 1, fit: 90, initial: 36, earned: 60, lifetimePoints: 50 },
+    ];
+    for (const prospect of state.prospects.slice(1, 3)) {
+      prospect.stars = 3;
+      prospect.interest = [{ teamId: 2, fit: 50, initial: 20, earned: 20, lifetimePoints: 20 }];
+    }
+    const snapshot = buildAiRecruitingSnapshot(state, context);
+    snapshot.teams[0].remainingTargetSlots = 1;
+    const manual = { teamId: 1, allocations: { 1: 7 } };
+
+    const [decision] = planAssistedRecruitingDecisions(snapshot, [1], manual);
+
+    expect(decision.board).toContain(1);
+    expect(decision.allocations[1]).toBeGreaterThanOrEqual(7);
+    const challengers = decision.board.filter(id => id !== 1);
+    expect(challengers).toHaveLength(1);
+    expect([2, 3]).toContain(challengers[0]);
+    expect(decision.allocations[challengers[0]]).toBeGreaterThanOrEqual(RECRUITING.meaningfulPursuitPoints);
+
+    snapshot.teams[0].pointBudget = manual.allocations[1] + RECRUITING.meaningfulPursuitPoints - 1;
+    const [constrained] = planAssistedRecruitingDecisions(snapshot, [1], manual);
+    expect(constrained.board).toEqual([1]);
+  });
+
+  it('targets three oversignings while preserving the legal four-player allowance', () => {
     const state = makeState();
     const team = state.teams[0];
     team.baseSigningCapacity = 0;
     team.oversignCapacity = 4;
-    team.commitmentIds = [1, 2];
-    team.board = [3, 4];
+    team.commitmentIds = [1, 2, 3];
+    team.board = [4];
     state.prospects.slice(0, 4).forEach(prospect => {
       prospect.interest = [
         {
@@ -266,7 +338,7 @@ describe('AI recruiting decisions', () => {
     )!;
     expect(teamSnapshot.remainingBaseSlots).toBe(0);
     expect(teamSnapshot.remainingTargetSlots).toBe(0);
-    expect(teamSnapshot.remainingMaximumSlots).toBe(2);
+    expect(teamSnapshot.remainingMaximumSlots).toBe(1);
 
     const decision = planAiRecruitingDecisions(snapshot, [team.teamId])[0];
     expect(decision.board).toEqual([]);
@@ -358,9 +430,9 @@ describe('AI recruiting decisions', () => {
     const team = state.teams[0];
     team.baseSigningCapacity = 0;
     team.oversignCapacity = 4;
-    team.commitmentIds = [1, 2];
-    const { state: boarded } = updateRecruitingBoard(state, team.teamId, [3], context);
-    const allocations = { 3: 23 };
+    team.commitmentIds = [1, 2, 3];
+    const { state: boarded } = updateRecruitingBoard(state, team.teamId, [4], context);
+    const allocations = { 4: 23 };
     expect(validateAllocations(boarded, team.teamId, allocations)).toEqual([]);
 
     const [decision] = planAssistedRecruitingDecisions(
@@ -369,7 +441,7 @@ describe('AI recruiting decisions', () => {
       { teamId: team.teamId, allocations },
     );
 
-    expect(decision.board).toEqual([3]);
+    expect(decision.board).toEqual([4]);
     expect(decision.allocations).toEqual(allocations);
   });
 
@@ -388,8 +460,8 @@ describe('AI recruiting decisions', () => {
     const rivalBids = [...forecast.rivalsByProspect.entries()].map(([id, [rival]]) => [id, rival.points]);
     expect(rivalBids.length).toBeGreaterThan(0);
     expect(Object.fromEntries(rivalBids)).toEqual(allocations[2]);
-    const resolved = resolveRecruitingRound(prepared, allocations, context);
-    for (const prospect of resolved.state.prospects) {
+    const resolved = resolveRecruitingRound(prepared, allocations);
+    for (const prospect of resolved.prospects) {
       const rival = forecast.rivalsByProspect.get(prospect.id)?.[0];
       if (!rival) continue;
       const interest = prospect.interest.find(entry => entry.teamId === 2)!;
@@ -414,7 +486,7 @@ describe('AI recruiting decisions', () => {
     const [before] = planAiRecruitingDecisions(opening, [2]);
     expect(before.allocations[1]).toBeGreaterThan(0);
 
-    const { state: resolved } = resolveRecruitingRound(boarded, { 1: { 1: 30 } }, raceContext);
+    const resolved = resolveRecruitingRound(boarded, { 1: { 1: 30 } });
     expect(resolved.round).toBe(2);
     expect(resolved.prospects[0].committedTeamId).toBeNull();
     const nextWeek = buildAiRecruitingSnapshot(resolved, raceContext);

@@ -7,7 +7,6 @@ import { RECRUITING } from './config';
 import type { RecruitingContext } from './context';
 import {
   calculateInterestGain,
-  getFirstCommitmentWeek,
   RecruitingRuleViolationError,
   roundRecruitingValue,
 } from './rules';
@@ -24,7 +23,6 @@ const commit = (
   state: RecruitingSimulationState,
   prospectId: number,
   teamId: number,
-  round: RecruitingSimulationState['round'] | 'signing_day',
   prospectsById: ReturnType<
     typeof indexRecruitingState
   >['prospectsById'],
@@ -32,7 +30,7 @@ const commit = (
 ) => {
   const prospect = prospectsById.get(prospectId)!;
   prospect.committedTeamId = teamId;
-  prospect.committedRound = round;
+  prospect.committedRound = 'signing_day';
   state.teams.forEach(team => {
     team.board = team.board.filter(id => id !== prospectId);
     delete team.allocations[prospectId];
@@ -51,8 +49,7 @@ const statusError = (
 export const resolveRecruitingRound = (
   source: RecruitingSimulationState,
   allocationsByTeam: Record<number, Record<number, number>>,
-  context: RecruitingContext,
-): RecruitingResolution => {
+): RecruitingSimulationState => {
   if (source.status !== 'active') throw statusError(source, 'INVALID_STATUS');
   if (source.round < 1 || source.round > RECRUITING.rounds) {
     throw statusError(source, 'INVALID_ROUND');
@@ -60,7 +57,7 @@ export const resolveRecruitingRound = (
 
   const state = cloneRecruitingState(source);
   const stateIndex = indexRecruitingState(state);
-  const { prospectsById, teamsById } = stateIndex;
+  const { prospectsById } = stateIndex;
   state.teams.forEach(team => {
     const allocations = allocationsByTeam[team.teamId] ?? {};
     const violations = validateAllocations(
@@ -70,7 +67,6 @@ export const resolveRecruitingRound = (
       stateIndex,
     );
     if (violations.length) throw new RecruitingRuleViolationError(violations);
-    team.allocations = { ...allocations };
     Object.entries(allocations).forEach(([prospectIdText, points]) => {
       if (points <= 0) return;
       const prospect = prospectsById.get(Number(prospectIdText))!;
@@ -84,45 +80,6 @@ export const resolveRecruitingRound = (
     });
   });
 
-  const commitments: RecruitingCommitmentEvent[] = [];
-  [...state.prospects]
-    .filter(prospect => prospect.committedTeamId === null && state.round >= getFirstCommitmentWeek(prospect.stars, true))
-    .sort((left, right) => left.nationalRank - right.nationalRank)
-    .forEach(prospect => {
-      const candidates = getRecruitingCommitmentCandidates(
-        state,
-        prospect.id,
-        context,
-        'round',
-        stateIndex,
-      );
-      const leader = candidates[0];
-      if (!leader) return;
-      const runnerUp = candidates[1];
-      if (state.round < getFirstCommitmentWeek(prospect.stars, Boolean(runnerUp))) return;
-      const lead =
-        leader.totalInterest - (runnerUp?.totalInterest ?? 0);
-      if (
-        leader.totalInterest < RECRUITING.commitmentThreshold ||
-        lead < RECRUITING.commitmentLead
-      ) {
-        return;
-      }
-      commit(
-        state,
-        prospect.id,
-        leader.team.teamId,
-        state.round,
-        prospectsById,
-        teamsById,
-      );
-      commitments.push({
-        prospectId: prospect.id,
-        teamId: leader.team.teamId,
-        round: state.round,
-      });
-    });
-
   state.teams.forEach(team => {
     team.allocations = {};
   });
@@ -131,7 +88,7 @@ export const resolveRecruitingRound = (
   } else {
     state.round = (state.round + 1) as RecruitingSimulationState['round'];
   }
-  return { state, commitments };
+  return state;
 };
 
 export const resolveSigningDay = (
@@ -156,7 +113,6 @@ export const resolveSigningDay = (
         state,
         prospect.id,
         context,
-        'signing_day',
         { prospectsById, teamsById },
       );
       const leader = candidates[0];
@@ -165,14 +121,12 @@ export const resolveSigningDay = (
         state,
         prospect.id,
         leader.team.teamId,
-        'signing_day',
         prospectsById,
         teamsById,
       );
       commitments.push({
         prospectId: prospect.id,
         teamId: leader.team.teamId,
-        round: 'signing_day',
       });
     });
   state.status = 'finalized';

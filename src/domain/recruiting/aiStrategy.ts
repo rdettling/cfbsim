@@ -7,10 +7,12 @@ import type {
 import { allocateAiRecruitingBudget } from './aiAllocation';
 import {
   buildAiRecruitingCandidates,
+  countCandidatesByPosition,
   orderAiRecruitingCandidates,
 } from './aiCandidates';
-import { admitAiRecruitingPursuits } from './aiPursuitAllocator';
-import { RECRUITING } from './config';
+import { admitAiRecruitingPursuits, findRecruitingChallenge } from './aiPursuitAllocator';
+import { AI_RECRUITING, RECRUITING } from './config';
+import { calculateInterestGain } from './rules';
 
 export interface AssistedRecruitingPlan {
   teamId: number;
@@ -24,7 +26,7 @@ const planTeamRecruitingDecision = (
 ): AiRecruitingDecision => {
   const candidates = buildAiRecruitingCandidates(market, team);
   const minimums = manualMinimums ?? {};
-  const active =
+  const qualified =
     team.remainingTargetSlots > 0
       ? candidates.filter(
           candidate =>
@@ -34,34 +36,54 @@ const planTeamRecruitingDecision = (
               RECRUITING.meaningfulPursuitPoints,
         )
       : [];
-  // Leave space to pursue alternatives while behind in known races.
-  const leadingPursuits = active.filter(
-    candidate => candidate.ownInterest >= candidate.competitorInterest,
-  ).length;
-  const openPursuitSlots = Math.max(0, team.remainingTargetSlots - leadingPursuits);
+  const leading = qualified.filter(candidate => {
+    const manualBid = minimums[candidate.prospect.id] ?? 0;
+    const interest = candidate.ownInterest + calculateInterestGain(manualBid, candidate.fit);
+    return interest > candidate.competitorInterest;
+  });
+  const coveredByPosition = countCandidatesByPosition(leading);
+  const needsStarters = Object.entries(team.positions).some(([position, need]) =>
+    need.starterShortage > (coveredByPosition.get(position) ?? 0),
+  );
+  const fillingOpenSlots = market.remainingRounds <= AI_RECRUITING.rosterFillRounds &&
+    (leading.length < team.remainingBaseSlots || needsStarters);
+  const active = fillingOpenSlots ? leading : qualified;
+  const admissionCandidates = fillingOpenSlots
+    ? candidates.filter(candidate => candidate.ownInterest >= candidate.competitorInterest)
+    : candidates;
+  const openPursuitSlots = Math.max(0, team.remainingTargetSlots - leading.length);
   const occupiedBoardSlots = manualMinimums ? team.board.length : active.length;
   const maximumAdmissions = Math.min(
     openPursuitSlots,
-    RECRUITING.boardLimit - occupiedBoardSlots,
+    team.boardLimit - occupiedBoardSlots,
   );
-  const admitted = admitAiRecruitingPursuits(
+  const { admitted, remainingBudget } = admitAiRecruitingPursuits(
     team,
-    candidates,
+    admissionCandidates,
     active,
     minimums,
     maximumAdmissions,
   );
-  const orderedActive = orderAiRecruitingCandidates([...active, ...admitted], team);
+  // Fund normal class needs first. Use one remaining board slot for a winnable race.
+  const canOpenChallenge = !fillingOpenSlots && market.remainingRounds > 1 &&
+    remainingBudget >= RECRUITING.meaningfulPursuitPoints && active.length + admitted.length <= team.remainingTargetSlots;
+  const challenge = (canOpenChallenge || fillingOpenSlots) && team.remainingTargetSlots > 0 &&
+    occupiedBoardSlots + admitted.length < team.boardLimit
+    ? findRecruitingChallenge(team, candidates, active, admitted, fillingOpenSlots)
+    : undefined;
+  const retained = challenge && fillingOpenSlots && !active.includes(challenge) ? [...active, challenge] : active;
+  if (challenge && !fillingOpenSlots) admitted.push(challenge);
+  const orderedActive = orderAiRecruitingCandidates([...retained, ...admitted], team);
   const preservedBoard = manualMinimums ? team.board : [];
   const board = [
     ...preservedBoard,
     ...orderedActive
       .map(candidate => candidate.prospect.id)
       .filter(prospectId => !preservedBoard.includes(prospectId)),
-  ].slice(0, RECRUITING.boardLimit);
+  ].slice(0, team.boardLimit);
   const allocations =
     team.remainingTargetSlots > 0
-      ? allocateAiRecruitingBudget(team, active, admitted, minimums)
+      ? allocateAiRecruitingBudget(team, retained, admitted, minimums)
       : { ...minimums };
   const offBoardAllocations = Object.keys(allocations)
     .map(Number)

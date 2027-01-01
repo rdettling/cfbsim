@@ -17,7 +17,6 @@ const Recruiting = () => {
   const { data, loading, error, refresh } = useDomainData<RecruitingPageData>({ fetcher: loadRecruiting });
   const {
     boardProspects,
-    committedProspects,
     draftAllocations,
     setDraftAllocations,
     draftPoints,
@@ -55,7 +54,7 @@ const Recruiting = () => {
                   My Board
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  {cursor.status === 'active' ? `Week ${cursor.round} of 6` : 'Signing Day'}
+                  {cursor.status === 'active' ? `Week ${cursor.round} of 6` : 'Bidding closed'}
                 </Typography>
               </Stack>
               {cursor.status === 'active' && (
@@ -73,7 +72,7 @@ const Recruiting = () => {
             </Paper>
             {cursor.status === 'ready_for_signing_day' && (
               <Alert severity="info">
-                Unsigned recruits choose the eligible team with the most interest. Resolve Signing Day to finish the class.
+                Resolve Signing Day to award recruits to the eligible teams with the most interest.
               </Alert>
             )}
             {!allocationsValid && (
@@ -84,7 +83,6 @@ const Recruiting = () => {
               gridTemplateRows: { lg: 'minmax(0, 1fr)' }, gap: 1.5, flex: { lg: 1 }, minHeight: 0 }}>
               <RecruitingBoard
                 targets={boardProspects}
-                commitments={committedProspects}
                 recruiting={recruiting}
                 allocations={draftAllocations}
                 availablePoints={availablePoints}
@@ -93,7 +91,7 @@ const Recruiting = () => {
                 editable={cursor.status === 'active'}
                 onSelect={prospect => setMarket({
                   prospectId: prospect.id,
-                  availability: prospect.commitment ? 'class' : 'board',
+                  availability: 'board',
                 })}
                 onAllocationChange={updateBid}
                 onRemove={id => changeBoard(id, false)}
@@ -118,7 +116,6 @@ const Recruiting = () => {
               positions={data.positions}
               recruiting={recruiting}
               userTeamName={data.team.name}
-              week={cursor.round}
               allocations={draftAllocations}
               availablePoints={availablePoints}
               initial={market}

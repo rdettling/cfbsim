@@ -13,10 +13,10 @@ import {
 } from './config';
 import { buildRecruitingContext } from './context';
 import { calculateTeamFit } from './fit';
+import { calculateInitialInterest } from './rules';
 import type { RandomSource } from '../utils/random';
 import { createSeededRandom } from '../utils/random';
 
-const round3 = (value: number) => Math.round(value * 1000) / 1000;
 const STAR_ORDER = [5, 4, 3, 2] as const;
 const MINIMUM_RATING = 25;
 const TALENT_CORRELATION = 0.3;
@@ -338,7 +338,7 @@ export const generateProspectPool = ({
         return {
           teamId: team.id,
           fit,
-          initial: round3(fit * 0.4),
+          initial: calculateInitialInterest(fit),
           earned: 0,
           lifetimePoints: 0,
           tie: root.fork(`initial:${prospect.id}:${team.id}`).next(),

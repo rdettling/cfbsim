@@ -4,11 +4,17 @@ import { getDb } from '../../../db/db';
 import {
   buildTestLeague,
   buildTestPlayer,
+  buildTestTeam,
 } from '../../../test/fixtures';
 import {
   buildRecruitingProspect,
   buildRecruitingState,
 } from '../../../test/recruitingFixtures';
+import type { PlayerRecord } from '../../../types/db';
+import type { LeagueState } from '../../../types/league';
+import type { RecruitingState } from '../../../types/recruiting';
+import { buildRecruitingContext } from '../../recruiting/context';
+import { createTeamRecruitingStates } from '../../recruiting/state';
 import { loadRecruiting } from './loadRecruiting';
 
 const stores = [
@@ -31,8 +37,20 @@ const resetDatabase = async () => {
   await tx.done;
 };
 
-const seedRecruiting = async () => {
+const writeRecruitingFixture = async (
+  league: LeagueState,
+  state: RecruitingState,
+  players: PlayerRecord[],
+) => {
   const db = await getDb();
+  const tx = db.transaction(['league', 'recruiting', 'players'], 'readwrite');
+  await tx.objectStore('league').put({ key: 'current', value: league });
+  await tx.objectStore('recruiting').put({ key: 'current', value: state });
+  await Promise.all(players.map(player => tx.objectStore('players').put(player)));
+  await tx.done;
+};
+
+const seedRecruiting = async () => {
   const prospect = buildRecruitingProspect({
     interest: [
       {
@@ -61,14 +79,7 @@ const seedRecruiting = async () => {
       },
     ],
   });
-  const tx = db.transaction(['league', 'recruiting', 'players'], 'readwrite');
-  await tx.objectStore('league').put({
-    key: 'current',
-    value: buildTestLeague('recruiting'),
-  });
-  await tx.objectStore('recruiting').put({ key: 'current', value: state });
-  await tx.objectStore('players').put(buildTestPlayer());
-  await tx.done;
+  await writeRecruitingFixture(buildTestLeague('recruiting'), state, [buildTestPlayer()]);
 };
 
 const snapshot = async () => {
@@ -98,7 +109,7 @@ describe('loadRecruiting', () => {
     });
     expect(result.userRecruiting).toMatchObject({
       pointBudget: 105,
-      perProspectCap: 26,
+      perProspectCap: 21,
       boardIds: [1],
       remainingBaseSlots: 1,
     });
@@ -106,9 +117,7 @@ describe('loadRecruiting', () => {
     expect(result.userRecruiting).not.toHaveProperty('savedPoints');
     expect(result.userRecruiting).not.toHaveProperty('remainingPoints');
     expect(result.rules).toEqual({
-      meaningfulPursuitPoints: 20,
-      commitmentThreshold: 55,
-      commitmentLead: 10,
+      meaningfulPursuitPoints: 10,
     });
     expect(result.prospects[0]).toMatchObject({
       id: 1,
@@ -116,9 +125,7 @@ describe('loadRecruiting', () => {
       onUserBoard: true,
       leaderTeamId: 1,
       leaderInterest: 57,
-      commitmentThresholdRemaining: 0,
-      commitmentLeadRemaining: 0,
-      userBid: { currentInterest: 57, fit: 80, aiPoints: 26 },
+      userBid: { currentInterest: 57, fit: 80, aiPoints: 21 },
       standings: [
         {
           teamId: 1,
@@ -138,6 +145,34 @@ describe('loadRecruiting', () => {
     expect(result.prospects[0]).not.toHaveProperty('publicRatingMax');
     expect(result.cursor).not.toHaveProperty('seed');
     expect(await snapshot()).toEqual(before);
+  });
+
+  it('shows the current eligible leader alongside the forecast without awarding a recruit', async () => {
+    const teams = [
+      buildTestTeam({ prestige: 1, ranking: 2, state: 'OS' }),
+      buildTestTeam({ id: 2, name: 'Prospect State', abbreviation: 'PST', prestige: 7 }),
+    ];
+    const players = teams.map(team => buildTestPlayer({ id: team.id, teamId: team.id }));
+    const context = buildRecruitingContext(teams, players);
+    const prospect = buildRecruitingProspect({
+      stars: 5,
+      interest: [{ teamId: 2, fit: 100, initial: 40, earned: 25, lifetimePoints: 20 }],
+    });
+    const [user, rival] = createTeamRecruitingStates(teams, context);
+    rival.board = [prospect.id];
+    const state = buildRecruitingState({
+      round: 1,
+      status: 'active',
+      prospects: [prospect],
+      teams: [user, rival],
+    });
+    await writeRecruitingFixture(buildTestLeague('recruiting', { teams }), state, players);
+
+    const { prospects: [projected] } = await loadRecruiting();
+
+    expect(projected.standings.filter(row => row.eligible).map(row => row.teamId)).toEqual([2]);
+    expect(projected.projectedRivalOffers.map(offer => offer.teamId)).toEqual([2]);
+    expect(projected).toMatchObject({ leaderTeamId: 2, commitment: null });
   });
 
   it('is stable across repeated reads', async () => {

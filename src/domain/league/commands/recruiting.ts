@@ -19,7 +19,6 @@ import {
   type InitializeRecruitingInput,
   type RecruitingCommandCursor,
   type RecruitingCommandGuard,
-  type RecruitingCommitmentEvent,
   type RecruitingRoundCommandResult,
   type RecruitingSimulationState,
   type RecruitingState,
@@ -135,7 +134,6 @@ const assertStatus = (
 const cursor = (
   league: LeagueState,
   state: RecruitingState,
-  commitments: RecruitingCommitmentEvent[] = [],
 ): RecruitingCommandCursor => ({
   stage: league.info.stage as RecruitingCommandCursor['stage'],
   year: state.year,
@@ -146,7 +144,6 @@ const cursor = (
     league.info.stage === 'recruiting_summary'
       ? ROUTES.RECRUITING_SUMMARY
       : ROUTES.RECRUITING,
-  commitments,
 });
 
 const asPersistedState = (
@@ -318,12 +315,8 @@ const planAndResolveRound = (
   manual?: RecruitingRoundSubmission,
 ) => {
   const prepared = prepareRecruitingRound(state, context, { manual });
-  const result = resolveRecruitingRound(
-    prepared.state,
-    prepared.allocations,
-    context,
-  );
-  return { decisions: prepared.decisions, result };
+  const next = resolveRecruitingRound(prepared.state, prepared.allocations);
+  return { decisions: prepared.decisions, next };
 };
 
 export const advanceRecruitingRound = async ({
@@ -366,11 +359,11 @@ export const advanceRecruitingRound = async ({
       (sum, points) => sum + points,
       0,
     );
-    const next = asPersistedState(planned.result.state, state);
+    const next = asPersistedState(planned.next, state);
     await tx.objectStore('recruiting').put(toRecruitingRecord(next));
     await tx.done;
     return {
-      ...cursor(league, next, planned.result.commitments),
+      ...cursor(league, next),
       assistance: {
         pointsAdded:
           Object.values(humanDecision.allocations).reduce(
@@ -443,21 +436,18 @@ export const completeRecruitingWithAi = async ({
       throw new RecruitingRuleViolationError(violations);
     }
     let working: RecruitingSimulationState = state;
-    const commitments: RecruitingCommitmentEvent[] = [];
     let firstRound = true;
     while (working.status === 'active') {
       const firstSubmission = firstRound ? { teamId: humanTeamId, allocations } : undefined;
       const planned = planAndResolveRound(working, context, firstSubmission);
-      working = planned.result.state;
-      commitments.push(...planned.result.commitments);
+      working = planned.next;
       firstRound = false;
     }
 
     const signingDay = resolveSigningDay(working, context);
-    commitments.push(...signingDay.commitments);
     const next = asPersistedState(signingDay.state, state);
     await saveRecruitingResults(tx, league, next, existingPlayers);
-    return cursor(league, next, commitments);
+    return cursor(league, next);
   } catch (error) {
     await abortTransaction(tx);
     throw error;
@@ -482,7 +472,7 @@ export const finalizeRecruiting = async (
     const result = resolveSigningDay(state, context);
     const next = asPersistedState(result.state, state);
     await saveRecruitingResults(tx, league, next, existingPlayers);
-    return cursor(league, next, result.commitments);
+    return cursor(league, next);
   } catch (error) {
     await abortTransaction(tx);
     throw error;

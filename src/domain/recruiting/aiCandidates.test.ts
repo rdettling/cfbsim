@@ -4,6 +4,7 @@ import type {
   AiRecruitingTeamSnapshot,
 } from '../../types/recruiting';
 import {
+  buildAiRecruitingCandidates,
   compareAiRecruitingCandidates,
   getAiRecruitingCandidatePriority,
   scoreAiRecruitingCandidate,
@@ -29,6 +30,7 @@ const team = (): AiRecruitingTeamSnapshot => ({
   teamId: 1,
   pointBudget: 100,
   perProspectCap: 25,
+  boardLimit: 25,
   board: [],
   commitmentIds: [],
   remainingBaseSlots: 10,
@@ -66,6 +68,8 @@ const candidate = (
   ownInterest: 20,
   lifetimePoints: 0,
   competitorInterest: 20,
+  establishedRivals: 1,
+  weeklyInterestGain: 25,
   competitionViability: 100,
   biddingRisk: 0,
   publicValue: 60,
@@ -131,5 +135,23 @@ describe('AI recruiting candidate priority', () => {
     expect(scoreAiRecruitingCandidate(value, team(), new Map())).toBe(
       80 * 0.35 + 60 * 0.3 + 70 * 0.25 + 40 * 0.1 + 20 - 15,
     );
+  });
+
+  it('treats a single reachable bidder as a better opening than a crowded or distant race', () => {
+    const rival = { teamId: 2, totalInterest: 42, lifetimePoints: 20 };
+    const prospects = [
+      { ...prospect(1, 'wr'), interest: [rival] },
+      { ...prospect(2, 'wr'), interest: [rival, { ...rival, teamId: 3 }] },
+      { ...prospect(3, 'wr'), interest: [{ ...rival, totalInterest: 70, lifetimePoints: 40 }] },
+    ];
+    const school = team();
+    school.prospectFits = prospects.map(player => ({ prospectId: player.id, fit: 65, canAccept: true }));
+
+    const [close, crowded, distant] = buildAiRecruitingCandidates({
+      year: 2026, remainingRounds: 4, seed: 1, prospects,
+    }, school);
+
+    expect(close.biddingRisk).toBeLessThan(crowded.biddingRisk);
+    expect(close.biddingRisk).toBeLessThan(distant.biddingRisk);
   });
 });

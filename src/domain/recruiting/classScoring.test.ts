@@ -17,13 +17,13 @@ describe('recruiting class scoring', () => {
 
   it('applies stable diminishing returns after the top recruits', () => {
     expect(recruitingClassSlotWeight(1)).toBe(1);
-    expect(recruitingClassSlotWeight(19)).toBeCloseTo(
+    expect(recruitingClassSlotWeight(18)).toBeCloseTo(
       Math.exp(-0.5),
     );
     expect(recruitingClassSlotWeight(22)).toBeLessThan(
-      recruitingClassSlotWeight(19),
+      recruitingClassSlotWeight(18),
     );
-    expect(recruitingClassSlotWeight(19)).toBeLessThan(
+    expect(recruitingClassSlotWeight(18)).toBeLessThan(
       recruitingClassSlotWeight(1),
     );
   });

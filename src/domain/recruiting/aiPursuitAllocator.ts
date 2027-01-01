@@ -4,7 +4,8 @@ import {
   countCandidatesByPosition,
   type AiRecruitingCandidate,
 } from './aiCandidates';
-import { RECRUITING } from './config';
+import { getPursuitOpeningCost } from './aiAllocation';
+import { RECRUITING, RECRUITING_STAR_POLICY } from './config';
 
 export const admitAiRecruitingPursuits = (
   team: AiRecruitingTeamSnapshot,
@@ -25,10 +26,7 @@ export const admitAiRecruitingPursuits = (
     let bestCost = 0;
     for (const candidate of candidates) {
       const assigned = minimums[candidate.prospect.id] ?? 0;
-      const cost = Math.max(
-        0,
-        RECRUITING.meaningfulPursuitPoints - candidate.lifetimePoints - assigned,
-      );
+      const cost = getPursuitOpeningCost(candidate.lifetimePoints, assigned);
       if (
         selected.has(candidate) ||
         cost > remainingBudget ||
@@ -52,5 +50,32 @@ export const admitAiRecruitingPursuits = (
     remainingBudget -= bestCost;
   }
 
-  return admitted;
+  return { admitted, remainingBudget };
+};
+
+export const findRecruitingChallenge = (
+  team: AiRecruitingTeamSnapshot,
+  candidates: AiRecruitingCandidate[],
+  active: AiRecruitingCandidate[],
+  admitted: AiRecruitingCandidate[],
+  fillingOpenSlots: boolean,
+) => {
+  let best: AiRecruitingCandidate | undefined;
+  const selectedByPosition = new Map<string, number>();
+  for (const candidate of candidates) {
+    if (candidate.ownInterest + candidate.weeklyInterestGain < candidate.competitorInterest) continue;
+
+    const funded = candidate.lifetimePoints >= RECRUITING.meaningfulPursuitPoints;
+    if (fillingOpenSlots) {
+      const policy = RECRUITING_STAR_POLICY[candidate.prospect.stars];
+      if (!policy.elite || candidate.fit < policy.preferredFit || !funded ||
+        candidate.ownInterest >= candidate.competitorInterest) continue;
+    } else if (funded || candidate.establishedRivals !== 1 ||
+      active.includes(candidate) || admitted.includes(candidate)) continue;
+
+    if (!best || compareAiRecruitingCandidates(candidate, best, team, selectedByPosition) < 0) {
+      best = candidate;
+    }
+  }
+  return best;
 };

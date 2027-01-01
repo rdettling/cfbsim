@@ -231,7 +231,6 @@ describe('multi-season recruiting evaluation', () => {
 
   it('accepts exact gate boundaries and returns stable metric violations', () => {
     const aggregate: RecruitingEvaluationAggregate = {
-      signingDayShare: 0.35,
       baseCapacityCompletion: 0.985,
       teamsCompletingBaseCapacity: 1,
       teamBaseCapacityCompletionRate: 0.85,
@@ -298,7 +297,6 @@ describe('multi-season recruiting evaluation', () => {
     expect(
       evaluateRecruitingBalance({
         ...outside,
-        signingDayShare: 0,
         prestigeClassScoreCorrelation: 0,
       }).every(violation => Number.isFinite(violation.actual)),
     ).toBe(true);

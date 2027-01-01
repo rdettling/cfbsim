@@ -65,8 +65,8 @@ export const STAGES = {
   },
   recruiting_summary: {
     id: 'recruiting_summary',
-    flowLabel: 'Results',
-    label: 'Recruiting Summary',
+    flowLabel: 'Signing Day',
+    label: 'Signing Day',
     path: ROUTES.RECRUITING_SUMMARY,
     next: 'roster_cuts',
   },

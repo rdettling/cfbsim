@@ -24,7 +24,7 @@ import type { RecruitingPageData } from '../../types/pages';
 import { StarRating } from '../../components/ui/StarRating';
 import { ProspectDetails } from './ProspectDetails';
 
-type Availability = 'unsigned' | 'board' | 'class' | 'committed' | 'all';
+type Availability = 'unsigned' | 'board' | 'all';
 export type ProspectMarketSelection = { prospectId?: number; position?: string; availability?: Availability };
 
 interface ProspectMarketProps {
@@ -32,7 +32,6 @@ interface ProspectMarketProps {
   positions: string[];
   recruiting: NonNullable<RecruitingPageData['userRecruiting']>;
   userTeamName: string;
-  week: number;
   allocations: Record<number, number>;
   availablePoints: number;
   initial: ProspectMarketSelection;
@@ -44,7 +43,7 @@ interface ProspectMarketProps {
 }
 
 export const ProspectMarket = ({
-  prospects, positions, recruiting, userTeamName, week, allocations, availablePoints,
+  prospects, positions, recruiting, userTeamName, allocations, availablePoints,
   initial, editable, busy, onAllocationChange, onChangeBoard, onClose,
 }: ProspectMarketProps) => {
   const theme = useTheme();
@@ -72,12 +71,10 @@ export const ProspectMarket = ({
         (stars === 'all' || stars === String(prospect.stars)) &&
         (availability === 'all' ||
           (availability === 'unsigned' && !signed) ||
-          (availability === 'board' && prospect.onUserBoard) ||
-          (availability === 'class' && signed?.teamId === recruiting.teamId) ||
-          (availability === 'committed' && signed !== null))
+          (availability === 'board' && prospect.onUserBoard))
       );
     });
-  }, [availability, position, prospects, query, recruiting.teamId, stars]);
+  }, [availability, position, prospects, query, stars]);
 
   const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / rowsPerPage) - 1));
   const visible = filtered.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage);
@@ -142,8 +139,6 @@ export const ProspectMarket = ({
               <option value="all">All</option>
               <option value="unsigned">Unsigned</option>
               <option value="board">My board</option>
-              <option value="class">My class</option>
-              <option value="committed">Committed</option>
             </TextField>
           </Box>
           <TableContainer key={currentPage} sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
@@ -230,7 +225,7 @@ export const ProspectMarket = ({
           )}
           {prospect ? (
             <ProspectDetails key={prospect.id} prospect={prospect} recruiting={recruiting} userTeamName={userTeamName}
-              week={week} allocations={allocations} availablePoints={availablePoints} editable={editable} busy={busy}
+              allocations={allocations} availablePoints={availablePoints} editable={editable} busy={busy}
               headingRef={headingRef} onAllocationChange={onAllocationChange} onChangeBoard={onChangeBoard} />
           ) : (
             <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>

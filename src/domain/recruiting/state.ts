@@ -7,7 +7,7 @@ import type { Team } from '../../types/domain';
 import { calculateSigningCapacity } from './capacity';
 import type { RecruitingContext } from './context';
 import { calculateTeamFit } from './fit';
-import { getRecruitingBudget, roundRecruitingValue } from './rules';
+import { calculateInitialInterest, getRecruitingBudget } from './rules';
 import { validateBoard } from './validation';
 
 export const cloneRecruitingState = (
@@ -91,7 +91,7 @@ export const updateRecruitingBoards = (
       prospect.interest.push({
         teamId: update.teamId,
         fit,
-        initial: roundRecruitingValue(fit * 0.4),
+        initial: calculateInitialInterest(fit),
         earned: 0,
         lifetimePoints: 0,
       });

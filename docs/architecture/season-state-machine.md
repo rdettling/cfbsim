@@ -62,7 +62,7 @@ uses `advanceWeeks` once the season is active.
   and cleared postseason state together.
 - Progression and recruiting initialization are one transaction: player
   progression (including redshirts), recruiting generation, and the stage update commit together.
-- Recruiting Summary to Roster Cuts requires a finalized same-year round-six
+- Signing Day to Roster Cuts requires a finalized same-year round-six
   aggregate, creates walk-ons inside the transaction, increments its version,
   and retains it.
 - User cut selections use stage, year, round, status, and version guards.
@@ -78,7 +78,7 @@ Lifecycle loaders are projections:
 
 - Roster Progression reads league and players in one readonly snapshot.
 - Recruiting reads league, recruiting, and players in one readonly snapshot.
-- Recruiting Summary and Roster Cuts read league, recruiting, and players in
+- Signing Day and Roster Cuts read league, recruiting, and players in
   one readonly snapshot.
 - Repeated, off-stage, and stale-route reads leave IndexedDB unchanged.
 

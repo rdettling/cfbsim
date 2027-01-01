@@ -1,6 +1,5 @@
 import type {
   AiRecruitingDecision,
-  RecruitingCommitmentEvent,
   RecruitingSimulationState,
 } from '../../../src/types/recruiting';
 import type { AiRecruitingCycleReport } from './types';
@@ -30,10 +29,8 @@ export const runRecruitingCycle = (
 ) => {
   let state = structuredClone(source);
   const decisionsByRound: AiRecruitingDecision[][] = [];
-  const commitments: RecruitingCommitmentEvent[] = [];
   let allocatedPoints = 0;
   let availablePoints = 0;
-  let targetsLost = 0;
   const fitLookup = buildAiRecruitingFitLookup(state, context);
 
   while (state.status === 'active') {
@@ -46,39 +43,12 @@ export const runRecruitingCycle = (
         state.teams.find(team => team.teamId === decision.teamId)
           ?.pointBudget ?? 0;
     });
-    const resolution = resolveRecruitingRound(
-      prepared.state,
-      prepared.allocations,
-      context,
-    );
-    resolution.commitments.forEach(commitment => {
-      targetsLost += prepared.state.teams.filter(
-        team =>
-          team.teamId !== commitment.teamId &&
-          team.board.includes(commitment.prospectId),
-      ).length;
-    });
-    state = resolution.state;
+    state = resolveRecruitingRound(prepared.state, prepared.allocations);
     decisionsByRound.push(decisions);
-    commitments.push(...resolution.commitments);
   }
-  const signingDay = resolveSigningDay(state, context);
-  state = signingDay.state;
-  commitments.push(...signingDay.commitments);
-
-  const commitmentsByRound: Record<string, number> = {
-    '1': 0,
-    '2': 0,
-    '3': 0,
-    '4': 0,
-    '5': 0,
-    '6': 0,
-    signing_day: 0,
-  };
-  commitments.forEach(commitment => {
-    const key = String(commitment.round);
-    commitmentsByRound[key] = (commitmentsByRound[key] ?? 0) + 1;
-  });
+  const signingBoards = new Map(state.teams.map(team => [team.teamId, new Set(team.board)]));
+  const { state: finalized, commitments } = resolveSigningDay(state, context);
+  state = finalized;
   const prestigeByTeam = new Map(
     [...context.teamsById.values()].map(team => [team.id, team.prestige]),
   );
@@ -138,28 +108,30 @@ export const runRecruitingCycle = (
       Math.max(0, team.commitmentIds.length - team.baseSigningCapacity),
     0,
   );
-  const totalCommitments = commitments.length;
   const allDecisions = decisionsByRound.flat();
   const competitionByStar: AiRecruitingCycleReport['competitionByStar'] = {};
   let meaningfulPursuits = 0;
   let meaningfullyPursuedProspects = 0;
   let contestedMeaningfulProspects = 0;
   for (const prospect of state.prospects) {
-    const count = prospect.interest.filter(
+    const funded = prospect.interest.filter(
       entry => entry.lifetimePoints >= RECRUITING.meaningfulPursuitPoints,
-    ).length;
+    );
     const tier = (competitionByStar[prospect.stars] ??= {
-      available: 0, pursued: 0, contested: 0, contestedShare: 0,
+      available: 0, pursued: 0, contested: 0, contestedAtSigning: 0, contestedShare: 0,
     });
     tier.available++;
-    meaningfulPursuits += count;
-    if (count > 0) {
+    meaningfulPursuits += funded.length;
+    if (funded.length > 0) {
       tier.pursued++;
       meaningfullyPursuedProspects++;
     }
-    if (count > 1) {
+    if (funded.length > 1) {
       tier.contested++;
       contestedMeaningfulProspects++;
+      if (funded.filter(entry => signingBoards.get(entry.teamId)?.has(prospect.id)).length > 1) {
+        tier.contestedAtSigning++;
+      }
     }
   }
   for (const tier of Object.values(competitionByStar)) {
@@ -169,11 +141,6 @@ export const runRecruitingCycle = (
     seed: source.seed,
     checksum: checksum(state),
     status: state.status,
-    commitmentsByRound,
-    signingDayShare:
-      totalCommitments > 0
-        ? commitmentsByRound.signing_day / totalCommitments
-        : 0,
     averageBudgetUse:
       availablePoints > 0 ? allocatedPoints / availablePoints : 0,
     targetsAdded: allDecisions.reduce(
@@ -184,7 +151,6 @@ export const runRecruitingCycle = (
       (sum, decision) => sum + decision.diagnostics.targetsRemoved,
       0,
     ),
-    targetsLost,
     meaningfulPursuits,
     meaningfullyPursuedProspects,
     contestedMeaningfulProspects,

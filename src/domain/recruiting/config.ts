@@ -1,4 +1,3 @@
-import type { RecruitingRound } from '../../types/recruiting';
 import {
   FINAL_ROSTER_SIZE,
   MAX_ROSTER_SIZE,
@@ -7,11 +6,10 @@ import {
 
 export const RECRUITING = {
   rounds: 6,
-  boardLimit: 25,
+  minimumBoardLimit: 25,
   initialContenders: 10,
-  meaningfulPursuitPoints: 20,
-  commitmentThreshold: 55,
-  commitmentLead: 10,
+  meaningfulPursuitPoints: 10,
+  weeklyProspectBudgetShare: 0.2,
   rosterSize: FINAL_ROSTER_SIZE,
   maxRosterSize: MAX_ROSTER_SIZE,
   oversignAllowance: ROSTER_OVERSIGN_ALLOWANCE,
@@ -28,10 +26,10 @@ export const AI_RECRUITING = {
   starterShortageNeed: 100,
   softDeficitNeed: 70,
   otherNeed: 20,
-  targetOversignings: 2,
+  targetOversignings: 3,
   depthFitBonusThreshold: 40,
   depthFitBonusWeight: 0.7,
-  rosterFillRounds: 2,
+  rosterFillRounds: 3,
   eliteRace: {
     maxGapInWeeklyGains: 1.5,
     crowdPenaltyPerAdditionalRival: 40,
@@ -39,14 +37,13 @@ export const AI_RECRUITING = {
   },
   depthRace: {
     entryPenalty: 65,
+    singleRivalEntryPenalty: 3,
     gapPenaltyWeight: 1.2,
   },
 } as const;
 
 interface RecruitingStarPolicy {
   elite: boolean;
-  firstContestedWeek: RecruitingRound;
-  firstUnopposedWeek: RecruitingRound;
   prestigeWeight: number;
   prestigeExponent: number;
   roundPrestigeInput: boolean;
@@ -58,8 +55,6 @@ interface RecruitingStarPolicy {
 
 const depthRecruit: RecruitingStarPolicy = {
   elite: false,
-  firstContestedWeek: 1,
-  firstUnopposedWeek: 1,
   prestigeWeight: 0,
   prestigeExponent: 1,
   roundPrestigeInput: false,
@@ -71,8 +66,6 @@ const depthRecruit: RecruitingStarPolicy = {
 
 const fourStarRecruit: RecruitingStarPolicy = {
   elite: true,
-  firstContestedWeek: 2,
-  firstUnopposedWeek: 3,
   prestigeWeight: 0.9,
   prestigeExponent: 1.7,
   roundPrestigeInput: true,
@@ -85,11 +78,15 @@ const fourStarRecruit: RecruitingStarPolicy = {
 export const RECRUITING_STAR_POLICY: Readonly<Record<number, RecruitingStarPolicy>> = {
   1: depthRecruit,
   2: depthRecruit,
-  3: { ...depthRecruit, prestigeWeight: 0.65, rewardsDepthFit: false },
+  3: {
+    ...depthRecruit,
+    prestigeWeight: 0.65,
+    preferredFit: 31,
+    rewardsDepthFit: false,
+  },
   4: fourStarRecruit,
   5: {
     ...fourStarRecruit,
-    firstUnopposedWeek: 4,
     prestigeExponent: 2,
     roundPrestigeInput: false,
     scoutingWeight: 8,
@@ -103,14 +100,14 @@ export type RecruitStarCounts = Readonly<Record<number, number>>;
 export const RECRUIT_STAR_COUNTS: RecruitStarCounts = {
   5: 32,
   4: 340,
-  3: 2800,
-  2: 200,
+  3: 1000,
+  2: 2000,
 };
 
 export const STAR_FRESHMAN_RATING_ESTIMATES: Readonly<Record<number, number>> = {
   1: 30,
-  2: 30,
-  3: 50,
+  2: 42,
+  3: 56,
   4: 67,
   5: 79,
 };

@@ -5,8 +5,9 @@ import { RECRUITING } from '../../recruiting/config';
 import { buildRecruitingContext } from '../../recruiting/context';
 import { calculateTeamFit } from '../../recruiting/fit';
 import {
-  getFirstCommitmentWeek,
+  calculateInitialInterest,
   getMaxProspectAllocation,
+  getRecruitingBoardLimit,
   roundRecruitingValue,
 } from '../../recruiting/rules';
 import {
@@ -69,8 +70,7 @@ export const loadRecruiting = async () => {
     context,
     stateIndex.prospectsById,
   );
-  const phase =
-    state.status === 'ready_for_signing_day' ? 'signing_day' : 'round';
+  const boardLimit = getRecruitingBoardLimit(userState.oversignCapacity);
   const bidForecast = getRecruitingBidForecast(state, context, userTeam.id);
 
   const prospects = [...state.prospects]
@@ -83,7 +83,6 @@ export const loadRecruiting = async () => {
         state,
         prospect.id,
         context,
-        phase,
         stateIndex,
       );
       const leader = candidates[0];
@@ -152,7 +151,9 @@ export const loadRecruiting = async () => {
         preferenceWeights: { ...prospect.preferenceWeights },
         userFit,
         userBid: {
-          currentInterest: roundRecruitingValue(userInterest ? getRecruitingInterestTotal(userInterest) : userFit * 0.4),
+          currentInterest: userInterest
+            ? roundRecruitingValue(getRecruitingInterestTotal(userInterest))
+            : calculateInitialInterest(userFit),
           fit: userInterest?.fit ?? userFit,
           aiPoints: bidForecast.userAllocations[prospect.id] ?? 0,
         },
@@ -160,14 +161,13 @@ export const loadRecruiting = async () => {
         canAdd:
           canAcceptCommitment &&
           !userState.board.includes(prospect.id) &&
-          userState.board.length < RECRUITING.boardLimit,
+          userState.board.length < boardLimit,
         canAcceptCommitment,
         commitment:
-          commitmentTeam && prospect.committedRound
+          commitmentTeam
             ? {
                 teamId: commitmentTeam.id,
                 teamName: commitmentTeam.name,
-                round: prospect.committedRound,
               }
             : null,
         standings,
@@ -175,23 +175,11 @@ export const loadRecruiting = async () => {
           ...rival,
           teamName: context.teamsById.get(rival.teamId)!.name,
         })),
-        firstDecisionWeek: getFirstCommitmentWeek(prospect.stars, Boolean(runnerUp || projectedRivals.length)),
         leaderTeamId: leader?.team.teamId ?? null,
         leaderInterest: leader
           ? roundRecruitingValue(leader.totalInterest)
           : 0,
-        commitmentThresholdRemaining: leader
-          ? roundRecruitingValue(
-              Math.max(
-                0,
-                RECRUITING.commitmentThreshold - leader.totalInterest,
-              ),
-            )
-          : RECRUITING.commitmentThreshold,
         leadMargin,
-        commitmentLeadRemaining: roundRecruitingValue(
-          Math.max(0, RECRUITING.commitmentLead - leadMargin),
-        ),
       };
     });
 
@@ -208,11 +196,9 @@ export const loadRecruiting = async () => {
       teamId: userTeam.id,
       pointBudget: userState.pointBudget,
       perProspectCap: getMaxProspectAllocation(userState.pointBudget),
-      boardLimit: RECRUITING.boardLimit,
+      boardLimit,
       boardIds: [...userState.board],
-      commitmentIds: [...userState.commitmentIds],
-      baseSigningCapacity: userState.baseSigningCapacity,
-      maximumSigningCapacity: userState.oversignCapacity,
+      leadingRaces: prospects.filter(prospect => prospect.leaderTeamId === userTeam.id && !prospect.commitment).length,
       remainingBaseSlots: needs.remainingBaseSlots,
       remainingMaximumSlots: needs.remainingMaximumSlots,
       positions: Object.entries(needs.positions).map(
@@ -224,8 +210,6 @@ export const loadRecruiting = async () => {
     },
     rules: {
       meaningfulPursuitPoints: RECRUITING.meaningfulPursuitPoints,
-      commitmentThreshold: RECRUITING.commitmentThreshold,
-      commitmentLead: RECRUITING.commitmentLead,
     },
     prospects,
     positions: Array.from(

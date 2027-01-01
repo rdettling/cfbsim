@@ -542,9 +542,12 @@ describe('offseason lifecycle integration', () => {
 
     const cutsPreview = await loadRosterCuts();
     await expect(loadRosterCuts()).resolves.toEqual(cutsPreview);
+    const activePlayers = rosterCutPlayers.filter(
+      player => player.teamId === cutsPreview.team.id,
+    ).length;
     expect(cutsPreview.summary).toMatchObject({
-      activePlayers: FINAL_ROSTER_SIZE,
-      requiredCuts: 0,
+      activePlayers,
+      requiredCuts: activePlayers - FINAL_ROSTER_SIZE,
     });
     const finalizationGuard = {
       expectedStage: 'roster_cuts' as const,
@@ -559,9 +562,7 @@ describe('offseason lifecycle integration', () => {
     cutsPreview.recommendedCutIds.forEach(projectedId => {
       expect(
         preseasonPlayers.find(player => player.id === projectedId),
-      ).toMatchObject({
-        starter: false,
-      });
+      ).toBeUndefined();
     });
     league.teams.forEach(team => {
       POSITION_ORDER.forEach(position => {

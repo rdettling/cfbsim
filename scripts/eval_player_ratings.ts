@@ -234,8 +234,8 @@ const targets = {
   ratings98PlusPerLeague: { minimum: 3, maximum: 8 },
   ratings99PerLeague: { minimum: 0, maximum: 2 },
   freshmanMeanByStars: {
-    2: { minimum: 28, maximum: 32 },
-    3: { minimum: 48, maximum: 52 },
+    2: { minimum: 40, maximum: 44 },
+    3: { minimum: 53, maximum: 57 },
     4: { minimum: 65, maximum: 69 },
     5: { minimum: 77, maximum: 81 },
   },
@@ -245,7 +245,7 @@ const targets = {
     sophomoreToJunior: { minimum: 0.33, maximum: 0.37 },
     juniorToSenior: { minimum: 0.13, maximum: 0.17 },
   },
-  seniorCrossover3Over5: { minimum: 0.03, maximum: 0.07 },
+  seniorCrossover3Over5: { minimum: 0.05, maximum: 0.08 },
 } as const;
 
 const thresholdCounts = {
@@ -282,6 +282,12 @@ if (
   violations.push(
     `walkOnFreshmanMean=${round(walkOnFreshmanMean)}; expected ` +
       `${targets.walkOnFreshmanMean.minimum}-${targets.walkOnFreshmanMean.maximum}.`,
+  );
+}
+if (walkOnFreshmanMean >= byStars[2].freshman.mean) {
+  violations.push(
+    `walkOnFreshmanMean=${round(walkOnFreshmanMean)}; expected below ` +
+      `twoStarFreshmanMean=${byStars[2].freshman.mean}.`,
   );
 }
 const walkOnSeniorMean = average(walkOns.map(player => player.sr));

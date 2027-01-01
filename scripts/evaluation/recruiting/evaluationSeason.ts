@@ -286,20 +286,11 @@ export const runRecruitingEvaluation = ({
       (sum, team) => sum + team.baseSignings,
       0,
     );
-    const totalCommitments = Object.values(
-      cycle.report.commitmentsByRound,
-    ).reduce((sum, count) => sum + count, 0);
     const seasonWithoutChecksum = {
       year,
       seed: yearSeed,
       ...(redshirtPolicy && { redshirtsByClass, quarterbackOverride: previousQuarterbackOverride }),
-      commitmentsByRound: cycle.report.commitmentsByRound,
-      signingDayShare:
-        totalCommitments > 0
-          ? cycle.report.commitmentsByRound.signing_day / totalCommitments
-          : 0,
       averageBudgetUse: round(cycle.report.averageBudgetUse),
-      targetsLost: cycle.report.targetsLost,
       targetsAdded: cycle.report.targetsAdded,
       targetsRemoved: cycle.report.targetsRemoved,
       meaningfulPursuits: cycle.report.meaningfulPursuits,
@@ -393,9 +384,6 @@ export const runRecruitingEvaluation = ({
       ).length,
       structuralViolations: [] as string[],
       warnings: [
-        ...(cycle.report.signingDayShare > 0.9
-          ? ['SIGNING_DAY_CONCENTRATION']
-          : []),
         ...(teams.every(
           team => team.oversignings === RECRUITING.oversignAllowance,
         )

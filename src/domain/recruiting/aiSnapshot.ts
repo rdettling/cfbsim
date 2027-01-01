@@ -6,7 +6,7 @@ import { getRecruitingTeamNeeds } from './capacity';
 import { AI_RECRUITING, RECRUITING } from './config';
 import type { RecruitingContext } from './context';
 import { calculateTeamFit } from './fit';
-import { getMaxProspectAllocation, roundRecruitingValue } from './rules';
+import { getMaxProspectAllocation, getRecruitingBoardLimit, roundRecruitingValue } from './rules';
 
 export type AiRecruitingFitLookup = Map<number, Map<number, number>>;
 
@@ -95,6 +95,7 @@ export const buildAiRecruitingSnapshot = (
         teamId: teamState.teamId,
         pointBudget: teamState.pointBudget,
         perProspectCap: getMaxProspectAllocation(teamState.pointBudget),
+        boardLimit: getRecruitingBoardLimit(teamState.oversignCapacity),
         board: [...teamState.board],
         commitmentIds: [...teamState.commitmentIds],
         remainingBaseSlots,

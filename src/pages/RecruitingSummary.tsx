@@ -61,8 +61,8 @@ const RecruitingSummary = () => {
       {data &&
         (data.info.stage !== 'recruiting_summary' ? (
           <StageUnavailableState
-            title="Recruiting summary unavailable"
-            description="Final recruiting results are available only during the Recruiting Summary stage."
+            title="Signing Day unavailable"
+            description="Final recruiting results are available during the Signing Day stage."
             currentStage={data.info.stage}
           />
         ) : (
@@ -75,21 +75,6 @@ const RecruitingSummary = () => {
                 minHeight: { lg: 0 },
               }}
             >
-              <Box component="header" sx={{ mb: 1.25 }}>
-                <Typography component="h1" variant="h4">
-                  Recruiting Summary
-                </Typography>
-                <Typography
-                  variant="body2"
-                  sx={{
-                    color: 'text.secondary',
-                  }}
-                >
-                  Final recruiting results for {data.info.currentYear}. These recruits are already
-                  on their rosters; advancing only opens Roster Cuts.
-                </Typography>
-              </Box>
-
               <RecruitingUserSummary teamName={data.team.name} result={data.userTeam} />
 
               {!data.userTeam && data.summary.totalRecruits > 0 && (

@@ -2,8 +2,7 @@ import type {
   RecruitingRuleViolation,
   RecruitingSimulationState,
 } from '../../types/recruiting';
-import { RECRUITING } from './config';
-import { getMaxProspectAllocation } from './rules';
+import { getMaxProspectAllocation, getRecruitingBoardLimit } from './rules';
 
 export const indexRecruitingState = (state: RecruitingSimulationState) => ({
   prospectsById: new Map(
@@ -21,10 +20,11 @@ export const validateBoard = (
   index = indexRecruitingState(state),
 ): RecruitingRuleViolation[] => {
   const violations: RecruitingRuleViolation[] = [];
-  if (!index.teamsById.has(teamId)) {
+  const team = index.teamsById.get(teamId);
+  if (!team) {
     return [{ code: 'UNKNOWN_TEAM', teamId }];
   }
-  if (prospectIds.length > RECRUITING.boardLimit) {
+  if (prospectIds.length > getRecruitingBoardLimit(team.oversignCapacity)) {
     violations.push({ code: 'BOARD_LIMIT', teamId });
   }
   const seen = new Set<number>();

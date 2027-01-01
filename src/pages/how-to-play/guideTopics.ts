@@ -1,3 +1,4 @@
+import { RECRUITING } from '../../domain/recruiting/config';
 import type { GuideImage } from './GuideScreenshot';
 
 interface GuideTopic {
@@ -206,32 +207,22 @@ export const GUIDE_GROUPS: { label: string; topics: GuideTopic[] }[] = [
         sections: [
           {
             title: 'Build a board around your needs',
-            text: 'Start on My Board, where Targets holds your bids and Committed shows who has chosen your program. Open Prospect Market to find recruits and select a name to see their details. Choose a position under Roster needs to open the market filtered to that position.',
+            text: 'Start on My Board, where Targets holds your bids and shows which races you lead. Open Prospect Market to find recruits and select a name to see their details. Choose a position under Roster needs to open the market filtered to that position.',
           },
           {
             title: 'Set points and advance the round',
-            text: 'Enter a bid in Prospect Market or on My Board. Use Max to spend up to your cap for that recruit. The AI spends the points you leave available. Select Advance Week to resolve your bids and see where you stand, or choose Results to have the AI finish recruiting.',
-            image: {
-              file: 'recruiting-board',
-              alt: 'Alabama’s recruiting board with three prospects, 50 assigned points, and 110 available for the AI',
-              caption: 'Alabama bids 30 points on Jamarion Chambers and 20 on Bryson Hall, leaving 110 points for the AI.',
-            },
+            text: 'Enter a bid in Prospect Market or on My Board. Use Max to spend up to your cap for that recruit. The AI spends the points you leave available. Select Advance Week to resolve your bids and see where you stand, or choose Signing Day to have the AI finish recruiting.',
           },
           {
             title: 'Decide whether to stay in the race',
-            text: 'Select a prospect to compare fit, preferences, and projected interest after this week’s bids. Add the prospect to your board to edit your bid in the same panel. A meaningful pursuit requires 20 lifetime points. A leader can earn an early commitment with at least 55 interest and a 10-point lead once the prospect is ready to decide. Four- and five-stars wait longer before committing.',
-            image: {
-              file: 'prospect',
-              alt: 'Prospect Market showing Jamarion Chambers’s bid, team interest bars, and preferences',
-              caption: 'Solid bars show current interest. Striped extensions show forecasted gains from this week’s bids.',
-            },
+            text: `Select a prospect to compare fit, preferences, and projected interest. Solid bars show current interest, and striped extensions show forecast gains. To qualify for Signing Day, keep the prospect on your board, spend at least ${RECRUITING.meaningfulPursuitPoints} points across the six weeks, and leave room in your class. The eligible school with the most interest signs the recruit.`,
           },
           {
             title: 'Read the signed class',
-            text: 'Play all six rounds or choose Results in the offseason calendar to delegate the rest. Recruiting Summary shows the signed class, class rank, stars, and national prospect rankings. The players have joined their rosters. Open Roster Cuts to see exact ratings and decide how the class changes your depth chart.',
+            text: 'After Week 6, resolve Signing Day to see the signed class, class rank, stars, and national prospect rankings. The players have joined their rosters. Open Roster Cuts to see exact ratings and decide how the class changes your depth chart.',
             image: {
               file: 'recruiting-results',
-              alt: 'Alabama’s Recruiting Summary with class rank, number of signees, average stars, and team rankings',
+              alt: 'Alabama’s Signing Day results with class rank, number of signees, average stars, and team rankings',
               caption: 'Alabama signs 18 players and ranks sixth. Team Rankings compares signed classes, and Player Rankings shows the national prospect results.',
             },
           },

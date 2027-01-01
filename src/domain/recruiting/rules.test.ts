@@ -18,6 +18,7 @@ import {
   calculateTeamFit,
 } from './fit';
 import {
+  calculateInitialInterest,
   calculateInterestGain,
   getMaxProspectAllocation,
   getRecruitingBudget,
@@ -146,7 +147,10 @@ describe('recruiting scalar rules and capacity', () => {
     expect([1, 2, 3, 4, 5, 6, 7].map(getRecruitingBudget)).toEqual([
       100, 110, 120, 130, 140, 150, 160,
     ]);
-    expect(getMaxProspectAllocation(105)).toBe(26);
+    expect(getMaxProspectAllocation(105)).toBe(21);
+    expect(getMaxProspectAllocation(getRecruitingBudget(1))).toBe(20);
+    expect(getMaxProspectAllocation(getRecruitingBudget(7))).toBe(32);
+    expect(calculateInitialInterest(83.333)).toBe(33.333);
     expect(calculateInterestGain(20, 50)).toBe(20);
     expect(calculateSigningCapacity(context, 1)).toEqual({
       returning: FINAL_ROSTER_SIZE - 4,
@@ -271,6 +275,19 @@ describe('board and allocation validation', () => {
     expect(validateBoard(state, 99, []).map(item => item.code)).toEqual([
       'UNKNOWN_TEAM',
     ]);
+  });
+
+  it('lets a team keep enough offers open for an unusually large class', () => {
+    const state = makeRecruitingState();
+    state.teams[0].baseSigningCapacity = 26;
+    state.teams[0].oversignCapacity = 30;
+    state.prospects = Array.from({ length: 31 }, (_, index) =>
+      buildRecruitingProspect({ id: index + 1, nationalRank: index + 1 }),
+    );
+    const ids = state.prospects.map(prospect => prospect.id);
+
+    expect(validateBoard(state, 1, ids.slice(0, 30))).toEqual([]);
+    expect(validateBoard(state, 1, ids)).toEqual([{ code: 'BOARD_LIMIT', teamId: 1 }]);
   });
 
   it('returns an unaliased unchanged state for invalid board changes', () => {

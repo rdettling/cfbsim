@@ -168,9 +168,9 @@ describe('recruiting prospect generation', () => {
       seed: 71,
     };
     for (const [threeStars, twoStars] of [
-      [2700, 300],
+      [1000, 2000],
+      [1500, 1500],
       [2800, 200],
-      [2900, 100],
     ]) {
       const starCounts = {
         ...RECRUIT_STAR_COUNTS,
@@ -215,14 +215,17 @@ describe('recruiting prospect generation', () => {
           .map(player => player.fr),
       ]),
     ) as Record<number, number[]>;
-    expect(average(freshmanByStars[2])).toBeGreaterThanOrEqual(27);
-    expect(average(freshmanByStars[2])).toBeLessThanOrEqual(33);
-    expect(average(freshmanByStars[3])).toBeGreaterThanOrEqual(47);
-    expect(average(freshmanByStars[3])).toBeLessThanOrEqual(53);
+    expect(average(freshmanByStars[2])).toBeGreaterThanOrEqual(39);
+    expect(average(freshmanByStars[2])).toBeLessThanOrEqual(45);
+    expect(average(freshmanByStars[3])).toBeGreaterThanOrEqual(52);
+    expect(average(freshmanByStars[3])).toBeLessThanOrEqual(58);
     expect(average(freshmanByStars[4])).toBeGreaterThanOrEqual(64);
     expect(average(freshmanByStars[4])).toBeLessThanOrEqual(70);
     expect(average(freshmanByStars[5])).toBeGreaterThanOrEqual(76);
     expect(average(freshmanByStars[5])).toBeLessThanOrEqual(82);
+    expect(Math.max(...freshmanByStars[2])).toBeGreaterThan(
+      Math.min(...freshmanByStars[3]),
+    );
     expect(Math.max(...freshmanByStars[3])).toBeGreaterThan(
       Math.min(...freshmanByStars[4]),
     );

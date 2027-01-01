@@ -5,6 +5,9 @@ import {
 } from './aiCandidates';
 import { RECRUITING } from './config';
 
+export const getPursuitOpeningCost = (lifetimePoints: number, assignedPoints: number) =>
+  Math.max(0, RECRUITING.meaningfulPursuitPoints - lifetimePoints - assignedPoints);
+
 export const allocateAiRecruitingBudget = (
   team: AiRecruitingTeamSnapshot,
   active: AiRecruitingCandidate[],
@@ -18,12 +21,7 @@ export const allocateAiRecruitingBudget = (
 
   admitted.forEach(candidate => {
     const allocated = allocations[candidate.prospect.id] ?? 0;
-    const needed = Math.max(
-      0,
-      RECRUITING.meaningfulPursuitPoints -
-        candidate.lifetimePoints -
-        allocated,
-    );
+    const needed = getPursuitOpeningCost(candidate.lifetimePoints, allocated);
     allocations[candidate.prospect.id] = allocated + needed;
     remainingBudget -= needed;
   });

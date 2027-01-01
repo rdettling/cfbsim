@@ -141,7 +141,6 @@ export class RecruitingConflictError extends Error {
 export interface RecruitingCommitmentEvent {
   prospectId: number;
   teamId: number;
-  round: RecruitingRound | 'signing_day';
 }
 
 export interface RecruitingCommandCursor {
@@ -151,7 +150,6 @@ export interface RecruitingCommandCursor {
   status: RecruitingSimulationStatus;
   version: number;
   route: string;
-  commitments: RecruitingCommitmentEvent[];
 }
 
 export interface InitializeRecruitingInput {
@@ -252,6 +250,7 @@ export interface AiRecruitingTeamSnapshot {
   teamId: number;
   pointBudget: number;
   perProspectCap: number;
+  boardLimit: number;
   board: number[];
   commitmentIds: number[];
   remainingBaseSlots: number;

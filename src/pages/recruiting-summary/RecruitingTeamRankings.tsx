@@ -49,14 +49,6 @@ export const RecruitingTeamRankings = ({
       <Typography id="recruiting-team-rankings-title" component="h2" variant="h6">
         Team Rankings
       </Typography>
-      <Typography
-        variant="body2"
-        sx={{
-          color: 'text.secondary',
-        }}
-      >
-        Select a team to inspect its finalized class
-      </Typography>
     </Box>
 
     <TableContainer

@@ -132,15 +132,16 @@ Every recruiting year contains 3,372 prospects:
 | ---: | ---: |
 | 5 | 32 |
 | 4 | 340 |
-| 3 | 2,800 |
-| 2 | 200 |
+| 3 | 1,000 |
+| 2 | 2,000 |
 
-The pool supplies national elite talent, ordinary three-star depth, and a
-two-star buffer. Ratings come from one national 25–99 talent continuum, and
-the exact star counts are assigned from noisy scouting rank after the whole
-class is generated. Standard one-star walk-ons are lower-tail draws generated
-only when a team needs players to reach 80 after Signing Day. AI planning aims
-for two oversignings, while the authoritative capacity rule permits four.
+The three-star tier is sized for national signing demand. Two-stars are a
+lower-rated pool of recruits that programs can use to fill out a class.
+Ratings come from one national 25–99 talent continuum, and the exact star
+counts are assigned from noisy scouting rank after the whole class is
+generated. One-star walk-ons are lower-tail draws generated when a team
+needs players to reach 80 after Signing Day. AI planning aims for three
+oversignings within the legal allowance of four.
 
 ## Preseason Lineup and Redshirts
 
@@ -174,19 +175,20 @@ uses one transaction to:
 
 Recruiting lasts six rounds. The player can:
 
-1. add up to 25 prospects to the recruiting board;
+1. add up to 25 prospects to the recruiting board, with additional room when
+   the school's maximum signing capacity exceeds 25;
 2. assign any portion of the weekly point budget;
 3. advance one round, allowing AI to spend the remaining feasible budget;
-4. review new commitments and public interest standings;
-5. continue through round six or select the future **Results** stage in the
+4. review public interest standings and which targets your team leads;
+5. continue through round six or select the future **Signing Day** stage in the
    offseason navigation.
 
 The simulation action preserves the current round's submitted allocations,
-gives AI control of later rounds, resolves Signing Day, creates freshmen, and
-enters Recruiting Summary atomically.
+gives AI control of later rounds, resolves the remaining offers, creates
+freshmen, and opens the Signing Day results atomically.
 
-**My Board** shows targets with weekly point fields and a separate Committed
-view. **Prospect Market** opens the list of recruits. Selecting a prospect
+**My Board** shows targets with weekly point fields. **Prospect Market** opens
+the list of recruits. Selecting a prospect
 shows their board action and a race chart that combines current interest with
 forecast gains and bid points. The chart prioritizes current and projected
 contenders and shows prospect preferences beneath the chart. Other schools can
@@ -194,11 +196,11 @@ be expanded in the same dialog. Prospects on the board can have their weekly
 bid edited in either view. Selecting a roster need opens the market filtered
 to that position. The chart previews the user's AI-only bid when the user has
 no draft allocations for the week. Drafting points updates the user's projected
-interest in the chart. After advancing the week, current interest reflects the
-resolved bids, and commitments appear in the Committed view.
+interest in the chart using only the assigned points. Advancing a week updates
+the current interest and standings. Signing Day shows the signed classes.
 
 With zero assigned points, the team follows the same AI plan whether the
-player advances one week or selects **Results**. AI-managed weeks can drop
+player advances one week or selects **Signing Day**. AI-managed weeks can drop
 inactive pursuits from the board. With assigned points, the AI honors those
 minimums and spends the remaining feasible budget.
 
@@ -209,7 +211,7 @@ Roster Cuts is the first stage that reveals a freshman's exact current rating.
 
 ## Points and Commitments
 
-Weekly budgets range from 100 to 160 by prestige. A team may spend at most 25%
+Weekly budgets range from 100 to 160 by prestige. A team may spend at most 20%
 of its budget on one prospect. Initial interest is 40% of team fit, and weekly
 interest uses:
 
@@ -217,12 +219,10 @@ interest uses:
 interest gain = points × (0.75 + fit / 200)
 ```
 
-An early commitment requires 55 interest and a lead of at least 10. Four- and
-five-stars consider competing offers starting in Week 2. A four-star with a
-single eligible offer can commit starting in Week 3, and a five-star can do so
-starting in Week 4. On Signing Day, each remaining prospect signs with the eligible school that
-has the most interest. Eligibility requires an active offer, 20 lifetime
-points, and room in the class. Exact ties use the persisted recruiting seed.
+On Signing Day after Week 6, prospects sign in national-rank order. Each signs
+with the eligible school that has the most interest. Eligibility requires an
+active offer, 10 lifetime points, and room in the class when the prospect
+decides. Exact ties use the persisted recruiting seed.
 
 ## Persisted State and Commands
 
@@ -270,24 +270,29 @@ deletes recruiting state, and enters `set_starters` atomically.
 - Prospect generation and tie resolution are deterministic from persisted
   state and seed.
 - Hidden prospect data never crosses the page or AI snapshot boundary.
-- Recruiting Summary is read-only and preserves public national-rank order.
+- The Signing Day results are read-only and preserve public national-rank order.
 - Every finalized roster contains exactly 80 players and satisfies every
   starter minimum.
 - Identical starting lineups always produce identical offense, defense, and
   overall ratings regardless of player input order.
 
-## Source Map
+## Trace the Offseason Actions
 
-- `src/domain/rosterConfig.ts`
-- `src/domain/rosterBootstrap.ts`
-- `src/domain/league/loaders/loadRosterProgression.ts`
-- `src/domain/league/commands/recruiting.ts`
-- `src/domain/league/loaders/loadRecruiting.ts`
-- `src/domain/league/commands/rosterFinalization.ts`
-- `src/domain/league/utils/recruitingLifecycleState.ts`
-- `src/domain/recruiting/config.ts`
-- `src/domain/recruiting/resolution.ts`
-- `src/domain/recruiting/freshmen.ts`
-- `src/domain/rosterCuts.ts`
-- `src/domain/walkOns.ts`
-- `src/db/recruitingRepo.ts`
+- **Advance Week.** [The recruiting workspace](../../src/pages/recruiting/useRecruitingWorkspace.ts)
+  submits the draft to `advanceRecruitingRound` in the
+  [recruiting commands](../../src/domain/league/commands/recruiting.ts). Follow
+  the [weekly model](recruiting-model.md#trace-the-model) from there. The
+  [command tests](../../src/domain/league/commands/recruiting.integration.test.ts)
+  cover manual bids, AI assistance, and reloads.
+- **Preview a bid.** [`loadRecruiting`](../../src/domain/league/loaders/loadRecruiting.ts)
+  gets the [bid forecast](../../src/domain/recruiting/bidForecast.ts) from the
+  team planner. [The race chart](../../src/pages/recruiting/ProspectInterestRace.tsx)
+  updates the user's row from the local draft. The
+  [loader tests](../../src/domain/league/loaders/loadRecruiting.test.ts) cover
+  the public projection and the difference between eligible leaders and forecast bidders.
+- **Finish recruiting.** [Offseason navigation](../../src/domain/league/commands/offseasonFlow.ts)
+  sends **Signing Day** to `completeRecruitingWithAi` during an active week or
+  to `finalizeRecruiting` once bidding closes. The manual resolve action also calls
+  `finalizeRecruiting`. Both commands share `saveRecruitingResults`. The
+  [lifecycle test](../../src/domain/league/commands/recruitingLifecycle.integration.test.ts)
+  covers atomic signing, reloads, and roster cuts.

@@ -39,36 +39,53 @@ export const RecruitingClassPanel = ({
     {team ? (
       <>
         <Stack
+          component="header"
           direction="row"
-          spacing={1.25}
+          spacing={1}
+          useFlexGap
           sx={{
             alignItems: 'center',
-            px: { xs: 1.5, md: 2 },
-            py: 1.25,
-            borderBottom: '1px solid',
+            px: 1.5,
+            py: 0.75,
+            borderBottom: 1,
             borderColor: 'divider',
           }}
         >
-          <TeamLogo name={team.teamName} size={38} />
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography id={headingId} component="h2" variant="h6" noWrap>
+          <Box aria-hidden sx={{
+            width: 32, flexShrink: 0, display: 'grid', placeItems: 'center',
+            '& img': { maxWidth: '100%', objectFit: 'contain' },
+          }}>
+            <TeamLogo name={team.teamName} size={28} />
+          </Box>
+          <Box sx={{
+            display: 'flex', flexWrap: 'wrap', alignItems: 'baseline',
+            columnGap: 1.5, rowGap: 0.25, flex: 1, minWidth: 0,
+          }}>
+            <Typography id={headingId} component="h2" variant="subtitle1"
+              sx={{ fontWeight: 700, lineHeight: 1.25, maxWidth: '100%', overflowWrap: 'anywhere' }}>
               {team.teamName} Class
             </Typography>
             <Stack
               direction="row"
-              spacing={0.75}
+              spacing={0.5}
               sx={{
                 alignItems: 'center',
+                alignSelf: 'center',
                 color: 'text.secondary',
               }}
             >
-              <ConferenceLogo name={team.conference} size={18} />
-              <Typography variant="caption">
+              {team.conference !== 'Independent' && (
+                <Box aria-hidden sx={{ display: 'flex' }}>
+                  <ConferenceLogo name={team.conference} size={14} />
+                </Box>
+              )}
+              <Typography variant="caption" sx={{ lineHeight: 1.25 }}>
                 {team.conference} · Prestige {team.prestige}
               </Typography>
             </Stack>
           </Box>
-          <Chip label={`#${team.rank}`} size="small" variant="outlined" />
+          <Chip label={`#${team.rank}`} aria-label={`Class rank ${team.rank}`} size="small" variant="outlined"
+            sx={{ height: 22, flexShrink: 0, fontWeight: 600, bgcolor: 'background.default', borderColor: 'divider' }} />
         </Stack>
 
         <TableContainer

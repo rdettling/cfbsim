@@ -31,16 +31,15 @@ export const RecruitingTutorialDialog = ({ pointBudget, perProspectCap, rules, o
         <li>
           <Typography component="h3" variant="subtitle2">Read the race</Typography>
           <Typography variant="body2" color="text.secondary">
-            It takes {rules.meaningfulPursuitPoints} lifetime points to qualify. An early commitment takes at least{' '}
-            {rules.commitmentThreshold} interest and a {rules.commitmentLead}-point lead. Four- and five-stars wait longer before deciding.
-            In Prospect Market, compare your projected interest with other schools’ before deciding how many points to spend.
+            Keep a recruit on your board and spend {rules.meaningfulPursuitPoints} lifetime points to qualify if you have room in your class.
+            In Prospect Market, compare your interest and forecast bids before deciding where to spend your points.
           </Typography>
         </li>
         <li>
           <Typography component="h3" variant="subtitle2">Finish your class</Typography>
           <Typography variant="body2" color="text.secondary">
-            Check Prospect Market in Week 6 for unsigned recruits with room on your roster. On Signing Day, the eligible team with the most interest wins.
-            Choose Results anytime to let the AI finish.
+            All recruits decide on Signing Day after Week 6. The eligible team with the most interest wins each recruit.
+            Choose Signing Day in the offseason calendar to let the AI finish.
           </Typography>
         </li>
       </Box>

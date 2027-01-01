@@ -100,8 +100,8 @@ label, not a prospect-specific hidden estimate:
 | Stars | Expected freshman rating |
 | ---: | ---: |
 | 1 | 30 |
-| 2 | 30 |
-| 3 | 50 |
+| 2 | 42 |
+| 3 | 56 |
 | 4 | 67 |
 | 5 | 79 |
 
@@ -114,7 +114,7 @@ Ordinary fit combines four prospect preferences whose weights sum to 100:
 - playing time through starter opportunity and positional roster room;
 - recent success through the team's national rank.
 
-The prestige, signing-window, and AI scoring parameters for each star tier
+The prestige and AI scoring parameters for each star tier
 live in [recruiting configuration](../../src/domain/recruiting/config.ts).
 Fit is team-specific and clamped to 0–100. Four- and five-star prospects use a
 nonlinear prestige blend. Four-stars use a gentler curve so more programs can
@@ -154,40 +154,47 @@ rank eligible candidates → admit active pursuits → allocate weekly points
 Candidate scoring starts with 35% public talent, 30% fit, 25% positional need,
 and 10% competition viability. A stable, seeded preference gives each school
 its own order among similar prospects. That preference varies more for depth
-targets than for nationally ranked elite prospects. Teams favor elite talent
-when the fit is plausible and good-fit two-stars when looking for depth.
+targets than for nationally ranked elite prospects. Below a fit of 31,
+three-stars receive a score penalty equal to the shortfall. This makes
+well-fitting two-stars a viable target for schools likely to lose
+three-star races.
 
 Each school receives its own board and budget alongside the same snapshot of
 commitments and cumulative interest from bids resolved in previous weeks.
-AI schools cannot see other schools' watchlists or current bids. The round
-resolver applies every submitted bid before evaluating commitments, so several
+AI schools cannot see other schools' watchlists or current bids. Several
 schools can independently open a pursuit on the same prospect in the same week.
+Weekly bids add interest. All prospects decide on Signing Day.
 The player-facing bid forecast previews those independent bids for the current
 week without feeding any forecast back into an AI school's plan.
 
-An active pursuit requires 20 lifetime points. AI schools are more willing to
-challenge a single rival for elite targets. A crowded race or a lead that is
-difficult to close makes joining less attractive. Teams open their best
+An active pursuit requires 10 lifetime points. A single rival within reach
+of a weekly bid is a viable opening at any star tier. A crowded race or a
+lead that is difficult to close makes joining less attractive. Teams open their best
 fundable pursuits within their own class target, board capacity, and budget.
-In the last two weeks, teams with base slots left move on from recruits they
-trail to open safer pursuits.
+In the last three weeks, teams compare the pursuits they lead with their base
+slots and starter needs. Teams missing either target prioritize safer
+recruits. They may resume one previously funded elite pursuit when the school
+fits the recruit and a capped bid could close the gap.
 
 Submitted user allocations remain exact minimums within legal capacity, even
 after the assistant reaches its signing target. A new manual bid can qualify
 the user for a pursuit without blocking a rival's AI admission that week.
-New admissions first receive the points needed to reach 20 lifetime points.
-Remaining budget follows the same priority order up to the per-prospect cap.
+New admissions first receive the points needed to reach 10 lifetime points.
+Before the final week, schools with room on the board and points left after
+those admissions may open one extra challenge against a sole established rival
+they could catch with a capped bid. The remaining budget tops up bids in priority
+order.
 AI boards contain active pursuits, while the player's board may also contain
 unfunded watchlist entries.
 
 ## Class Ranking
 
-Recruiting Summary scores stars, not hidden ratings or national rank. Recruits
+Signing Day scores stars, not hidden ratings or national rank. Recruits
 are ordered from highest to lowest stars:
 
 ```text
 star value = stars²
-slot weight = exp(-0.5 × ((slot − 1) / 18)²)
+slot weight = exp(-0.5 × ((slot − 1) / 17)²)
 class score = Σ(star value × slot weight)
 ```
 
@@ -208,12 +215,16 @@ Repeated seeded evaluation checks:
 - occasional lower-tier wins;
 - legal final rosters and complete starter coverage.
 
-Signing Day share, meaningful contention, low-prestige elite share, class-size
-distribution, score ties, and unsigned supply are diagnostics rather than
-single-season quotas. The competition report shows the share of the total pool
-at each star tier receiving at least 20 lifetime points from two or more schools.
-The league-wide competition rate uses only prospects who received at least
-one meaningful bid as its denominator. Each team-season also records offense, defense, overall,
+The annual supply targets a signing for every three-star. The report tracks
+unsigned prospects by tier alongside meaningful contention, low-prestige
+elite share, class sizes, and score ties. A three-star can finish unsigned
+when no eligible school has an active offer. The competition report shows
+the share of the total pool at each star tier receiving at least 10 lifetime
+points from two or more schools.
+It also counts how many prospects are still on the boards of at least two such
+schools on Signing Day. The league-wide competition rate uses only prospects
+who received at least one meaningful bid as its denominator. Each team-season
+also records offense, defense, overall,
 roster-mean, and the 23 non-specialist starters that contribute to the team
 rating, including their elite-rating counts. These diagnostics expose how the
 player distribution becomes the mature roster and team-rating distribution
@@ -289,19 +300,21 @@ npm run eval:player-ratings
 - Recruiting formulas stay in pure domain modules; persisted commands only
   coordinate and apply their results.
 
-## Source Map
+## Trace the Model
 
-- `src/domain/recruiting/generation.ts`
-- `src/domain/recruiting/config.ts`
-- `src/domain/recruiting/publicValue.ts`
-- `src/domain/recruiting/fit.ts`
-- `src/domain/recruiting/aiCandidates.ts`
-- `src/domain/recruiting/aiPursuitAllocator.ts`
-- `src/domain/recruiting/aiAllocation.ts`
-- `src/domain/recruiting/aiStrategy.ts`
-- `src/domain/recruiting/classScoring.ts`
-- `scripts/evaluation/recruiting/evaluation.ts`
-- `scripts/evaluation/recruiting/evaluationSeason.ts`
-- `scripts/evaluation/recruiting/evaluationMetrics.ts`
-- `scripts/eval_recruiting_balance.ts`
-- `scripts/eval_player_ratings.ts`
+- **Generate prospects.** [Generation](../../src/domain/recruiting/generation.ts)
+  assigns talent and stars. [Public value](../../src/domain/recruiting/publicValue.ts)
+  and [fit](../../src/domain/recruiting/fit.ts) supply inputs to the team planner.
+- **Plan a week.** [`prepareRecruitingRound`](../../src/domain/recruiting/aiRound.ts)
+  builds the snapshot and applies the output of the
+  [team planner](../../src/domain/recruiting/aiStrategy.ts). The planner ranks
+  candidates, admits pursuits, and allocates points. The
+  [strategy tests](../../src/domain/recruiting/aiStrategy.test.ts) cover the
+  public-information boundary, manual bids, and forecast parity.
+- **Resolve bids and commitments.** The [resolver](../../src/domain/recruiting/resolution.ts)
+  applies weekly bids and evaluates [eligible schools](../../src/domain/recruiting/standings.ts)
+  on Signing Day. The [resolution tests](../../src/domain/recruiting/resolution.test.ts)
+  cover late comebacks and signing capacity.
+- **Rank classes and evaluate a full cycle.** [Class scoring](../../src/domain/recruiting/classScoring.ts)
+  feeds the Signing Day results. The [evaluation runner](../../scripts/evaluation/recruiting/recruitingCycle.ts)
+  uses the same pure planner and resolver as the app.

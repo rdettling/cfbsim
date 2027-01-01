@@ -63,19 +63,6 @@ export const runRecruitingEvaluationSuite = ({
   ).length;
   const allSeasons = runs.flatMap(run => run.seasons);
   const allTeams = allSeasons.flatMap(season => season.teams);
-  const totalCommitments = allSeasons.reduce(
-    (sum, season) =>
-      sum +
-      Object.values(season.commitmentsByRound).reduce(
-        (total, count) => total + count,
-        0,
-      ),
-    0,
-  );
-  const signingDayCommitments = allSeasons.reduce(
-    (sum, season) => sum + season.commitmentsByRound.signing_day,
-    0,
-  );
   const totalBase = allTeams.reduce(
     (sum, team) => sum + team.baseCapacity,
     0,
@@ -104,11 +91,12 @@ export const runRecruitingEvaluationSuite = ({
   for (const season of allSeasons) {
     for (const [stars, tier] of Object.entries(season.competitionByStar)) {
       const aggregate = (competitionByStar[Number(stars)] ??= {
-        available: 0, pursued: 0, contested: 0, contestedShare: 0,
+        available: 0, pursued: 0, contested: 0, contestedAtSigning: 0, contestedShare: 0,
       });
       aggregate.available += tier.available;
       aggregate.pursued += tier.pursued;
       aggregate.contested += tier.contested;
+      aggregate.contestedAtSigning += tier.contestedAtSigning;
     }
   }
   for (const tier of Object.values(competitionByStar)) {
@@ -124,9 +112,6 @@ export const runRecruitingEvaluationSuite = ({
     ...new Set(allSeasons.flatMap(season => season.warnings)),
   ].sort();
   const aggregate: RecruitingEvaluationAggregate = {
-    signingDayShare: totalCommitments
-      ? round(signingDayCommitments / totalCommitments)
-      : 0,
     baseCapacityCompletion: totalBase
       ? round(totalBaseSignings / totalBase)
       : 1,
@@ -238,10 +223,9 @@ export const runRecruitingEvaluationSuite = ({
     teamCount: input.league.teams.length,
     configuration: {
       rounds: RECRUITING.rounds,
-      boardLimit: RECRUITING.boardLimit,
+      minimumBoardLimit: RECRUITING.minimumBoardLimit,
       meaningfulPursuitPoints: RECRUITING.meaningfulPursuitPoints,
-      commitmentThreshold: RECRUITING.commitmentThreshold,
-      commitmentLead: RECRUITING.commitmentLead,
+      weeklyProspectBudgetShare: RECRUITING.weeklyProspectBudgetShare,
       rosterSize: RECRUITING.rosterSize,
       oversignAllowance: RECRUITING.oversignAllowance,
       aiTargetOversignings: AI_RECRUITING.targetOversignings,

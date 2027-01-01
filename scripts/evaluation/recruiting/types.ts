@@ -4,6 +4,7 @@ export interface RecruitingCompetitionSummary {
   available: number;
   pursued: number;
   contested: number;
+  contestedAtSigning: number;
   contestedShare: number;
 }
 
@@ -11,12 +12,9 @@ export interface AiRecruitingCycleReport {
   seed: number;
   checksum: string;
   status: RecruitingSimulationStatus;
-  commitmentsByRound: Record<string, number>;
-  signingDayShare: number;
   averageBudgetUse: number;
   targetsAdded: number;
   targetsRemoved: number;
-  targetsLost: number;
   meaningfulPursuits: number;
   meaningfullyPursuedProspects: number;
   contestedMeaningfulProspects: number;
@@ -138,10 +136,7 @@ export interface RecruitingEvaluationSeason {
   checksum: string;
   redshirtsByClass?: Record<string, number>;
   quarterbackOverride?: { starterId: number; deferredId: number; ratingCost: number };
-  commitmentsByRound: Record<string, number>;
-  signingDayShare: number;
   averageBudgetUse: number;
-  targetsLost: number;
   targetsAdded: number;
   targetsRemoved: number;
   meaningfulPursuits: number;
@@ -240,7 +235,6 @@ export interface RecruitingBalanceViolation {
 }
 
 export interface RecruitingEvaluationAggregate {
-  signingDayShare: number;
   baseCapacityCompletion: number;
   teamsCompletingBaseCapacity: number;
   teamBaseCapacityCompletionRate: number;
@@ -285,10 +279,9 @@ export interface RecruitingEvaluationReport {
   teamCount: number;
   configuration: {
     rounds: number;
-    boardLimit: number;
+    minimumBoardLimit: number;
     meaningfulPursuitPoints: number;
-    commitmentThreshold: number;
-    commitmentLead: number;
+    weeklyProspectBudgetShare: number;
     rosterSize: number;
     oversignAllowance: number;
     aiTargetOversignings: number;

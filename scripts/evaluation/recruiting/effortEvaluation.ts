@@ -11,7 +11,13 @@ import { buildRecruitingContext, type RecruitingContext } from '../../../src/dom
 import { calculateTeamFit } from '../../../src/domain/recruiting/fit';
 import { buildCommittedFreshmen } from '../../../src/domain/recruiting/freshmen';
 import { generateProspectPool } from '../../../src/domain/recruiting/generation';
-import { calculateInterestGain, getMaxProspectAllocation, roundRecruitingValue } from '../../../src/domain/recruiting/rules';
+import {
+  calculateInitialInterest,
+  calculateInterestGain,
+  getMaxProspectAllocation,
+  getRecruitingBoardLimit,
+  roundRecruitingValue,
+} from '../../../src/domain/recruiting/rules';
 import { getRecruitingInterestTotal } from '../../../src/domain/recruiting/standings';
 import { createTeamRecruitingStates } from '../../../src/domain/recruiting/state';
 import { indexRecruitingState } from '../../../src/domain/recruiting/validation';
@@ -54,6 +60,7 @@ const runPolicy = (
     const teamState = teamsById.get(team.id)!;
     const needs = getRecruitingTeamNeeds(teamState, context, prospectsById);
     const cap = getMaxProspectAllocation(teamState.pointBudget);
+    const boardLimit = getRecruitingBoardLimit(teamState.oversignCapacity);
     const limit = Math.min(2, needs.remainingMaximumSlots);
     if (!limit) return;
 
@@ -69,14 +76,14 @@ const runPolicy = (
     for (const prospect of prospects) {
       if (funded === limit) break;
       const { id, position } = prospect;
-      if (!board.has(id) && board.size >= RECRUITING.boardLimit) continue;
+      if (!board.has(id) && board.size >= boardLimit) continue;
       if (forecast) {
         if (!needs.positions[position]?.softDeficit || fundedPositions.has(position)) continue;
         if ((forecast.userAllocations[id] ?? 0) >= cap) continue;
 
         const prior = prospect.interest.find(entry => entry.teamId === team.id);
         const fit = prior?.fit ?? calculateTeamFit(prospect, team, context);
-        const interest = prior ? getRecruitingInterestTotal(prior) : roundRecruitingValue(fit * 0.4);
+        const interest = prior ? getRecruitingInterestTotal(prior) : calculateInitialInterest(fit);
         const rivalInterest = forecast.rivalsByProspect.get(id)?.[0]?.projectedInterest ?? 0;
         if (roundRecruitingValue(interest + calculateInterestGain(cap, fit)) <= rivalInterest) continue;
       }

@@ -9,8 +9,6 @@ import type { RecruitingContext } from './context';
 import { createSeededRandom } from '../utils/random';
 import { indexRecruitingState } from './validation';
 
-export type RecruitingResolutionPhase = 'round' | 'signing_day';
-
 export const getRecruitingInterestTotal = (
   entry: RecruitingInterestEntry,
 ) => entry.initial + entry.earned;
@@ -32,7 +30,6 @@ export const getRecruitingCommitmentCandidates = (
   state: RecruitingSimulationState,
   prospectId: number,
   context: RecruitingContext,
-  phase: RecruitingResolutionPhase,
   index = indexRecruitingState(state),
 ) => {
   const { prospectsById } = index;
@@ -53,14 +50,9 @@ export const getRecruitingCommitmentCandidates = (
       const interest = prospect.interest.find(
         entry => entry.teamId === team.teamId,
       )!;
-      const tie =
-        phase === 'signing_day'
-          ? createSeededRandom(state.seed)
-              .fork(`signing:${prospect.id}:${team.teamId}`)
-              .next()
-          : createSeededRandom(state.seed)
-              .fork(`round:${state.round}:${prospect.id}:${team.teamId}`)
-              .next();
+      const tie = createSeededRandom(state.seed)
+        .fork(`signing:${prospect.id}:${team.teamId}`)
+        .next();
       return {
         team,
         interest,

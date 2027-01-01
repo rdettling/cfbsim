@@ -204,7 +204,7 @@ Failures throw `LeagueDataIntegrityError` with
 never write or repair data.
 
 `loadRecruitingLifecycleSnapshot()` reads league, recruiting, and players in one
-readonly transaction for Recruiting Summary and Roster Cuts.
+readonly transaction for Signing Day and Roster Cuts.
 `assertCurrentRecruitingState()` validates the singleton's exact current
 top-level and nested shape on every repository read and before every repository
 write. Missing fields, extra aliases, malformed nested records, and duplicate

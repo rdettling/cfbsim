@@ -12,7 +12,6 @@ export const ProspectDetails = ({
   prospect,
   recruiting,
   userTeamName,
-  week,
   allocations,
   availablePoints,
   editable,
@@ -24,7 +23,6 @@ export const ProspectDetails = ({
   prospect: Prospect;
   recruiting: Recruiting;
   userTeamName: string;
-  week: number;
   allocations: Record<number, number>;
   availablePoints: number;
   editable: boolean;
@@ -43,20 +41,9 @@ export const ProspectDetails = ({
     ['Playing time', prospect.preferenceWeights.playingTime],
     ['Recent success', prospect.preferenceWeights.recentSuccess],
   ] as const;
-  const commitmentNeeds = [
-    prospect.commitmentThresholdRemaining > 0 && `${prospect.commitmentThresholdRemaining.toFixed(1)} more interest`,
-    prospect.commitmentLeadRemaining > 0 && `${prospect.commitmentLeadRemaining.toFixed(1)} more lead`,
-  ].filter(Boolean).join(' and ');
-
   let raceLabel = 'Open recruitment';
   if (prospect.commitment) raceLabel = `Committed to ${prospect.commitment.teamName}`;
   else if (leader) raceLabel = `${leader.teamName} leads`;
-
-  const decisionLabel = week < prospect.firstDecisionWeek
-    ? `Earliest decision Week ${prospect.firstDecisionWeek}`
-    : commitmentNeeds
-      ? `${commitmentNeeds} to commit early`
-      : 'Leading offer meets commitment thresholds';
 
   return (
     <Box sx={{ overflowY: 'auto', minHeight: 0, flex: 1 }}>
@@ -85,7 +72,7 @@ export const ProspectDetails = ({
         <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'baseline', flexWrap: 'wrap', rowGap: 0.25 }}>
           <Typography variant="body2" sx={{ fontWeight: 700 }}>{raceLabel}</Typography>
           <Typography variant="caption" color="text.secondary">
-            Fit {Math.round(prospect.userFit)}{showForecast && ` · ${decisionLabel}`}
+            Fit {Math.round(prospect.userFit)}
           </Typography>
         </Stack>
         {showForecast && !prospect.onUserBoard && !prospect.canAdd && (

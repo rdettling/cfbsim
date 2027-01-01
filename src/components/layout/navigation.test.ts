@@ -132,7 +132,7 @@ describe('application navigation', () => {
       ['Setup', 'completed'],
       ['Progression', 'completed'],
       ['Recruiting', 'current'],
-      ['Results', 'future'],
+      ['Signing Day', 'future'],
       ['Roster Cuts', 'future'],
     ]);
   });

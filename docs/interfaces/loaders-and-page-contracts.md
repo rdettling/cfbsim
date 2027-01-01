@@ -40,7 +40,7 @@ loaders and discards an invalid authoritative save as a whole.
 | `loadNonCon` | Non-Conference Scheduling editor | empty schedule outside scheduling | league + games + rivalries |
 
 Interactive Recruiting requires an active or signing-day-ready same-year
-aggregate. Recruiting Summary and Roster Cuts require a finalized same-year
+aggregate. Signing Day and Roster Cuts require a finalized same-year
 aggregate when their stage is active.
 
 ## Game Page
@@ -78,7 +78,7 @@ roster read merely as a side effect.
 - The recruiting projection exposes stars, national rank, preferences, fit,
   offers, points, and interest standings. Rating ranges, true/future ratings,
   seeds, and AI decision data remain private.
-- Recruiting Summary projects finalized prospects in public national-rank
+- Signing Day projects finalized prospects in public national-rank
   order. It exposes stars and the absolute class score, but not exact freshman
   ratings or links into rating-bearing player pages.
 - Roster-cut recommendations are rebuilt on every read from standard player

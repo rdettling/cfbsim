@@ -1,4 +1,4 @@
-export const RECRUITING_CLASS_SCORE_SIGMA = 18;
+export const RECRUITING_CLASS_SCORE_SIGMA = 17;
 
 export const RECRUITING_STAR_VALUES: Record<number, number> = {
   1: 1,

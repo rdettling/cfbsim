@@ -3,7 +3,7 @@ import { buildAiRecruitingFitLookup, buildAiRecruitingSnapshot } from './aiSnaps
 import { planAiRecruitingDecisions } from './aiStrategy';
 import { RECRUITING } from './config';
 import type { RecruitingContext } from './context';
-import { calculateInterestGain, roundRecruitingValue } from './rules';
+import { calculateInitialInterest, calculateInterestGain, roundRecruitingValue } from './rules';
 import { getRecruitingInterestTotal } from './standings';
 
 export interface ProjectedRecruitingOffer {
@@ -36,7 +36,7 @@ export const getRecruitingBidForecast = (
       const points = allocations[id] ?? 0;
       if ((prior?.lifetimePoints ?? 0) + points < RECRUITING.meaningfulPursuitPoints) continue;
       const fit = prior?.fit ?? teamFits.get(id)!;
-      const interest = prior ? getRecruitingInterestTotal(prior) : roundRecruitingValue(fit * 0.4);
+      const interest = prior ? getRecruitingInterestTotal(prior) : calculateInitialInterest(fit);
       const projectedInterest = roundRecruitingValue(interest + calculateInterestGain(points, fit));
       const rivals = rivalsByProspect.get(id) ?? [];
       rivals.push({ teamId, points, currentInterest: roundRecruitingValue(interest), projectedInterest });

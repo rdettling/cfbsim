@@ -95,6 +95,24 @@ describe('recruiting evaluation cycle', () => {
     expect(state).toEqual(before);
   });
 
+  it('distinguishes funded rival bids from offers still active on Signing Day', () => {
+    const state = makeState();
+    state.round = 6;
+    state.status = 'ready_for_signing_day';
+    state.teams[0].board = [1, 2];
+    state.teams[1].board = [1];
+    for (const prospect of state.prospects.slice(0, 2)) {
+      prospect.interest = teams.map(team => ({
+        teamId: team.id, fit: 50, initial: 20, earned: 20, lifetimePoints: 20,
+      }));
+    }
+
+    expect(runRecruitingCycle(state, context).report.competitionByStar[4]).toMatchObject({
+      contested: 2,
+      contestedAtSigning: 1,
+    });
+  });
+
   it('runs a manual opening bid on the same starting state as delegation', () => {
     const state = makeState();
     const points = getMaxProspectAllocation(state.teams[0].pointBudget);

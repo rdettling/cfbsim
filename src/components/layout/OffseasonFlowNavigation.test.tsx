@@ -45,7 +45,7 @@ describe('OffseasonFlowNavigation', () => {
     expect(markup).toContain('aria-label="Setup, complete"');
     expect(markup).toContain('aria-label="Progression, complete"');
     expect(markup).toContain('aria-current="step" aria-label="Recruiting"');
-    expect(markup).toContain('aria-label="Sim to Results"');
+    expect(markup).toContain('aria-label="Sim to Signing Day"');
     expect(markup).toContain('aria-label="Sim to Roster Cuts"');
     expect(markup).toContain('Begin 2027 Preseason');
     expect(markup).not.toContain('View stages');

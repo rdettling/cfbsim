@@ -6,6 +6,7 @@ import type {
 import { AI_RECRUITING, RECRUITING, RECRUITING_STAR_POLICY } from './config';
 import { createSeededRandom } from '../utils/random';
 import {
+  calculateInitialInterest,
   calculateInterestGain,
   roundRecruitingValue,
 } from './rules';
@@ -17,6 +18,8 @@ export interface AiRecruitingCandidate {
   ownInterest: number;
   lifetimePoints: number;
   competitorInterest: number;
+  establishedRivals: number;
+  weeklyInterestGain: number;
   competitionViability: number;
   biddingRisk: number;
   publicValue: number;
@@ -190,9 +193,7 @@ export const buildAiRecruitingCandidates = (
     const ownEntry = prospect.interest.find(
       entry => entry.teamId === team.teamId,
     );
-    const ownInterest =
-      ownEntry?.totalInterest ??
-      roundRecruitingValue(teamFit.fit * 0.4);
+    const ownInterest = ownEntry?.totalInterest ?? calculateInitialInterest(teamFit.fit);
     let competitorInterest = 0;
     let establishedRivals = 0;
     for (const entry of prospect.interest) {
@@ -205,24 +206,18 @@ export const buildAiRecruitingCandidates = (
     const gap = Math.max(0, competitorInterest - ownInterest);
     const policy = RECRUITING_STAR_POLICY[prospect.stars];
     const { elite } = policy;
-    const fillingOpenSlots = market.remainingRounds <= AI_RECRUITING.rosterFillRounds &&
-      team.remainingBaseSlots > 0;
-    const likelyTooLate = elite
-      ? gap > weeklyGain * AI_RECRUITING.eliteRace.maxGapInWeeklyGains
-      : gap > RECRUITING.commitmentLead / 2 &&
-        competitorInterest >= RECRUITING.commitmentThreshold - weeklyGain;
     if (
       gap > maxCatchup ||
-      (fillingOpenSlots && gap > 0) ||
-      likelyTooLate
-    ) {
-      return [];
-    }
+      (elite && gap > weeklyGain * AI_RECRUITING.eliteRace.maxGapInWeeklyGains)
+    ) return [];
     const openingRisk = Math.max(0, policy.preferredFit - teamFit.fit);
+    const depthEntryPenalty = establishedRivals === 1 && gap <= weeklyGain
+      ? AI_RECRUITING.depthRace.singleRivalEntryPenalty
+      : AI_RECRUITING.depthRace.entryPenalty;
     const entryRisk = !ownEntry && competitorInterest > 0
       ? (elite
           ? Math.max(0, establishedRivals - 1) * AI_RECRUITING.eliteRace.crowdPenaltyPerAdditionalRival
-          : AI_RECRUITING.depthRace.entryPenalty)
+          : depthEntryPenalty)
       : 0;
     const gapWeight = (elite ? AI_RECRUITING.eliteRace : AI_RECRUITING.depthRace).gapPenaltyWeight;
     return [
@@ -232,6 +227,8 @@ export const buildAiRecruitingCandidates = (
         ownInterest,
         lifetimePoints: ownEntry?.lifetimePoints ?? 0,
         competitorInterest,
+        establishedRivals,
+        weeklyInterestGain: weeklyGain,
         competitionViability: clamp(100 - (gap / Math.max(1, maxCatchup)) * 100),
         biddingRisk: openingRisk + entryRisk + gap * gapWeight,
         publicValue:
