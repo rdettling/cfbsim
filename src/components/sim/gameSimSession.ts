@@ -11,6 +11,7 @@ import type {
   PlayRecord,
 } from '../../types/db';
 import type { Team } from '../../types/domain';
+import type { LiveScoringPlay } from '../../types/game';
 import type { LeagueState } from '../../types/league';
 import type { GameSimulation, SimGame, StartersCache } from '../../types/sim';
 import { buildGameSimStepInstruction } from './gameSimDecision';
@@ -42,6 +43,7 @@ export type GameSimSessionAdvanceResult = {
   drive: DriveRecord;
   driveComplete: boolean;
   gameComplete: boolean;
+  scoringPlay: LiveScoringPlay | null;
 };
 
 type GameSimSessionAdvanceInput = {
@@ -67,6 +69,27 @@ export const createGameSimSession = ({
   driveRecords: [],
   playRecords: [],
 });
+
+const getScoringPlay = (play: PlayRecord, simulation: GameSimulation): LiveScoringPlay | null => {
+  // Each play records the score before the snap, including returns and tries.
+  const { scoreA, scoreB, teamA, teamB } = simulation.possession.game;
+  const teamAScored = scoreA > play.scoreA;
+  const points = teamAScored ? scoreA - play.scoreA : scoreB - play.scoreB;
+  if (points === 0) return null;
+
+  const label = play.call.kind === 'try'
+    ? play.call.attempt === 'extra_point' ? 'Extra point' : 'Two-point conversion'
+    : points === 3 ? 'Field goal'
+      : points === 2 ? 'Safety'
+        : 'Touchdown';
+  return {
+    id: play.id,
+    teamName: teamAScored ? teamA.name : teamB.name,
+    label,
+    points,
+    endZone: teamAScored === simulation.openingIsTeamA ? 'right' : 'left',
+  };
+};
 
 export const advanceGameSimSession = (
   { simulation, context, driveRecords, playRecords }: GameSimSession,
@@ -94,6 +117,7 @@ export const advanceGameSimSession = (
       drive,
       driveComplete: result.driveComplete,
       gameComplete: simulation.possession.game.winner !== null,
+      scoringPlay: getScoringPlay(result.play, simulation),
     };
   }
 
@@ -108,5 +132,6 @@ export const advanceGameSimSession = (
     drive: record,
     driveComplete: true,
     gameComplete: simulation.possession.game.winner !== null,
+    scoringPlay: null,
   };
 };

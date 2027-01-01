@@ -14,6 +14,7 @@ type Props = {
   focusIsTeamA: boolean;
   complete: boolean;
   maxPlotHeight?: number | string;
+  showCurrentProbability?: boolean;
   floatingReadout?: boolean;
   hoveredIndex?: number | null;
   focusedIndex?: number | null;
@@ -66,6 +67,7 @@ const WinProbabilityChart = ({
   focusIsTeamA,
   complete,
   maxPlotHeight = 134,
+  showCurrentProbability = false,
   floatingReadout = false,
   hoveredIndex = null,
   focusedIndex = null,
@@ -104,9 +106,18 @@ const WinProbabilityChart = ({
     return { x: positions[index], y: y(probability), probability };
   });
   const lastIndex = coordinates.length - 1;
+  const latest = coordinates[lastIndex];
+  const currentPercent = displayedPercent(latest.probability, complete);
+  const currentLabelWidth = 16 + String(currentPercent).length * 6;
+  const currentLabelLeft = latest.x + 7 + currentLabelWidth <= RIGHT
+    ? latest.x + 7
+    : latest.x - 7 - currentLabelWidth;
+  const currentLabelTop = latest.y >= TOP + 20 ? latest.y - 20 : latest.y + 5;
   const linePoints = coordinates.map(point => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(' ');
-  const leadArea = `${LEFT},${MID} ${linePoints} ${coordinates[lastIndex].x},${MID}`;
+  const leadArea = `${LEFT},${MID} ${linePoints} ${latest.x},${MID}`;
   const activeIndex = hoveredIndex ?? inspected ?? focusedIndex;
+  // Keep the play list in place when one of its rows opens the chart readout.
+  const floatInspection = floatingReadout || hoveredIndex !== null || (inspected === null && focusedIndex !== null);
   const selectedIndex = Math.min(activeIndex ?? lastIndex, lastIndex);
   const selected = coordinates[selectedIndex];
   const selectedPoint = points[selectedIndex];
@@ -164,18 +175,18 @@ const WinProbabilityChart = ({
     event.preventDefault();
   };
 
-  const inspection = hoveredIndex !== null || inspected === null ? null : (
+  const inspection = activeIndex === null ? null : (
     <Box
       aria-hidden="true"
       sx={{
-        mt: floatingReadout ? 0 : 0.5,
+        mt: floatInspection ? 0 : 0.5,
         px: 1,
         py: 0.6,
         border: '1px solid',
         borderColor: 'divider',
         borderRadius: 1,
         bgcolor: 'background.paper',
-        boxShadow: floatingReadout ? 3 : undefined,
+        boxShadow: floatInspection ? 3 : undefined,
         pointerEvents: 'none',
       }}
     >
@@ -202,7 +213,7 @@ const WinProbabilityChart = ({
       role="slider"
       tabIndex={0}
       aria-label="Inspect win probability by play"
-      aria-description={`The curve rises as ${teamName}'s win probability increases. The line is dashed when ${opponentName} leads in win probability.`}
+      aria-description={`${showCurrentProbability ? `Current ${teamName} win probability: ${currentPercent}%. ` : ''}The curve rises as ${teamName}'s win probability increases. The line is dashed when ${opponentName} leads in win probability.`}
       aria-valuemin={0}
       aria-valuemax={lastIndex}
       aria-valuenow={selectedIndex}
@@ -239,6 +250,7 @@ const WinProbabilityChart = ({
           touchAction: 'pan-y',
           color: 'text.secondary',
           '& text': { fontSize: 9 },
+          '& .current-probability': { fontSize: 11, fontWeight: 700, fontVariantNumeric: 'tabular-nums' },
           '& .grid': { stroke: theme => theme.palette.divider },
         }}
       >
@@ -291,15 +303,40 @@ const WinProbabilityChart = ({
         {activeIndex !== null && (
           <line x1={selected.x} x2={selected.x} y1={TOP} y2={BOTTOM} stroke="currentColor" strokeOpacity={0.45} />
         )}
+        {showCurrentProbability && (
+          <g pointerEvents="none">
+            {selectedIndex !== lastIndex && (
+              <circle cx={latest.x} cy={latest.y} r={3} fill={latest.probability >= 0.5 ? teamColor : opponentColor} />
+            )}
+            <rect
+              x={currentLabelLeft}
+              y={currentLabelTop}
+              width={currentLabelWidth}
+              height={15}
+              rx={3}
+              fill={theme.palette.background.paper}
+              stroke={theme.palette.divider}
+            />
+            <text
+              className="current-probability"
+              x={currentLabelLeft + currentLabelWidth / 2}
+              y={currentLabelTop + 11}
+              textAnchor="middle"
+              fill={theme.palette.text.primary}
+            >
+              {`${currentPercent}%`}
+            </text>
+          </g>
+        )}
         <circle
-          ref={floatingReadout ? setMarker : undefined}
+          ref={floatInspection ? setMarker : undefined}
           cx={selected.x}
           cy={selected.y}
           r={activeIndex === null ? 3 : 5}
           fill={selected.probability >= 0.5 ? teamColor : opponentColor}
         />
       </Box>
-      {floatingReadout ? (
+      {floatInspection ? (
         <Popper
           open={inspection !== null && readoutAnchor !== null}
           anchorEl={readoutAnchor}
@@ -312,6 +349,7 @@ const WinProbabilityChart = ({
       ) : inspection}
     </Box>
   );
+
 };
 
 export default WinProbabilityChart;

@@ -1,36 +1,41 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import FootballField, { calculateEndZoneWordmarkFontSize } from './FootballField';
+import FootballField from './FootballField';
+import { calculateEndZoneWordmarkFontSize } from './FootballFieldEndZone';
 
 const baseProps = {
-  currentYardLine: 27,
+  currentYardLine: 38,
   homeTeam: { name: 'Home' },
   awayTeam: { name: 'Away' },
   neutralSite: false,
   isOffenseLeftToRight: true,
   down: 2,
-  yardsToGo: 8,
+  yardsToGo: 6,
+  previousPlay: null,
+  scoringPlay: null,
 };
 
 describe('FootballField', () => {
-  it('shows a green range for yards gained on the previous play', () => {
+  it('moves the ball from the previous spot and labels a gain', () => {
     const markup = renderToStaticMarkup(
-      <FootballField {...baseProps} previousPlayYards={2} />,
+      <FootballField {...baseProps} previousPlay={{ id: 1, startingFP: 34, yardsGained: 4 }} />,
     );
 
-    expect(markup).toContain('aria-label="Previous play: 2-yard gain"');
-    expect(markup).toContain('clip-path:polygon(0 0, 100% 50%, 0 100%)');
-    expect(markup).not.toContain('>+2</span>');
+    expect(markup).toContain('Previous play: 4-yard gain.');
+    expect(markup).toContain('>+4 YDS</span>');
+    expect(markup).toContain('--previous-spot:36.666666666666664%');
+    expect(markup).toContain('left:40%');
+    expect(markup).toContain('@media (prefers-reduced-motion: no-preference)');
+    expect(markup).toContain('260ms');
   });
 
-  it('shows a red range for yards lost on the previous play', () => {
+  it('labels lost yardage with a minus sign', () => {
     const markup = renderToStaticMarkup(
-      <FootballField {...baseProps} previousPlayYards={-3} />,
+      <FootballField {...baseProps} previousPlay={{ id: 1, startingFP: 41, yardsGained: -3 }} />,
     );
 
-    expect(markup).toContain('aria-label="Previous play: 3-yard loss"');
-    expect(markup).toContain('clip-path:polygon(100% 0, 0 50%, 100% 100%)');
-    expect(markup).not.toContain('>-3</span>');
+    expect(markup).toContain('Previous play: 3-yard loss.');
+    expect(markup).toContain('>-3 YDS</span>');
   });
 
   it('points a gain toward the opposite end zone when the offense is reversed', () => {
@@ -38,24 +43,54 @@ describe('FootballField', () => {
       <FootballField
         {...baseProps}
         isOffenseLeftToRight={false}
-        previousPlayYards={2}
+        previousPlay={{ id: 1, startingFP: 34, yardsGained: 4 }}
       />,
     );
 
-    expect(markup).toContain('clip-path:polygon(100% 0, 0 50%, 100% 100%)');
+    expect(markup).toContain('--previous-spot:63.33333333333333%');
+    expect(markup).toContain('left:60%');
+    expect(markup).toContain('transform:translate(min(6px, calc(40cqw - 100% - 3px)), -50%)');
   });
 
   it('does not show a previous-play range before a play or after no gain', () => {
     const markup = renderToStaticMarkup(<FootballField {...baseProps} />);
 
-    expect(markup).not.toContain('Previous play:');
+    expect(markup).not.toContain(' YDS');
+    expect(markup).not.toContain('260ms');
   });
 
-  it('shows down and distance above the ball', () => {
+  it('shows down and distance behind the ball when the offense moves right', () => {
     const markup = renderToStaticMarkup(<FootballField {...baseProps} />);
 
-    expect(markup).toContain('top:25%');
-    expect(markup).toContain('>2nd &amp; 8</span>');
+    expect(markup).toContain('ball at yard line 38. 2nd and 6.');
+    expect(markup).toContain('left:45%');
+    expect(markup).toContain('transform:translate(max(calc(-100% - 6px), calc(3px - 40cqw)), -50%)');
+    expect(markup).toContain('>2nd &amp; 6</span>');
+  });
+
+  it('labels a conversion attempt as a try', () => {
+    const markup = renderToStaticMarkup(
+      <FootballField {...baseProps} currentYardLine={97} down={1} yardsToGo={3} tryPending />,
+    );
+
+    expect(markup).toContain('>Try</span>');
+    expect(markup).not.toContain('>1st &amp; 3</span>');
+  });
+
+  it('shows the scoring team and points over the field and gates the movement on motion preference', () => {
+    const markup = renderToStaticMarkup(
+      <FootballField
+        {...baseProps}
+        scoringPlay={{ id: 7, teamName: 'Away', label: 'Touchdown', points: 6, endZone: 'left' }}
+      />,
+    );
+
+    expect(markup).toContain('>Away</span>');
+    expect(markup).toContain('>Touchdown</strong>');
+    expect(markup).toContain('>+6</span>');
+    expect(markup).toContain('linear-gradient(to right,');
+    expect(markup).toContain('1.4s step-end forwards');
+    expect(markup).toContain('@media (prefers-reduced-motion: no-preference)');
   });
 
   it('shows the kickoff spot while a kick is pending', () => {
@@ -65,7 +100,7 @@ describe('FootballField', () => {
 
     expect(markup).toContain('showing the ball at yard line 65');
     expect(markup).toContain('>Kickoff</span>');
-    expect(markup).not.toContain('>2nd &amp; 8</span>');
+    expect(markup).not.toContain('>2nd &amp; 6</span>');
   });
 
   it('keeps full team names available for dynamic fitting', () => {

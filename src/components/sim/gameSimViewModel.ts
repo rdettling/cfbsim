@@ -3,7 +3,7 @@ import { canShowKneel, canShowSpike } from '../../domain/sim/clockManagement';
 import { SIM_TUNING } from '../../domain/sim/config';
 import { getOffenseLead } from '../../domain/sim/score';
 import { buildNextHeader } from '../../domain/sim/ui';
-import type { Drive } from '../../types/game';
+import type { Drive, Play } from '../../types/game';
 import type { GameSimulation } from '../../types/sim';
 import type { GameSimSituation, GameSimUserSide, SimulationPhase } from './gameSimTypes';
 
@@ -21,7 +21,7 @@ type GameSimViewModelInput = {
 type FieldSituation = GameSimSituation & {
   label: string;
   driveNum: number | null;
-  previousPlayYards: number;
+  previousPlay: Pick<Play, 'id' | 'startingFP' | 'yardsGained'> | null;
   lastPlayText: string;
 };
 
@@ -33,6 +33,7 @@ export const buildGameSimViewModel = ({
   const lastPlay = lastDrive?.plays[lastDrive.plays.length - 1];
   const driveState = context?.simulation.driveState;
   const kickoffPending = driveState?.phase === 'kickoff' && driveState.playCount === 0;
+  const tryPending = driveState?.phase === 'try';
   const possession = context?.simulation.possession;
   const game = possession?.game;
   const inOvertime = Boolean(game?.overtime);
@@ -44,20 +45,25 @@ export const buildGameSimViewModel = ({
     yardsLeft,
     fieldPosition,
     label: kickoffPending ? 'Kickoff'
-      : driveState?.phase === 'try'
+      : tryPending
         ? 'Try'
-      : !driveState && lastPlay
-        ? lastPlay.header
-        : buildNextHeader(fieldPosition, down, yardsLeft),
+      : possession
+        ? buildNextHeader(fieldPosition, down, yardsLeft, possession.offense, possession.defense)
+        : lastPlay?.header ?? '',
     driveNum: driveState?.drive.driveNum ?? lastDrive?.driveNum ?? null,
-    previousPlayYards: lastPlay && driveState && lastPlay.driveId === driveState.drive.id
-      ? lastPlay.yardsGained
-      : 0,
+    previousPlay: lastPlay
+      && driveState?.phase === 'scrimmage'
+      && !game?.winner
+      && lastPlay.driveId === driveState.drive.id
+      && lastPlay.yardsGained !== 0
+      && lastPlay.startingFP + lastPlay.yardsGained === fieldPosition
+      ? lastPlay
+      : null,
     lastPlayText: lastPlay?.text ?? '',
   };
   const isTeamAOnOffense = Boolean(possession && possession.offense.id === possession.game.teamA.id);
   const isBusy = phase === 'preparing' || phase === 'advancing' || phase === 'finalizing';
-  const userSide: GameSimUserSide = driveState?.phase === 'try' || driveState?.phase === 'kickoff'
+  const userSide: GameSimUserSide = tryPending || driveState?.phase === 'kickoff'
     ? null
     : context?.userTeamId && possession?.offense.id === context.userTeamId
       ? 'offense'
@@ -81,6 +87,7 @@ export const buildGameSimViewModel = ({
   return {
     situation,
     kickoffPending,
+    tryPending,
     isTeamAOnOffense,
     isBusy,
     quarter: game?.quarter ?? 1,

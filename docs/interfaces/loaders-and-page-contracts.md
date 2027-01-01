@@ -54,9 +54,9 @@ when the game's play-by-play is available.
 When play-by-play is available, Biggest Plays in Overview ranks up to five
 plays by the absolute win-probability change in the chart and credits the
 team whose chance increased. Hovering over a play or focusing it with the
-keyboard highlights its point on the chart. A routine final kneel is excluded
-because the last chart point reflects the settled result. Both views include
-previous meetings between the two programs.
+keyboard highlights its point on the chart and opens the chart tooltip.
+A routine final kneel is excluded because the last chart point reflects the
+settled result. Both views include previous meetings between the two programs.
 
 ## Superlatives
 

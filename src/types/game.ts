@@ -18,6 +18,14 @@ export interface Play {
   timing: PlayTiming;
 }
 
+export interface LiveScoringPlay {
+  id: number;
+  teamName: string;
+  label: string;
+  points: number;
+  endZone: 'left' | 'right';
+}
+
 export interface Drive {
   driveNum: number;
   offenseId: number;

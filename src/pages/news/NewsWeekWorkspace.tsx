@@ -6,8 +6,6 @@ type NewsWeek = NewsPageData['weeks'][number];
 
 const getWeekLabel = (week: number) => week === 0 ? 'Preseason' : `Week ${week}`;
 
-const storyCountLabel = (count: number) => `${count} ${count === 1 ? 'story' : 'stories'}`;
-
 const WeekNavigator = ({
   weeks,
   selectedWeek,
@@ -28,12 +26,6 @@ const WeekNavigator = ({
       overflow: 'hidden',
     }}
   >
-    <Box
-      component="header"
-      sx={{ px: 1.75, py: 1.1, borderBottom: '1px solid', borderColor: 'divider' }}
-    >
-      <Typography variant="h6">Weeks</Typography>
-    </Box>
     <Box
       component="ul"
       sx={{ flex: 1, minHeight: 0, overflowY: 'auto', listStyle: 'none', m: 0, p: 0 }}
@@ -107,12 +99,7 @@ const WeekStories = ({
           flexShrink: 0,
         }}
       >
-        <Box>
-          <Typography component="h2" variant="h6">{label}</Typography>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            {storyCountLabel(group.stories.length)}
-          </Typography>
-        </Box>
+        <Typography component="h2" variant="h6">{label}</Typography>
         <TextField
           select
           size="small"

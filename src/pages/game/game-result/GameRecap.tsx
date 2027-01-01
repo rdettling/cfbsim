@@ -1,5 +1,4 @@
 import { Stack, Typography } from '@mui/material';
-import { storyKicker } from '../../../domain/news/presentation';
 import type { GamePageData } from '../../../types/pages';
 
 export const GameRecap = ({ story }: { story: GamePageData['game']['story'] }) => {
@@ -13,9 +12,6 @@ export const GameRecap = ({ story }: { story: GamePageData['game']['story'] }) =
 
   return (
     <Stack spacing={0.5}>
-      <Typography variant="overline" sx={{ color: 'text.secondary', lineHeight: 1.3 }}>
-        {storyKicker(story)}
-      </Typography>
       <Typography variant="h6" sx={{ lineHeight: 1.25 }}>
         {story.headline}
       </Typography>

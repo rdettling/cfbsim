@@ -266,6 +266,7 @@ describe('interactive game simulation session', () => {
 
       const safety = advance(session, 'play', { kind: 'clock_management', action: 'kneel' });
       expect(safety.drive.result).toBe('safety');
+      expect(safety.scoringPlay).toMatchObject({ teamName: 'Beta', label: 'Safety', points: 2, endZone: 'left' });
       expect(session.simulation.driveState.phase).toBe('kickoff');
       advance(session, 'play', { kind: 'kickoff', attempt: 'onside' });
 
@@ -288,9 +289,17 @@ describe('interactive game simulation session', () => {
         yardsGained: 0,
       });
       expect(session.simulation.possession.game.scoreA).toBe(6);
+      expect(kickoff.scoringPlay).toEqual({
+        id: kickoff.plays[0].id,
+        teamName: 'Alpha',
+        label: 'Touchdown',
+        points: 6,
+        endZone: 'right',
+      });
       expect(session.simulation.driveState.phase).toBe('try');
       const attempt = advance(session, 'play', { kind: 'try', attempt: 'extra_point' });
       expect(attempt.drive).toMatchObject({ offenseId: 1, result: 'touchdown', points: 7 });
+      expect(attempt.scoringPlay).toMatchObject({ teamName: 'Alpha', label: 'Extra point', points: 1, endZone: 'right' });
       expect(session.simulation.driveState.phase).toBe('kickoff');
       expect(session.simulation.possession.offense.id).toBe(2);
     });
@@ -322,6 +331,7 @@ describe('interactive game simulation session', () => {
         expect(play.yardsGained).toBe(0);
         expect((play.return?.startFP ?? 0) + (play.return?.yards ?? 0)).toBe(100);
         expect(session.simulation.possession.game.scoreB).toBe(6);
+        expect(returned.scoringPlay).toMatchObject({ teamName: 'Beta', label: 'Touchdown', points: 6, endZone: 'left' });
         expect(session.simulation.possession.offense.id).toBe(2);
 
         const attempt = advance(session, 'play', { kind: 'try', attempt: 'extra_point' });
@@ -334,6 +344,18 @@ describe('interactive game simulation session', () => {
       });
     },
   );
+
+  it('publishes no scoring animation when simulating a whole scoring drive', () => {
+    const tuning = structuredClone(SIM_TUNING);
+    Object.assign(tuning.kickoffs, { touchbackRate: 0, catchMin: 1, catchMax: 1, returnMin: 99, returnMax: 99 });
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    withSimTuning(tuning, () => {
+      const session = createGameSimSession(buildFixture());
+      const drive = advance(session, 'drive');
+      expect(drive.drive.points).toBe(7);
+      expect(drive.scoringPlay).toBeNull();
+    });
+  });
 
   it('matches auto-drive advancement with repeated play advancement', () => {
     const runDrive = (scope: 'play' | 'drive') =>
@@ -494,6 +516,7 @@ describe('interactive game simulation session', () => {
 
     const first = advance(session, 'play');
     expect(first.drive.result).toBe(firstResult);
+    expect(first.scoringPlay?.points ?? 0).toBe(firstScore);
     expect(first.gameComplete).toBe(false);
     expect(session.simulation.possession.overtimePossession).toBe(1);
     expect(session.simulation.possession.game.scoreA).toBe(firstScore);
@@ -501,6 +524,7 @@ describe('interactive game simulation session', () => {
     prepareFourthDown(session, 75);
     const reply = advance(session, 'play');
     expect(reply.drive.result).toBe('made field goal');
+    expect(reply.scoringPlay).toMatchObject({ teamName: 'Beta', label: 'Field goal', points: 3, endZone: 'left' });
     const { game, overtimePossession } = session.simulation.possession;
     expect(game.scoreB).toBe(3);
     if (firstScore === 3) {

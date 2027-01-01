@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import type { PreviewNewsItem, RankingNewsItem } from '../../types/news';
-import { storyKicker, storyRoute } from '../../domain/news/presentation';
+import { storyRoute } from '../../domain/news/presentation';
 import { NewsStoryCard } from './NewsStoryCard';
 
 const story: RankingNewsItem = {
@@ -19,14 +19,14 @@ const story: RankingNewsItem = {
 };
 
 describe('NewsStoryCard', () => {
-  it('links playoff-field stories to the bracket', () => {
+  it('shows the headline and deck and links playoff-field stories to the bracket', () => {
     const markup = renderToStaticMarkup(
       <MemoryRouter><NewsStoryCard story={story} /></MemoryRouter>,
     );
-    expect(storyKicker(story)).toBe('Playoff field');
     expect(storyRoute(story)).toBe('/playoff');
-    expect(markup).toContain('Playoff field');
+    expect(markup).not.toContain('>Playoff field<');
     expect(markup).toContain(story.headline);
+    expect(markup).toContain(story.deck);
     expect(markup).toContain('href="/playoff"');
   });
 

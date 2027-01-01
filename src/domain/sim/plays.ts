@@ -27,20 +27,22 @@ export const startingYardsLeft = (fieldPosition: number) => (
 export const nextPlayId = ({ drive, playCount }: Pick<InteractiveDriveState, 'drive' | 'playCount'>) =>
   drive.id * 1000 + playCount + 1;
 
+export const formatFieldLocation = (
+  fieldPosition: number,
+  offense: Pick<Team, 'abbreviation'>,
+  defense: Pick<Team, 'abbreviation'>,
+) => {
+  if (fieldPosition < 50) return `${offense.abbreviation} ${fieldPosition}`;
+  if (fieldPosition > 50) return `${defense.abbreviation} ${100 - fieldPosition}`;
+  return '50';
+};
+
 export const setPlayHeader = (play: PlayRecord, offense: Team, defense: Team) => {
   if (play.call.kind === 'try') {
     play.header = play.call.attempt === 'extra_point' ? 'Extra Point' : 'Two-Point Try';
     return;
   }
-  let location = '';
-  if (play.startingFP < 50) {
-    location = `${offense.abbreviation} ${play.startingFP}`;
-  } else if (play.startingFP > 50) {
-    location = `${defense.abbreviation} ${100 - play.startingFP}`;
-  } else {
-    location = `${play.startingFP}`;
-  }
-
+  const location = formatFieldLocation(play.startingFP, offense, defense);
   const goalToGo = play.startingFP + play.yardsLeft >= 100;
   const downSuffix = play.down === 1 ? 'st' : play.down === 2 ? 'nd' : play.down === 3 ? 'rd' : 'th';
   if (goalToGo) {

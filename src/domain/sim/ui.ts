@@ -1,6 +1,7 @@
 import type { Play, Drive } from '../../types/game';
 import type { PlayRecord, DriveRecord } from '../../types/db';
 import type { Team } from '../../types/domain';
+import { formatFieldLocation } from './plays';
 
 export const mapPlayRecord = (play: PlayRecord): Play => ({
   id: play.id,
@@ -45,9 +46,13 @@ export const buildDriveUi = (
   };
 };
 
-export const buildNextHeader = (fieldPosition: number, down: number, yardsLeft: number) => {
-  const location = fieldPosition <= 50 ? 'OWN' : 'OPP';
-  const yardLine = fieldPosition <= 50 ? fieldPosition : 100 - fieldPosition;
+export const buildNextHeader = (
+  fieldPosition: number,
+  down: number,
+  yardsLeft: number,
+  offense: Pick<Team, 'abbreviation'>,
+  defense: Pick<Team, 'abbreviation'>,
+) => {
   const downSuffix = down === 1 ? 'st' : down === 2 ? 'nd' : down === 3 ? 'rd' : 'th';
-  return `${down}${downSuffix} & ${yardsLeft} at ${location} ${yardLine}`;
+  return `${down}${downSuffix} & ${yardsLeft} at ${formatFieldLocation(fieldPosition, offense, defense)}`;
 };

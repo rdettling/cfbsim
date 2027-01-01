@@ -142,7 +142,7 @@ together with its audit evidence.
 - `src/domain/news/templates.ts`: headline catalog and contracts.
 - `src/domain/news/deckTemplates.ts`: deck catalog and contracts.
 - `src/domain/news/ordering.ts`: mixed-feed ordering.
-- `src/domain/news/presentation.ts`: reader-facing routing and labels.
+- `src/domain/news/presentation.ts`: reader-facing story destinations.
 - `src/db/newsIntegrity.ts`: identity and cross-record validation.
 - `src/db/newsRepo.ts`: validated reads.
 - `scripts/evaluation/shared/seasonCorpus.ts`: deterministic season corpus.

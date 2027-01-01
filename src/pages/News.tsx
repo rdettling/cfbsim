@@ -73,12 +73,7 @@ const News = () => {
               flexShrink: 0,
             }}
           >
-            <Box>
-              <Typography component="h1" variant="h4">League News</Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                National stories from the {data.year} season
-              </Typography>
-            </Box>
+            <Typography component="h1" variant="h4">League News</Typography>
             <TextField
               select
               size="small"

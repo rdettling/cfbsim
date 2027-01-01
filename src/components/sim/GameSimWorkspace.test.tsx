@@ -10,9 +10,10 @@ const baseProps = {
   probability: <div>Win probability graphic</div>,
   drives: <div>Drive history</div>,
   coachPanel: <div>Coach panel</div>,
-  situationLabel: '1st & 10 at OWN 25',
+  situationLabel: '1st & 10 at ALP 25',
   driveNumber: 1,
   lastPlayText: '',
+  scoreAnnouncement: '',
 };
 
 describe('GameSimWorkspace', () => {
@@ -30,7 +31,7 @@ describe('GameSimWorkspace', () => {
     );
     expect(markup).toContain('Field graphic');
     expect(markup).toContain('aria-label="Current game status"');
-    expect(markup).toContain('1st &amp; 10 at OWN 25');
+    expect(markup).toContain('1st &amp; 10 at ALP 25');
     expect(markup).toContain('Previous play:');
     expect(markup).toContain('No plays yet');
     expect(markup).toContain('Drive 1');
@@ -45,15 +46,17 @@ describe('GameSimWorkspace', () => {
       <GameSimWorkspace
         {...baseProps}
         activeDetail="probability"
-        situationLabel="3rd & 4 at OPP 36"
+        situationLabel="3rd & 4 at BET 36"
         driveNumber={3}
         lastPlayText="Seven-yard completion"
+        scoreAnnouncement="Alpha. Touchdown. +6."
       />,
     );
 
-    expect(markup).toContain('3rd &amp; 4 at OPP 36');
+    expect(markup).toContain('3rd &amp; 4 at BET 36');
     expect(markup).toContain('Previous play:');
     expect(markup).toContain('Seven-yard completion');
+    expect(markup).toContain('Alpha. Touchdown. +6.');
     expect(markup).toContain('Drive 3');
   });
 

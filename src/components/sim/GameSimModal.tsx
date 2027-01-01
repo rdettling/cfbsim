@@ -146,6 +146,7 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
     )
   ) : null;
 
+  const score = state.scoringPlay;
   const field = matchup ? (
     <FootballField
       currentYardLine={state.situation.fieldPosition}
@@ -156,7 +157,9 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
       down={state.situation.down}
       yardsToGo={state.situation.yardsLeft}
       kickoffPending={state.kickoffPending}
-      previousPlayYards={state.situation.previousPlayYards}
+      tryPending={state.tryPending}
+      previousPlay={state.situation.previousPlay}
+      scoringPlay={score}
     />
   ) : null;
 
@@ -269,12 +272,14 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
                     opponent={focusIsTeamA ? game.teamB : game.teamA}
                     focusIsTeamA={focusIsTeamA}
                     complete={state.isSimulationComplete}
+                    showCurrentProbability
                   />
                 )}
                 drives={drivesPanel}
                 situationLabel={state.situation.label}
                 driveNumber={(state.situation.driveNum ?? 0) + 1}
                 lastPlayText={state.situation.lastPlayText}
+                scoreAnnouncement={score ? `${score.teamName}. ${score.label}. +${score.points}.` : ''}
                 coachPanel={(
                   <GameSimCoachPanel
                     phase={state.phase}

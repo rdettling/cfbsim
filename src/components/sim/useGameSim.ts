@@ -7,7 +7,7 @@ import {
 import { buildDriveUi, mapPlayRecord } from '../../domain/sim/ui';
 import { buildWinProbabilityTimeline } from '../../domain/sim/winProbabilityTimeline';
 import type { ClockTempo } from '../../types/db';
-import type { Drive, GameData } from '../../types/game';
+import type { Drive, GameData, LiveScoringPlay } from '../../types/game';
 import { resolveGameSimDecisionPrompt } from './gameSimDecision';
 import {
   advanceGameSimSession,
@@ -32,6 +32,7 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
   const [phase, setPhase] = useState<SimulationPhase>('idle');
   const [error, setError] = useState<SimulationError | null>(null);
   const [drives, setDrives] = useState<Drive[]>([]);
+  const [scoringPlay, setScoringPlay] = useState<LiveScoringPlay | null>(null);
   const [gameData, setGameData] = useState<GameData | null>(null);
   const [pregameWinProbabilityA, setPregameWinProbabilityA] = useState<number | null>(null);
   const [decisionPrompt, setDecisionPrompt] =
@@ -69,6 +70,7 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
     sessionRef.current = null;
     actionLockedRef.current = false;
     setDrives([]);
+    setScoringPlay(null);
     setGameData(null);
     setPregameWinProbabilityA(null);
     setDecisionPrompt(null);
@@ -143,6 +145,7 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
     const { context } = session;
 
     const { scoreA, scoreB } = session.simulation.possession.game;
+    setScoringPlay(result.scoringPlay);
     const drive = { ...result.drive };
     const mappedPlays = result.plays.map(mapPlayRecord);
     setGameData(previous =>
@@ -330,7 +333,9 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
       coachingEnabled,
       decisionPrompt,
       situation: viewModel.situation,
+      scoringPlay,
       kickoffPending: viewModel.kickoffPending,
+      tryPending: viewModel.tryPending,
       isTeamAOnOffense: viewModel.isTeamAOnOffense,
       openingIsTeamA: simulation?.openingIsTeamA ?? true,
       quarter: viewModel.quarter,

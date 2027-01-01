@@ -67,10 +67,12 @@ describe('News page', () => {
     const markup = renderPage();
 
     expect(markup).toContain('aria-label="News weeks"');
+    expect(markup).not.toContain('>Weeks<');
     expect(markup).toContain('aria-label="Week 3 stories"');
     expect(markup).toContain('Week three lead');
     expect(markup).not.toContain('Week two lead deck.');
-    expect(markup).toContain('3 stories');
+    expect(markup).not.toContain('>3 stories<');
+    expect(markup).not.toContain('National stories from the');
   });
 
   it('selects a requested week from the URL query', () => {
@@ -79,7 +81,7 @@ describe('News page', () => {
     expect(markup).toContain('aria-label="Week 2 stories"');
     expect(markup).toContain('Week two lead deck.');
     expect(markup).not.toContain('Week three lead deck.');
-    expect(markup).toContain('1 story');
+    expect(markup).not.toContain('>1 story<');
   });
 
   it.each(['99', 'invalid', ''])(

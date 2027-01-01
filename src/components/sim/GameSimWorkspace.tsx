@@ -1,5 +1,6 @@
 import { Box, Paper, Stack, Tab, Tabs, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
+import { FOOTBALL_FIELD_ASPECT_RATIO, FOOTBALL_FIELD_MAX_WIDTH } from '../game/FootballField';
 
 export type GameSimDetail = 'probability' | 'drives';
 
@@ -15,6 +16,7 @@ type GameSimWorkspaceProps = {
   situationLabel: string;
   driveNumber: number;
   lastPlayText: string;
+  scoreAnnouncement: string;
 };
 
 const GameSimWorkspace = ({
@@ -29,6 +31,7 @@ const GameSimWorkspace = ({
   situationLabel,
   driveNumber,
   lastPlayText,
+  scoreAnnouncement,
 }: GameSimWorkspaceProps) => {
   const controls = (
     <Box
@@ -92,7 +95,6 @@ const GameSimWorkspace = ({
               flexDirection: 'column',
               minWidth: 0,
               minHeight: 0,
-              containerType: { lg: 'size' },
               overflow: 'hidden',
               border: { xs: '1px solid', lg: 0 },
               borderColor: 'divider',
@@ -109,8 +111,12 @@ const GameSimWorkspace = ({
               <Box sx={{
                 display: 'grid',
                 placeItems: 'center',
+                width: '100%',
+                maxWidth: FOOTBALL_FIELD_MAX_WIDTH,
+                alignSelf: 'center',
                 minHeight: 0,
-                '& > *': { width: { lg: 'min(100%, max(0px, calc((100cqh - 104px) * 120 / 53)))' } },
+                aspectRatio: { lg: FOOTBALL_FIELD_ASPECT_RATIO },
+                containerType: { lg: 'size' },
               }}>
                 {field}
               </Box>
@@ -160,6 +166,9 @@ const GameSimWorkspace = ({
                   </Box>{' '}
                   {lastPlayText || 'No plays yet'}
                 </Typography>
+                <Box component="span" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)' }}>
+                  {scoreAnnouncement}
+                </Box>
               </Box>
             </Stack>
           </Box>

@@ -9,8 +9,8 @@ import type { Drive } from '../../types/game';
 import type { InteractiveDriveState, SimGame } from '../../types/sim';
 import { buildGameSimViewModel } from './gameSimViewModel';
 
-const teamA = buildTestTeam({ id: 1, name: 'Alpha' });
-const teamB = buildTestTeam({ id: 2, name: 'Beta' });
+const teamA = buildTestTeam({ id: 1, name: 'Alpha', abbreviation: 'ALP' });
+const teamB = buildTestTeam({ id: 2, name: 'Beta', abbreviation: 'BET' });
 
 const buildGame = (overrides: Partial<SimGame> = {}) => ({
   id: 7,
@@ -44,7 +44,7 @@ const recordedDrive: Drive = {
     playType: 'run',
     yardsGained: 7,
     text: 'Seven-yard run',
-    header: '1st & 10 at OWN 25',
+    header: '1st and 10 at ALP 25',
     result: 'gain',
     scoreA: 21,
     scoreB: 14,
@@ -112,9 +112,9 @@ describe('game simulation view model', () => {
       down: 2,
       yardsLeft: 6,
       fieldPosition: 42,
-      label: '2nd & 6 at OWN 42',
+      label: '2nd & 6 at ALP 42',
       driveNum: 0,
-      previousPlayYards: 0,
+      previousPlay: null,
       lastPlayText: '',
     });
     expect(view.isTeamAOnOffense).toBe(true);
@@ -124,14 +124,29 @@ describe('game simulation view model', () => {
     expect(view.canShowKneel).toBe(true);
   });
 
-  it('reports the latest play yardage only while that drive remains active', () => {
+  it.each([[64, 'BET 36'], [50, '50']] as const)('formats the field position %i as %s', (fieldPosition, location) => {
+    const context = {
+      simulation: buildSimulation(buildGame(), driveState({ fieldPosition })),
+      userTeamId: teamA.id,
+    };
+
+    expect(buildGameSimViewModel(input({ context })).situation.label).toBe(`2nd & 6 at ${location}`);
+  });
+
+  it('projects the latest play only when it explains the current spot in the active drive', () => {
+    const context = {
+      simulation: buildSimulation(buildGame(), driveState({ fieldPosition: 32 })),
+      userTeamId: teamA.id,
+    };
     const finishedDrive = {
       ...recordedDrive,
       plays: recordedDrive.plays.map(play => ({ ...play, driveId: 6999 })),
     };
 
-    expect(buildGameSimViewModel(input({ lastDrive: recordedDrive })).situation.previousPlayYards).toBe(7);
-    expect(buildGameSimViewModel(input({ lastDrive: finishedDrive })).situation.previousPlayYards).toBe(0);
+    expect(buildGameSimViewModel(input({ context, lastDrive: recordedDrive })).situation.previousPlay)
+      .toMatchObject({ id: 99, startingFP: 25, yardsGained: 7 });
+    expect(buildGameSimViewModel(input({ context, lastDrive: finishedDrive })).situation.previousPlay).toBeNull();
+    expect(buildGameSimViewModel(input({ lastDrive: recordedDrive })).situation.previousPlay).toBeNull();
   });
 
   it('uses the saved drive and its last play for a completed replay', () => {
@@ -145,9 +160,9 @@ describe('game simulation view model', () => {
       down: 1,
       yardsLeft: 10,
       fieldPosition: 25,
-      label: '1st & 10 at OWN 25',
+      label: '1st and 10 at ALP 25',
       driveNum: 12,
-      previousPlayYards: 0,
+      previousPlay: null,
       lastPlayText: 'Seven-yard run',
     });
   });

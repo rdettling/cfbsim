@@ -146,6 +146,7 @@ sequenceDiagram
     latest point while the live game is waiting for another snap. The final
     point uses the winner and completed games rebuild the chart from their
     saved play detail. Play, drive, and game shortcuts supply the same points.
+    Live Sim labels the latest point with the chart team's win percentage.
     Hovering, touching, or using the chart's keyboard controls reveals the
     resolved play, down and distance, game clock, and post-play score and
     win probability for both teams. Nearby plays are spaced horizontally for
