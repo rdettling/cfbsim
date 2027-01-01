@@ -61,6 +61,7 @@ const play = (overrides: Partial<PlayRecord> = {}): PlayRecord => ({
   yardsLeft: 10,
   playType: 'pass',
   yardsGained: 12,
+  puntYards: null,
   return: null,
   result: 'pass',
   text: '',

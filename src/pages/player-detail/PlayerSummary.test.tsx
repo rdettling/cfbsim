@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { buildTestPlayer } from '../../test/fixtures';
+import type { PlayerPageData } from '../../types/pages';
 import { PlayerSummary } from './PlayerSummary';
 
 const player = {
@@ -9,7 +10,7 @@ const player = {
 };
 
 const renderSummary = (options: {
-  awards?: Array<{ slug: string; name: string }>;
+  awards?: PlayerPageData['awards'];
   starter?: boolean;
 } = {}) =>
   renderToStaticMarkup(

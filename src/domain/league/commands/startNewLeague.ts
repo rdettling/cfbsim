@@ -121,6 +121,7 @@ export const startNewLeague = async (
     nextSeason: { ...structuredClone(seasonSettings), postseasonPolicy: 'historical' },
     playoff: { seeds: [] },
     resumeSnapshot: null,
+    rosterProgression: null,
     idCounters: {
       game: 1,
       player: 1,

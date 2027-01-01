@@ -7,6 +7,7 @@ import GameSimModal from '../sim/GameSimModal';
 import type { GameSimCloseOutcome } from '../sim/GameSimModal';
 import LoadingDialog from '../sim/LoadingDialog';
 import {
+  getOffseasonStageAccess,
   getStageDefinition,
   getStageRoute,
   type OffseasonFlowTarget,
@@ -156,31 +157,27 @@ const AppNavigation = ({
     setAdvanceError(null);
     try {
       await advanceWeeks(targetWeek);
-      if (finishingSeason) {
-        navigate(ROUTES.SEASON_SUMMARY);
-      } else {
-        window.dispatchEvent(new Event('pageDataRefresh'));
-      }
     } catch (error) {
-      window.dispatchEvent(new Event('pageDataRefresh'));
       setAdvanceError(
         error instanceof Error
           ? error.message
           : 'The season could not be advanced. Try again.',
       );
     } finally {
+      window.dispatchEvent(new Event('pageDataRefresh'));
       navigationActionLock.current = false;
       setAdvancingTarget(null);
     }
   };
 
   const handleSelectOffseasonStage = (stage: OffseasonStage) => {
-    if (calendar.kind !== 'offseason') return;
-    if (stage === calendar.currentStage) {
+    if (calendar.kind !== 'offseason' || navigationActionLock.current) return;
+    const access = getOffseasonStageAccess(calendar.currentStage, stage);
+    if (access === 'current' || access === 'review') {
       navigate(getStageRoute(stage));
-      return;
+    } else if (access === 'future' && stage !== 'summary') {
+      void handleAdvanceOffseasonTo(stage);
     }
-    if (stage !== 'summary') void handleAdvanceOffseasonTo(stage);
   };
 
   return (

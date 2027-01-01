@@ -9,10 +9,26 @@ export type PlayerStatColumn = {
   label: string;
   mobileLabel: string;
   format?: 'integer' | 'decimal' | 'percent';
-  career?: boolean;
   game?: boolean;
   primary?: boolean;
 };
+
+const rushingColumns: PlayerStatColumn[] = [
+  { key: 'rush_attempts', label: 'CAR', mobileLabel: 'Carries', format: 'integer' },
+  { key: 'rush_yards', label: 'RUSH', mobileLabel: 'Rushing yards', format: 'integer', primary: true },
+  { key: 'yards_per_rush', label: 'YPC', mobileLabel: 'Yards / carry', format: 'decimal' },
+  { key: 'rush_touchdowns', label: 'R TD', mobileLabel: 'Rushing TD', format: 'integer', primary: true },
+  { key: 'fumbles', label: 'FUM', mobileLabel: 'Fumbles', format: 'integer' },
+];
+
+const receivingColumns: PlayerStatColumn[] = [
+  { key: 'receiving_catches', label: 'REC', mobileLabel: 'Receptions', format: 'integer', primary: true },
+  { key: 'receiving_targets', label: 'TGT', mobileLabel: 'Targets', format: 'integer' },
+  { key: 'catch_percent', label: 'CATCH%', mobileLabel: 'Catch rate', format: 'percent' },
+  { key: 'receiving_yards', label: 'REC YDS', mobileLabel: 'Receiving yards', format: 'integer', primary: true },
+  { key: 'yards_per_rec', label: 'YPR', mobileLabel: 'Yards / reception', format: 'decimal' },
+  { key: 'receiving_touchdowns', label: 'REC TD', mobileLabel: 'Receiving TD', format: 'integer', primary: true },
+];
 
 export const PLAYER_STAT_COLUMNS: Record<PlayerStatCategory, PlayerStatColumn[]> = {
   passing: [
@@ -30,40 +46,37 @@ export const PLAYER_STAT_COLUMNS: Record<PlayerStatCategory, PlayerStatColumn[]>
       format: 'decimal',
       game: false,
     },
+    { key: 'sacks_taken', label: 'SK', mobileLabel: 'Sacks taken', format: 'integer' },
+    { key: 'sack_yards_lost', label: 'SK YDS', mobileLabel: 'Yards lost on sacks', format: 'integer' },
+    { key: 'sack_percent', label: 'SK%', mobileLabel: 'Sack rate', format: 'percent' },
+    ...rushingColumns,
   ],
-  rushing: [
-    { key: 'rush_attempts', label: 'ATT', mobileLabel: 'Rush attempts', format: 'integer' },
-    { key: 'rush_yards', label: 'RUSH', mobileLabel: 'Rushing yards', format: 'integer', primary: true },
-    { key: 'yards_per_rush', label: 'AVG', mobileLabel: 'Yards / carry', format: 'decimal', game: false },
-    { key: 'rush_touchdowns', label: 'R TD', mobileLabel: 'Rushing TD', format: 'integer', primary: true },
-    { key: 'receiving_catches', label: 'REC', mobileLabel: 'Receptions', format: 'integer' },
-    { key: 'receiving_yards', label: 'REC YDS', mobileLabel: 'Receiving yards', format: 'integer', primary: true },
-    { key: 'yards_per_rec', label: 'REC AVG', mobileLabel: 'Yards / reception', format: 'decimal' },
-    { key: 'receiving_touchdowns', label: 'REC TD', mobileLabel: 'Receiving TD', format: 'integer' },
-  ],
-  receiving: [
-    { key: 'receiving_catches', label: 'REC', mobileLabel: 'Receptions', format: 'integer', primary: true },
-    { key: 'receiving_yards', label: 'YDS', mobileLabel: 'Receiving yards', format: 'integer', primary: true },
-    { key: 'yards_per_rec', label: 'AVG', mobileLabel: 'Yards / reception', format: 'decimal' },
-    { key: 'receiving_touchdowns', label: 'TD', mobileLabel: 'Receiving TD', format: 'integer', primary: true },
-  ],
+  rushing: [...rushingColumns, ...receivingColumns],
+  receiving: receivingColumns,
   kicking: [
     { key: 'field_goals_made', label: 'FGM', mobileLabel: 'Field goals made', format: 'integer', primary: true },
     { key: 'field_goals_attempted', label: 'FGA', mobileLabel: 'Field goals attempted', format: 'integer', primary: true },
     { key: 'field_goal_percent', label: 'FG%', mobileLabel: 'Field goal %', format: 'percent', primary: true },
+    { key: 'extra_points_made', label: 'XPM', mobileLabel: 'Extra points made', format: 'integer' },
+    { key: 'extra_points_attempted', label: 'XPA', mobileLabel: 'Extra point attempts', format: 'integer' },
+    { key: 'extra_point_percent', label: 'XP%', mobileLabel: 'Extra point %', format: 'percent' },
+    { key: 'points', label: 'PTS', mobileLabel: 'Kicking points', format: 'integer' },
+  ],
+  punting: [
+    { key: 'punts', label: 'PUNTS', mobileLabel: 'Punts', format: 'integer', primary: true },
+    { key: 'punt_yards', label: 'YDS', mobileLabel: 'Gross yards', format: 'integer', primary: true },
+    { key: 'punt_average', label: 'AVG', mobileLabel: 'Gross yards / punt', format: 'decimal', primary: true },
+    { key: 'punt_touchbacks', label: 'TB', mobileLabel: 'Touchbacks', format: 'integer' },
   ],
   defense: [
-    { key: 'tackles', label: 'TKL', mobileLabel: 'Tackles', format: 'integer', career: false, primary: true },
-    { key: 'sacks', label: 'SACK', mobileLabel: 'Sacks', format: 'integer', career: false, primary: true },
-    { key: 'interceptions', label: 'INT', mobileLabel: 'Interceptions', format: 'integer', career: false, primary: true },
-    { key: 'fumbles_forced', label: 'FF', mobileLabel: 'Fumbles forced', format: 'integer', career: false },
-    { key: 'fumbles_recovered', label: 'FR', mobileLabel: 'Fumbles recovered', format: 'integer', career: false },
+    { key: 'tackles', label: 'TKL', mobileLabel: 'Tackles', format: 'integer', primary: true },
+    { key: 'sacks', label: 'SACK', mobileLabel: 'Sacks', format: 'integer', primary: true },
+    { key: 'interceptions', label: 'INT', mobileLabel: 'Interceptions', format: 'integer', primary: true },
+    { key: 'fumbles_forced', label: 'FF', mobileLabel: 'Fumbles forced', format: 'integer' },
+    { key: 'fumbles_recovered', label: 'FR', mobileLabel: 'Fumbles recovered', format: 'integer' },
   ],
   participation: [],
 };
-
-export const getCareerColumns = (category: PlayerStatCategory) =>
-  PLAYER_STAT_COLUMNS[category].filter(column => column.career !== false);
 
 export const getGameColumns = (category: PlayerStatCategory) =>
   PLAYER_STAT_COLUMNS[category].filter(column => column.game !== false);

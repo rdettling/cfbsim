@@ -1,7 +1,7 @@
 import type {
   SortDirection,
-  TeamPlayerStatKey,
-  TeamPlayerStatValues,
+  PlayerStatsKey,
+  PlayerStatsValues,
 } from '../../types/stats';
 import type { TeamPlayerStatColumn } from './config';
 
@@ -10,13 +10,13 @@ export type TeamPlayerDisplayRow = {
   first: string;
   last: string;
   pos: string;
-  stats: TeamPlayerStatValues;
+  stats: PlayerStatsValues;
 };
 
 export type TeamPlayerStatsViewProps = {
   rows: TeamPlayerDisplayRow[];
   columns: TeamPlayerStatColumn[];
-  sortKey: TeamPlayerStatKey;
+  sortKey: PlayerStatsKey;
   sortDirection: SortDirection;
-  onSort: (key: TeamPlayerStatKey) => void;
+  onSort: (key: PlayerStatsKey) => void;
 };

@@ -14,6 +14,7 @@ import type {
   PendingRivalry,
 } from './domain';
 import type { LeagueNavigationData } from './navigation';
+import type { RosterProgressionReport } from './roster';
 
 export interface HomeProgramSummary {
   name: string;
@@ -152,6 +153,7 @@ export interface LeagueState {
   nextSeason: NextSeasonConfiguration;
   playoff: PlayoffState;
   resumeSnapshot: ResumeComparisonSnapshot | null;
+  rosterProgression: RosterProgressionReport | null;
   idCounters: {
     game: number;
     player: number;

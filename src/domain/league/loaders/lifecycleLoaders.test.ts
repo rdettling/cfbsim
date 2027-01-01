@@ -4,6 +4,7 @@ import { getDb } from '../../../db/db';
 import type { LeagueStage } from '../../../types/domain';
 import type { LeagueState } from '../../../types/league';
 import {
+  buildTestAwardStats,
   buildTestLeague,
   buildTestPlayer,
   buildTestPlayerSeason,
@@ -314,6 +315,47 @@ describe('lifecycle loaders', () => {
         prestige_seasons_after: 1,
       }),
     ]));
+    expect(await snapshotLifecycleStores()).toEqual(before);
+  });
+
+  it('reviews the last completed season after realignment and player departures', async () => {
+    await seedScenario('summary');
+    const db = await getDb();
+    const league = (await db.get('league', 'current'))!.value as LeagueState;
+    const player = (await db.get('players', 1))!;
+    const memory = (await db.get('seasonMemories', 2025))!;
+    memory.awards = [{ categorySlug: 'heisman', playerId: player.id, teamId: player.teamId, stats: buildTestAwardStats() }];
+    await db.put('seasonMemories', memory);
+    const original = await loadSeasonSummary();
+
+    league.info.stage = 'progression';
+    league.info.currentYear += 1;
+    league.playoff = { seeds: [] };
+    league.resumeSnapshot = null;
+    league.teams[0].ranking = 2;
+    league.teams[0].prestige = 5;
+    await db.put('league', { key: 'current', value: league });
+    await db.put('historicalPlayers', { id: player.id, first: player.first, last: player.last, pos: player.pos, stars: player.stars });
+    await db.delete('players', player.id);
+
+    const before = await snapshotLifecycleStores();
+    const review = await loadSeasonSummary();
+    const setup = await loadRealignment();
+
+    expect(review).toMatchObject({
+      year: 2025,
+      awards: original.awards,
+      championship: original.championship,
+      teams: original.teams,
+      legacy: original.legacy,
+    });
+    expect(setup).toMatchObject({
+      access: 'review',
+      configuration: null,
+      applied: { year: 2026, playoff: league.seasonSettings.playoff, conferences: [
+        { name: 'Test Conference', teams: ['Other State', 'Test State'] },
+      ] },
+    });
     expect(await snapshotLifecycleStores()).toEqual(before);
   });
 

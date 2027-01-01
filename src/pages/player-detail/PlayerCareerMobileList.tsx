@@ -3,7 +3,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { Box, Collapse, IconButton, Paper, Stack, Typography } from '@mui/material';
 import { formatPlayerClass } from '../../domain/utils/playerClassLabel';
 import type { PlayerCareerSeason, PlayerStatCategory } from '../../types/player';
-import { formatPlayerStat, getCareerColumns } from './config';
+import { formatPlayerStat, PLAYER_STAT_COLUMNS } from './config';
 
 type PlayerCareerMobileListProps = {
   seasons: Array<{ year: number; season: PlayerCareerSeason }>;
@@ -15,7 +15,7 @@ export const PlayerCareerMobileList = ({
   category,
 }: PlayerCareerMobileListProps) => {
   const [expandedYear, setExpandedYear] = useState<number | null>(seasons[0]?.year ?? null);
-  const columns = getCareerColumns(category);
+  const columns = PLAYER_STAT_COLUMNS[category];
 
   return (
     <Paper

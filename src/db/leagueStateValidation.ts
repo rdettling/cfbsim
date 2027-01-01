@@ -1,6 +1,6 @@
 import { isPlayoffConfiguration } from '../domain/league/utils/playoffConfiguration';
 import { getLastWeekByPlayoffTeams, getPlayoffGameSlots } from '../domain/league/postseason';
-import { isLeagueStage } from '../constants/stages';
+import { getOffseasonStageAccess, isLeagueStage } from '../constants/stages';
 import { POSITION_ORDER, ROSTER } from '../domain/rosterConfig';
 import type { PlayerRecord } from '../types/db';
 import type {
@@ -32,6 +32,7 @@ const LEAGUE_KEYS = [
   'nextSeason',
   'playoff',
   'resumeSnapshot',
+  'rosterProgression',
   'idCounters',
 ] as const;
 const INFO_KEYS = [
@@ -435,6 +436,39 @@ const isResumeSnapshot = (value: unknown) => {
   );
 };
 
+const isPlayerClass = (value: unknown) =>
+  value === 'fr' || value === 'so' || value === 'jr' || value === 'sr';
+
+const PROGRESSION_PLAYER_KEYS = [
+  'id', 'first', 'last', 'position', 'currentClass', 'hasRedshirted', 'currentRating',
+] as const;
+const RETURNING_PROGRESSION_KEYS = [
+  ...PROGRESSION_PLAYER_KEYS, 'projectedClass', 'projectedHasRedshirted', 'projectedRating', 'ratingChange',
+] as const;
+
+const hasRosterProgressionPlayerFields = (value: Record<string, unknown>) =>
+  isIntegerAtLeast(value.id, 1) &&
+  isNonemptyString(value.first) &&
+  isNonemptyString(value.last) &&
+  isNonemptyString(value.position) &&
+  isPlayerClass(value.currentClass) &&
+  typeof value.hasRedshirted === 'boolean' &&
+  isFiniteNumber(value.currentRating);
+
+const isRosterProgressionReport = (value: unknown, year: number) => {
+  if (!isRecord(value) || !hasExactKeys(value, ['year', 'returning', 'departing']) || value.year !== year
+    || !Array.isArray(value.returning) || !Array.isArray(value.departing)) return false;
+  const returning = value.returning;
+  const departing = value.departing;
+  return returning.every(player => isRecord(player) && hasExactKeys(player, RETURNING_PROGRESSION_KEYS)
+    && hasRosterProgressionPlayerFields(player) && isPlayerClass(player.projectedClass)
+    && typeof player.projectedHasRedshirted === 'boolean' && isFiniteNumber(player.projectedRating)
+    && isFiniteNumber(player.currentRating) && player.ratingChange === player.projectedRating - player.currentRating)
+    && departing.every(player => isRecord(player) && hasExactKeys(player, PROGRESSION_PLAYER_KEYS)
+      && hasRosterProgressionPlayerFields(player) && player.currentClass === 'sr')
+    && new Set([...returning, ...departing].map(player => player.id)).size === returning.length + departing.length;
+};
+
 const isCurrentPlayerRecord = (value: unknown): value is PlayerRecord =>
   isRecord(value) &&
   hasExactKeys(value, PLAYER_KEYS) &&
@@ -442,7 +476,7 @@ const isCurrentPlayerRecord = (value: unknown): value is PlayerRecord =>
   isIntegerAtLeast(value.teamId, 1) &&
   isNonemptyString(value.first) &&
   isNonemptyString(value.last) &&
-  (value.year === 'fr' || value.year === 'so' || value.year === 'jr' || value.year === 'sr') &&
+  isPlayerClass(value.year) &&
   isNonemptyString(value.pos) &&
   isFiniteNumber(value.rating) &&
   isFiniteNumber(value.rating_fr) &&
@@ -491,6 +525,9 @@ export function assertCurrentLeagueState(
     ) &&
     isCurrentPlayoffState(value.playoff, value.seasonSettings.playoff.teams) &&
     (value.resumeSnapshot === null || isResumeSnapshot(value.resumeSnapshot)) &&
+    (getOffseasonStageAccess(info.stage, 'progression') === 'review'
+      ? isRosterProgressionReport(value.rosterProgression, info.currentYear)
+      : value.rosterProgression === null) &&
     isRecord(counters) &&
     hasExactKeys(counters, ID_COUNTER_KEYS) &&
     ID_COUNTER_KEYS.every(key => isIntegerAtLeast(counters[key], 1));

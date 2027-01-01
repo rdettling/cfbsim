@@ -32,6 +32,7 @@ export const buildGameSimViewModel = ({
 }: GameSimViewModelInput) => {
   const lastPlay = lastDrive?.plays[lastDrive.plays.length - 1];
   const driveState = context?.simulation.driveState;
+  const kickoffPending = driveState?.phase === 'kickoff' && driveState.playCount === 0;
   const possession = context?.simulation.possession;
   const game = possession?.game;
   const inOvertime = Boolean(game?.overtime);
@@ -42,7 +43,7 @@ export const buildGameSimViewModel = ({
     down,
     yardsLeft,
     fieldPosition,
-    label: driveState?.phase === 'kickoff' ? 'Kickoff'
+    label: kickoffPending ? 'Kickoff'
       : driveState?.phase === 'try'
         ? 'Try'
       : !driveState && lastPlay
@@ -79,6 +80,7 @@ export const buildGameSimViewModel = ({
 
   return {
     situation,
+    kickoffPending,
     isTeamAOnOffense,
     isBusy,
     quarter: game?.quarter ?? 1,

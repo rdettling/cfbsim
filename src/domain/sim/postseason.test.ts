@@ -439,7 +439,7 @@ describe('postseason scheduling', () => {
       ...game, winnerId: game.teamBId, scoreA: 10, scoreB: 20,
       resultA: 'L' as const, resultB: 'W' as const, quarter: 4, clockSecondsLeft: 0,
     } : game);
-    const details = completedGames.map(game => buildGameDetail(game.id, game.year, [], [], []));
+    const details = completedGames.map(game => buildGameDetail(game, [], [], []));
     const { memory } = buildCompletedSeasonArtifacts(league, completedGames, details, []);
     expect(Object.values(memory.postseason.playoff.games)).toHaveLength(23);
     expect(memory.postseason.conferenceChampions).toContainEqual({

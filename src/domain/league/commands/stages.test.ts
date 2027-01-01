@@ -11,7 +11,8 @@ vi.mock('../leagueStore', () => ({
 }));
 
 vi.mock('../../../db/offseasonRepo', () => ({
-  commitOffseasonTransition: vi.fn(async () => undefined),
+  commitSummaryAdvancement: vi.fn(async () => undefined),
+  commitRealignment: vi.fn(async () => undefined),
 }));
 
 vi.mock('../../../db/simRepo', () => ({
@@ -100,13 +101,14 @@ vi.mock('./rosterFinalization', () => ({
   })),
 }));
 
-import { commitOffseasonTransition } from '../../../db/offseasonRepo';
+import { commitRealignment, commitSummaryAdvancement } from '../../../db/offseasonRepo';
 import {
   OffseasonStageMismatchError,
 } from '../../../types/league';
 import { advanceOffseasonStage } from './stages';
 
-const commitMock = vi.mocked(commitOffseasonTransition);
+const commitSummaryMock = vi.mocked(commitSummaryAdvancement);
+const commitRealignmentMock = vi.mocked(commitRealignment);
 
 describe('advanceOffseasonStage', () => {
   beforeEach(() => {
@@ -122,10 +124,11 @@ describe('advanceOffseasonStage', () => {
       route: '/realignment',
     });
 
-    const committed = commitMock.mock.calls[0][0];
+    const committed = commitSummaryMock.mock.calls[0][0];
+    expect(committed.expectedYear).toBe(2025);
     expect(committed.league.info.stage).toBe('realignment');
     expect(committed.league.teams[0].prestige).toBe(5);
-    expect(committed.history?.years).toEqual([2025, 2024]);
+    expect(committed.history.years).toEqual([2025, 2024]);
   });
 
   it('applies structure and increments the year for realignment to progression', async () => {
@@ -137,7 +140,8 @@ describe('advanceOffseasonStage', () => {
       route: '/roster_progression',
     });
 
-    const committed = commitMock.mock.calls[0][0];
+    const committed = commitRealignmentMock.mock.calls[0][0];
+    expect(committed.expectedYear).toBe(2025);
     expect(committed.league.info.currentYear).toBe(2026);
     expect(committed.league.info.stage).toBe('progression');
   });
@@ -151,7 +155,8 @@ describe('advanceOffseasonStage', () => {
       route: '/recruiting',
     });
 
-    expect(commitMock).not.toHaveBeenCalled();
+    expect(commitSummaryMock).not.toHaveBeenCalled();
+    expect(commitRealignmentMock).not.toHaveBeenCalled();
   });
 
   it('enters roster cuts without mutating players', async () => {
@@ -163,7 +168,8 @@ describe('advanceOffseasonStage', () => {
       route: '/roster_cuts',
     });
 
-    expect(commitMock).not.toHaveBeenCalled();
+    expect(commitSummaryMock).not.toHaveBeenCalled();
+    expect(commitRealignmentMock).not.toHaveBeenCalled();
   });
 
   it('rejects a stale expected stage without attempting a commit', async () => {
@@ -175,6 +181,7 @@ describe('advanceOffseasonStage', () => {
         actualStage: 'roster_cuts',
       }),
     );
-    expect(commitMock).not.toHaveBeenCalled();
+    expect(commitSummaryMock).not.toHaveBeenCalled();
+    expect(commitRealignmentMock).not.toHaveBeenCalled();
   });
 });

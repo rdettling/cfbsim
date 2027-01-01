@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildTestPlayer } from '../test/fixtures';
 import type { HistoricalPlayerRecord, PlayerSeasonStats } from '../types/db';
 import { assertHistoricalIntegrity } from './historyRepo';
+import { EMPTY_PLAYER_STAT_TOTALS } from '../domain/utils/playerStatTotals';
 
 const historicalPlayer = (
   overrides: Partial<HistoricalPlayerRecord> = {},
@@ -23,27 +24,10 @@ const season = (overrides: Partial<PlayerSeasonStats> = {}): PlayerSeasonStats =
   rating: 82,
   starter: true,
   games: 12,
-  pass_yards: 0,
-  pass_attempts: 0,
-  pass_completions: 0,
-  pass_touchdowns: 0,
-  pass_interceptions: 0,
-  rush_yards: 0,
-  rush_attempts: 0,
-  rush_touchdowns: 0,
-  receiving_yards: 0,
-  receiving_catches: 0,
-  receiving_touchdowns: 0,
-  fumbles: 0,
+  ...EMPTY_PLAYER_STAT_TOTALS,
   tackles: 20,
   sacks: 2,
-  interceptions: 0,
   fumbles_forced: 1,
-  fumbles_recovered: 0,
-  field_goals_made: 0,
-  field_goals_attempted: 0,
-  extra_points_made: 0,
-  extra_points_attempted: 0,
   ...overrides,
 });
 

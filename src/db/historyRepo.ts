@@ -3,7 +3,7 @@ import type {
   PlayerRecord,
   PlayerSeasonStats,
 } from '../types/db';
-import { PLAYER_SEASON_STAT_KEYS } from '../domain/league/gameDetails';
+import { isPlayerStatValue, PLAYER_STAT_KEYS } from '../domain/utils/playerStatTotals';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -24,7 +24,7 @@ const IDENTITY_KEYS = [
   'stars',
 ] as const;
 
-const isHistoricalPlayer = (value: unknown): value is HistoricalPlayerRecord =>
+export const isHistoricalPlayer = (value: unknown): value is HistoricalPlayerRecord =>
   isRecord(value)
   && hasExactKeys(value, IDENTITY_KEYS)
   && Number.isInteger(value.id)
@@ -46,7 +46,7 @@ const PLAYER_SEASON_KEYS = [
   'rating',
   'starter',
   'games',
-  ...PLAYER_SEASON_STAT_KEYS,
+  ...PLAYER_STAT_KEYS,
 ] as const;
 
 const isPlayerSeason = (value: unknown): value is PlayerSeasonStats =>
@@ -65,7 +65,14 @@ const isPlayerSeason = (value: unknown): value is PlayerSeasonStats =>
   && typeof value.starter === 'boolean'
   && Number.isInteger(value.games)
   && Number(value.games) > 0
-  && PLAYER_SEASON_STAT_KEYS.every(key => isFiniteNumber(value[key]));
+  && PLAYER_STAT_KEYS.every(key => isPlayerStatValue(key, value[key]));
+
+export const validatePlayerSeasonRows = (seasons: PlayerSeasonStats[]) => {
+  if (seasons.some(season => !isPlayerSeason(season))) {
+    throw new Error('Saved player seasons do not match the current data model.');
+  }
+  return seasons;
+};
 
 export const assertHistoricalIntegrity = ({
   currentPlayers,
@@ -76,10 +83,10 @@ export const assertHistoricalIntegrity = ({
   historicalPlayers: HistoricalPlayerRecord[];
   playerSeasons: PlayerSeasonStats[];
 }) => {
-  if (
-    historicalPlayers.some(player => !isHistoricalPlayer(player))
-    || playerSeasons.some(season => !isPlayerSeason(season))
-  ) throw new Error('Saved historical data does not match the current data model.');
+  if (historicalPlayers.some(player => !isHistoricalPlayer(player))) {
+    throw new Error('Saved historical data does not match the current data model.');
+  }
+  validatePlayerSeasonRows(playerSeasons);
 
   const currentIds = new Set(currentPlayers.map(player => player.id));
   const historicalIds = new Set<number>();

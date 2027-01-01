@@ -1,5 +1,5 @@
 import { isPreseasonStage } from '../constants/stages';
-import { getDb } from './db';
+import { abortTransaction, getDb } from './db';
 import {
   assertCurrentLeagueState,
   assertCurrentRosterState,
@@ -9,8 +9,6 @@ import type {
   GameDetailRecord,
   GameLogRecord,
   GameRecord,
-  HistoricalPlayerRecord,
-  PlayerRecord,
   PlayerSeasonStats,
   PlayRecord,
 } from '../types/db';
@@ -29,12 +27,8 @@ import {
   assertGameDetailReferences,
 } from './gameDetailValidation';
 import { assertCurrentSeasonMemory, assertSeasonMemoryReferences } from './seasonMemoryRepo';
-import { assertHistoricalIntegrity } from './historyRepo';
-
-const abortTransaction = async (tx: { abort: () => void; done: Promise<unknown> }) => {
-  try { tx.abort(); } catch { /* The failed request may already have aborted. */ }
-  try { await tx.done; } catch { /* Expected after abort. */ }
-};
+import { assertHistoricalIntegrity, validatePlayerSeasonRows } from './historyRepo';
+import { GameDataIntegrityError } from './gameDataIntegrityError';
 
 export const commitSeasonInitialization = async ({
   preseason,
@@ -198,6 +192,12 @@ export const commitSimulationBatch = async ({
       games,
       currentPlayers: players,
     });
+    if (details.some(detail => detail.drives.length === 0)) {
+      throw new GameDataIntegrityError(
+        'INVALID_GAME_DETAIL_RECORD',
+        'A newly completed game must include play-by-play.',
+      );
+    }
     const gameStore = tx.objectStore('games');
     const detailStore = tx.objectStore('gameDetails');
     for (const game of games) await gameStore.put(game);
@@ -324,7 +324,9 @@ export const getAllGameDetails = async () => {
   return details;
 };
 export const getAllPlays = async (): Promise<PlayRecord[]> =>
-  (await getAllGameDetails()).flatMap(detail => flattenGameDetail(detail).plays);
+  (await getAllGameDetails()).flatMap(detail =>
+    detail.drives.length ? flattenGameDetail(detail).plays : [],
+  );
 export const getDrivesByGame = async (gameId: number): Promise<DriveRecord[]> => {
   const detail = await getGameDetail(gameId);
   return detail ? flattenGameDetail(detail).drives : [];
@@ -339,26 +341,38 @@ export const getPlayersByTeam = async (teamId: number) =>
 export const getAllPlayers = async () => (await getDb()).getAll('players');
 
 export const getPlayerSeasons = async (playerId: number) =>
-  (await getDb()).getAllFromIndex('playerSeasons', 'playerId', playerId);
+  validatePlayerSeasonRows(await (await getDb()).getAllFromIndex('playerSeasons', 'playerId', playerId));
 export const getPlayerSeasonsByYear = async (year: number) =>
-  (await getDb()).getAllFromIndex('playerSeasons', 'year', year);
+  validatePlayerSeasonRows(await (await getDb()).getAllFromIndex('playerSeasons', 'year', year));
 export const getPlayerSeasonsByYearTeam = async (year: number, teamId: number) =>
-  (await getDb()).getAllFromIndex('playerSeasons', 'yearTeamId', [year, teamId]);
-export const getAllPlayerSeasons = async () => (await getDb()).getAll('playerSeasons');
-export const getHistoricalPlayer = async (playerId: number) =>
-  (await getDb()).get('historicalPlayers', playerId);
+  validatePlayerSeasonRows(await (await getDb()).getAllFromIndex('playerSeasons', 'yearTeamId', [year, teamId]));
+export const getAllPlayerSeasons = async () =>
+  validatePlayerSeasonRows(await (await getDb()).getAll('playerSeasons'));
 export const getAllHistoricalPlayers = async () =>
   (await getDb()).getAll('historicalPlayers');
 
-// Read-only flat projections keep simulation/stat presentation code simple.
-export const getAllGameLogs = async (): Promise<GameLogRecord[]> =>
-  (await getAllGameDetails()).flatMap(detail =>
-    detail.playerStats.map(log => ({ ...log, gameId: detail.gameId })),
-  );
 export const getGameLogsByYear = async (year: number): Promise<GameLogRecord[]> =>
   (await getGameDetailsByYear(year)).flatMap(detail =>
     detail.playerStats.map(log => ({ ...log, gameId: detail.gameId })),
   );
 
-export type PlayerIdentity = PlayerRecord | HistoricalPlayerRecord;
-export type PersistedPlayerSeason = PlayerSeasonStats;
+export const getPlayerGameLogs = async (playerId: number, gameIds: number[]): Promise<GameLogRecord[]> => {
+  if (gameIds.length === 0) return [];
+  const db = await getDb();
+  const tx = db.transaction('gameDetails');
+  const [details] = await Promise.all([
+    Promise.all(gameIds.map(gameId => tx.store.get(gameId))),
+    tx.done,
+  ]);
+  return details.flatMap((detail, index) => {
+    if (!detail) {
+      throw new GameDataIntegrityError(
+        'INVALID_GAME_DETAIL_RECORD',
+        `Completed game ${gameIds[index]} has no saved box score.`,
+      );
+    }
+    assertCurrentGameDetailRecord(detail);
+    const log = detail.playerStats.find(player => player.playerId === playerId);
+    return log ? [{ ...log, gameId: detail.gameId }] : [];
+  });
+};

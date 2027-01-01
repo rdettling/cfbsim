@@ -9,6 +9,7 @@ import {
 } from '../../test/fixtures';
 import { buildGameDetail } from './gameDetails';
 import { buildCompletedSeasonArtifacts } from './memory';
+import { EMPTY_PLAYER_STAT_TOTALS } from '../utils/playerStatTotals';
 
 const game = (
   id: number,
@@ -53,6 +54,7 @@ const game = (
 const log: GameLogRecord = {
   playerId: 1,
   gameId: 10,
+  ...EMPTY_PLAYER_STAT_TOTALS,
   pass_yards: 350,
   pass_attempts: 30,
   pass_completions: 22,
@@ -61,19 +63,6 @@ const log: GameLogRecord = {
   rush_yards: 20,
   rush_attempts: 5,
   rush_touchdowns: 1,
-  receiving_yards: 0,
-  receiving_catches: 0,
-  receiving_touchdowns: 0,
-  fumbles: 0,
-  tackles: 0,
-  sacks: 0,
-  interceptions: 0,
-  fumbles_forced: 0,
-  fumbles_recovered: 0,
-  field_goals_made: 0,
-  field_goals_attempted: 0,
-  extra_points_made: 0,
-  extra_points_attempted: 0,
 };
 
 describe('buildCompletedSeasonArtifacts', () => {
@@ -86,8 +75,7 @@ describe('buildCompletedSeasonArtifacts', () => {
     league,
     games,
     games.map(record => buildGameDetail(
-      record.id,
-      record.year,
+      record,
       [],
       [],
       logs.filter(entry => entry.gameId === record.id),

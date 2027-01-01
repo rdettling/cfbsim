@@ -1,3 +1,4 @@
+import { getOffseasonStageAccess } from '../../constants/stages';
 import type { OffseasonStage } from '../../types/domain';
 import type { OffseasonCalendarModel } from './leagueCalendar';
 import { PhaseProgressNavigation } from './PhaseProgressNavigation';
@@ -21,15 +22,17 @@ export const OffseasonFlowNavigation = ({
     <PhaseProgressNavigation
       title={`${calendar.year} Offseason`}
       stagesLabel="Offseason stages"
-      steps={calendar.steps.map(step => ({
-        id: step.id,
-        label: step.label,
-        state: step.state,
-        actionLabel: step.state === 'future' ? `Sim to ${step.label}` : undefined,
-        onSelect: advancing || step.state === 'completed' || (step.state === 'future' && disabled)
-          ? undefined
-          : () => onSelectStage(step.id),
-      }))}
+      steps={calendar.steps.map(step => {
+        const access = getOffseasonStageAccess(calendar.currentStage, step.id);
+        return {
+          ...step,
+          actionLabel: access === 'review' ? `Review ${step.label}`
+            : access === 'future' ? `Sim to ${step.label}` : undefined,
+          onSelect: advancing || access === 'unavailable' || (access === 'future' && disabled)
+            ? undefined
+            : () => onSelectStage(step.id),
+        };
+      })}
       action={{
         label: reviewingSetup ? 'Continue to Progression' : `Begin ${calendar.year + 1} Preseason`,
         disabled: advancing || disabled,

@@ -3,6 +3,7 @@ import {
   type LeagueState,
 } from '../types/league';
 import { RecruitingDataIntegrityError } from '../types/recruiting';
+import type { GameRecord } from '../types/db';
 import {
   assertCurrentLeagueState,
   assertCurrentRosterState,
@@ -77,11 +78,11 @@ const assertCurrentDatabase = async () => {
       games.length > 0 ||
       details.length > 0 ||
       newsItems.length > 0 ||
+      memories.length > 0 ||
       playerSeasons.length > 0 ||
       historicalPlayers.length > 0 ||
       playerOrigins.length > 0;
-    const hasOrphanedMemory = memories.length > 0;
-    if (hasOrphanedSaveData || hasOrphanedMemory) {
+    if (hasOrphanedSaveData) {
       throw new LeagueDataIntegrityError(
         'INVALID_LEAGUE_STATE',
         'Saved data exists without a current league.',
@@ -145,44 +146,39 @@ const assertCurrentDatabase = async () => {
     );
   }
   const detailsByGameId = new Map(details.map(detail => [detail.gameId, detail]));
-  const userTeam = leagueRecord.value.teams.find(
-    team => team.name === league.info.team,
-  )!;
+  const userTeam = league.teams.find(team => team.name === league.info.team)!;
   const memoriesByYear = new Map(memories.map(memory => [memory.year, memory]));
+  const completedGamesByYear = new Map<number, GameRecord[]>();
   for (const game of games) {
     if (game.winnerId === null) continue;
-    const memory = memoriesByYear.get(game.year);
-    if (!memory) {
-      if (
-        game.year === league.info.currentYear &&
-        !detailsByGameId.has(game.id)
-      ) {
+    const yearGames = completedGamesByYear.get(game.year);
+    if (yearGames) yearGames.push(game);
+    else completedGamesByYear.set(game.year, [game]);
+  }
+
+  for (const [year, yearGames] of completedGamesByYear) {
+    const memory = memoriesByYear.get(year);
+    const isCurrentYear = year === league.info.currentYear;
+    const isCurrentSummary = isCurrentYear && league.info.stage === 'summary';
+    const retained = memory && !isCurrentSummary
+      ? selectRetainedGameIds(userTeam.id, yearGames, memory)
+      : null;
+
+    for (const game of yearGames) {
+      const detail = detailsByGameId.get(game.id);
+      if (!detail) {
         throw new LeagueDataIntegrityError(
           'INVALID_LEAGUE_STATE',
-          `Completed current-season game ${game.id} has no detail record.`,
+          `Completed game ${game.id} has no saved box score.`,
         );
       }
-      continue;
-    }
-    if (
-      game.year === league.info.currentYear &&
-      league.info.stage === 'summary'
-    ) {
-      if (!detailsByGameId.has(game.id)) {
+      const shouldKeepPlays = retained === null || retained.has(game.id);
+      if (shouldKeepPlays !== (detail.drives.length > 0)) {
         throw new LeagueDataIntegrityError(
           'INVALID_LEAGUE_STATE',
-          `Completed summary game ${game.id} has no detail record.`,
+          `Game ${game.id} violates the play-by-play retention policy.`,
         );
       }
-      continue;
-    }
-    const yearGames = games.filter(candidate => candidate.year === game.year);
-    const retained = selectRetainedGameIds(userTeam.id, yearGames, memory);
-    if (retained.has(game.id) !== detailsByGameId.has(game.id)) {
-      throw new LeagueDataIntegrityError(
-        'INVALID_LEAGUE_STATE',
-        `Historical game ${game.id} violates the detail-retention policy.`,
-      );
     }
   }
 

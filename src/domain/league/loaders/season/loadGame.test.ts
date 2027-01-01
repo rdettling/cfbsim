@@ -9,12 +9,12 @@ import {
   getGamesByTeam,
   getGamesByYear,
   getAllHistoricalPlayers,
-  getAllPlayerSeasons,
+  getPlayerSeasonsByYear,
   getGameById,
   getGameDetail,
   getGameDetailsByYear,
 } from '../../../../db/simRepo';
-import { buildTestLeague, buildTestTeam } from '../../../../test/fixtures';
+import { buildTestGameBoxScore, buildTestLeague, buildTestTeam } from '../../../../test/fixtures';
 import type { GameRecord } from '../../../../types/db';
 import { loadGame } from './loadGame';
 
@@ -79,7 +79,7 @@ describe('loadGame historical matchups', () => {
     vi.mocked(getGameDetail).mockResolvedValue(undefined);
     vi.mocked(getGameNews).mockResolvedValue(null);
     vi.mocked(getAllHistoricalPlayers).mockResolvedValue([]);
-    vi.mocked(getAllPlayerSeasons).mockResolvedValue([]);
+    vi.mocked(getPlayerSeasonsByYear).mockResolvedValue([]);
     vi.mocked(getHistoricalGamesIndex).mockResolvedValue({
       source: 'CollegeFootballData.com',
       years: [2025],
@@ -139,7 +139,7 @@ describe('loadGame historical matchups', () => {
     expect(getGameDetail).not.toHaveBeenCalled();
   });
 
-  it('loads completed game detail without reading a season of previews', async () => {
+  it('loads the archived box score without reading a season of previews', async () => {
     vi.mocked(getGameById).mockResolvedValue({
       ...targetGame,
       winnerId: 1,
@@ -149,16 +149,29 @@ describe('loadGame historical matchups', () => {
       resultB: 'L',
     });
     vi.mocked(getGameDetail).mockResolvedValue({
-      gameId: targetGame.id, year: targetGame.year, drives: [], playerStats: [],
+      gameId: targetGame.id, year: targetGame.year, drives: [], teamStats: buildTestGameBoxScore(), playerStats: [],
     });
 
     const data = await loadGame(targetGame.id);
-    expect(data).toMatchObject({ kind: 'result', detailUnavailable: false });
+    expect(data).toMatchObject({ kind: 'result', drives: [], resultSummary: { teamA: { totalYards: 0 } } });
     expect(data).not.toHaveProperty('preview');
     expect(getGamesByTeam).toHaveBeenCalledWith(targetGame.teamAId);
     expect(getGameDetail).toHaveBeenCalledWith(targetGame.id);
     expect(getGamesByYear).not.toHaveBeenCalled();
     expect(getGameDetailsByYear).not.toHaveBeenCalled();
+  });
+
+  it('rejects a completed game whose box score is missing', async () => {
+    vi.mocked(getGameById).mockResolvedValue({
+      ...targetGame,
+      winnerId: 1,
+      scoreA: 28,
+      scoreB: 21,
+      resultA: 'W',
+      resultB: 'L',
+    });
+
+    await expect(loadGame(targetGame.id)).rejects.toMatchObject({ code: 'INVALID_GAME_DETAIL_RECORD' });
   });
 
   it('does not load a static lookup when no indexed year predates the dynasty', async () => {

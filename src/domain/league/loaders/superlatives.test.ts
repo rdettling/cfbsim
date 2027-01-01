@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getGameDetailsByYear, getGamesByYear } from '../../../db/simRepo';
-import { buildTestLeague, buildTestTeam } from '../../../test/fixtures';
+import { buildTestGameBoxScore, buildTestLeague, buildTestTeam } from '../../../test/fixtures';
 import type { GameDetailRecord, GameRecord } from '../../../types/db';
 import { GAME_TYPES } from '../../../types/news';
 import { loadLeagueOrThrow } from '../leagueStore';
@@ -46,6 +46,18 @@ const game = (overrides: Partial<GameRecord> = {}): GameRecord => ({
   ...overrides,
 });
 
+const favoriteWins = (count: number) => Array.from({ length: count }, (_, index) =>
+  game({ id: 100 + index, winProbA: 0.99, winProbB: 0.01 }));
+
+const mockResults = (games: GameRecord[], fillerCount: number, details: GameDetailRecord[] = []) => {
+  const filler = favoriteWins(fillerCount);
+  vi.mocked(getGamesByYear).mockResolvedValue([...games, ...filler]);
+  vi.mocked(getGameDetailsByYear).mockResolvedValue([
+    ...details,
+    ...filler.map(({ id, year }) => ({ gameId: id, year, drives: [], teamStats: buildTestGameBoxScore(), playerStats: [] })),
+  ]);
+};
+
 describe('loadSuperlatives', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -56,8 +68,8 @@ describe('loadSuperlatives', () => {
   });
 
   it('projects qualifying winners on either side using game-time values', async () => {
-    vi.mocked(getGamesByYear).mockResolvedValue([
-      game(),
+    mockResults([
+      game({ winProbA: 0.18, winProbB: 0.82 }),
       game({
         id: 2,
         winnerId: teamB.id,
@@ -72,7 +84,7 @@ describe('loadSuperlatives', () => {
         scoreB: 31,
         overtime: 2,
       }),
-    ]);
+    ], 38);
 
     const result = await loadSuperlatives();
 
@@ -96,46 +108,51 @@ describe('loadSuperlatives', () => {
         week: 4,
         label: 'Non-Conference',
         overtime: 0,
-        winnerWinProbability: 0.1,
+        winnerWinProbability: 0.18,
         winner: { id: 1, name: 'Alpha State', abbreviation: 'ALP', rank: 0, score: 27 },
         loser: { id: 2, name: 'Beta Tech', abbreviation: 'BET', rank: 3, score: 24 },
       },
     ]);
   });
 
-  it('orders upsets by lowest pregame probability, then newest week and game ID', async () => {
-    vi.mocked(getGamesByYear).mockResolvedValue([
+  it('ranks upsets by lowest pregame probability, then newest week and game ID, before applying the cap', async () => {
+    mockResults([
       game({ id: 1, weekPlayed: 4, winProbA: 0.08, winProbB: 0.92 }),
       game({ id: 2, weekPlayed: 9 }),
       game({ id: 3, weekPlayed: 9, winProbA: 0.06, winProbB: 0.94 }),
       game({ id: 4, weekPlayed: 9, winProbA: 0.06, winProbB: 0.94 }),
       game({ id: 5, weekPlayed: 7, winProbA: 0.04, winProbB: 0.96 }),
       game({ id: 6, weekPlayed: 8, winProbA: 0.06, winProbB: 0.94 }),
-    ]);
+    ], 54);
 
     const result = await loadSuperlatives();
-    expect(result.upsets.map(upset => upset.gameId)).toEqual([5, 4, 3, 6, 1, 2]);
+    expect(result.upsets.map(upset => upset.gameId)).toEqual([5, 4, 3]);
   });
 
-  it('excludes incomplete games and winners above the inclusive threshold', async () => {
-    vi.mocked(getGamesByYear).mockResolvedValue([
-      game({ id: 3, winProbA: 0.101, winProbB: 0.899 }),
-      game({
-        id: 4,
-        winnerId: null,
-        resultA: null,
-        resultB: null,
-        scoreA: null,
-        scoreB: null,
-        quarter: 1,
-        clockSecondsLeft: 900,
-      }),
-      game({ id: 5, winProbA: 0.9, winProbB: 0.1 }),
-    ]);
+  it('rounds down the 5% cap and excludes scheduled games from the total', async () => {
+    const completedUpset = game();
+    const scheduled = game({
+      id: 2,
+      winnerId: null,
+      resultA: null,
+      resultB: null,
+      scoreA: null,
+      scoreB: null,
+      quarter: 1,
+      clockSecondsLeft: 900,
+    });
 
-    const result = await loadSuperlatives();
+    mockResults([completedUpset, scheduled], 18);
+    expect((await loadSuperlatives()).upsets).toEqual([]);
 
-    expect(result.upsets).toEqual([]);
+    mockResults([completedUpset], 19);
+    expect((await loadSuperlatives()).upsets.map(upset => upset.gameId)).toEqual([1]);
+  });
+
+  it('leaves the upset list empty when every winner was favored or had even odds', async () => {
+    mockResults([game({ winProbA: 0.5, winProbB: 0.5 })], 19);
+
+    expect((await loadSuperlatives()).upsets).toEqual([]);
   });
 
   it('joins full-season game details through Season Summary and fails on missing results', async () => {
@@ -166,7 +183,7 @@ describe('loadSuperlatives', () => {
         { offenseId: teamA.id, result: 'touchdown', plays: [{ ...play, scoreA: 0, scoreB: 14 }] },
       ],
     } as unknown as GameDetailRecord;
-    vi.mocked(getGameDetailsByYear).mockResolvedValue([detail]);
+    mockResults([game()], 19, [detail]);
 
     const result = await loadSuperlatives();
     expect(result.playRankingsAvailable).toBe(true);
@@ -177,7 +194,50 @@ describe('loadSuperlatives', () => {
     });
   });
 
-  it('ranks deficits first and breaks ties by quarter, time remaining, and overtime', async () => {
+  it('ranks play-based results relative to the other completed games', async () => {
+    vi.mocked(loadLeagueOrThrow).mockResolvedValue(buildTestLeague('season', {
+      teams: [teamA, teamB],
+      info: { ...buildTestLeague('season').info, currentYear: 2025 },
+    }));
+    const earlyRally = [
+      { quarter: 1, secondsLeft: 900, scoreA: 0, scoreB: 0 },
+      { quarter: 2, secondsLeft: 400, scoreA: 3, scoreB: 7 },
+      { quarter: 3, secondsLeft: 700, scoreA: 10, scoreB: 7 },
+    ];
+    const walkOff = [earlyRally[0], { quarter: 4, secondsLeft: 1, scoreA: 3, scoreB: 7 }];
+    const games = [1, 2].map(id => game({
+      id, winProbA: 0.5, winProbB: 0.5, scoreA: 10, scoreB: 7,
+    }));
+    const details = [earlyRally, walkOff].map((scores, index) => ({
+      gameId: index + 1,
+      year: 2025,
+      drives: [{
+        offenseId: teamA.id,
+        result: 'touchdown',
+        plays: scores.map(({ quarter, secondsLeft, scoreA, scoreB }) => ({
+          call: { kind: 'scrimmage', offense: 'inside_run', defense: 'base' },
+          timing: { kind: 'regulation', start: { quarter, secondsLeft } },
+          startingFP: 25,
+          down: 1,
+          yardsLeft: 10,
+          scoreA,
+          scoreB,
+        })),
+      }],
+    } as unknown as GameDetailRecord));
+
+    mockResults(games, 18, details);
+    const first = await loadSuperlatives();
+    expect(first.crazyGames.map(row => row.gameId)).toEqual([2]);
+    expect(first.comebacks.map(row => row.gameId)).toEqual([2]);
+
+    mockResults(games, 58, details);
+    const later = await loadSuperlatives();
+    expect(later.crazyGames.map(row => row.gameId)).toEqual([2, 1]);
+    expect(later.comebacks.map(row => row.gameId)).toEqual([2, 1]);
+  });
+
+  it('ranks comebacks by deficit and breaks ties by quarter, time remaining, and overtime', async () => {
     vi.mocked(loadLeagueOrThrow).mockResolvedValue(buildTestLeague('season', {
       teams: [teamA, teamB],
       info: { ...buildTestLeague('season').info, currentYear: 2025 },
@@ -193,9 +253,9 @@ describe('loadSuperlatives', () => {
       { id: 4, timing: regulation(4, 60), deficit: 7 },
       { id: 5, timing: { kind: 'overtime', period: 1 }, deficit: 7 },
       { id: 6, timing: regulation(3, 10), deficit: 7 },
+      { id: 7, timing: regulation(4, 1), deficit: 6 },
     ];
-    vi.mocked(getGamesByYear).mockResolvedValue(cases.map(({ id }) => game({ id })));
-    vi.mocked(getGameDetailsByYear).mockResolvedValue(cases.map(({ id, timing, deficit }) => ({
+    const details = cases.map(({ id, timing, deficit }) => ({
       gameId: id,
       year: 2025,
       drives: [{
@@ -211,19 +271,21 @@ describe('loadSuperlatives', () => {
           scoreB,
         })),
       }],
-    } as unknown as GameDetailRecord)));
+    } as unknown as GameDetailRecord));
+    mockResults(cases.map(({ id }) => game({ id })), 113, details);
 
     const result = await loadSuperlatives();
     expect(result.comebacks.map(row => row.gameId)).toEqual([1, 2, 5, 4, 3, 6]);
   });
 
   it('includes qualifying results from every persisted game type', async () => {
-    vi.mocked(getGamesByYear).mockResolvedValue(GAME_TYPES.map((gameType, index) => game({
+    const games = GAME_TYPES.map((gameType, index) => game({
       id: index + 1,
       gameType,
       baseLabel: gameType,
       weekPlayed: index + 1,
-    })));
+    }));
+    mockResults(games, 19 * games.length);
 
     const result = await loadSuperlatives();
 

@@ -32,7 +32,6 @@ describe('PlayerStatsWorkspace', () => {
         seasons={[{ year: 2026, season }]}
         gameLogs={[]}
         category="passing"
-        gameLogScope="complete"
         onTeamClick={() => undefined}
       />,
     );
@@ -46,7 +45,7 @@ describe('PlayerStatsWorkspace', () => {
     expect(markup).not.toContain('player-log-year-label');
   });
 
-  it('keeps the year control and retained-history notice with an empty logs panel', () => {
+  it('keeps the year control with an empty game logs panel', () => {
     const markup = renderToStaticMarkup(
       <PlayerStatsWorkspace
         activeTab="logs"
@@ -57,7 +56,6 @@ describe('PlayerStatsWorkspace', () => {
         seasons={[]}
         gameLogs={[]}
         category="passing"
-        gameLogScope="retained_postseason_only"
         onTeamClick={() => undefined}
       />,
     );
@@ -65,8 +63,6 @@ describe('PlayerStatsWorkspace', () => {
     expect(markup).toContain('id="player-logs-tab"');
     expect(markup).toContain('id="player-logs-panel"');
     expect(markup).toContain('player-log-year-label');
-    expect(markup).toContain('Game-by-game history is limited');
     expect(markup).toContain('No games played this season');
-    expect(markup).toContain('ordinary historical game detail is not retained');
   });
 });

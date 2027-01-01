@@ -30,7 +30,7 @@ export const ProgressionSummary = ({ summary }: ProgressionSummaryProps) => {
   return (
     <Paper
       component="section"
-      aria-label="Projected roster summary"
+      aria-label="Roster progression summary"
       variant="outlined"
       sx={{
         display: 'grid',

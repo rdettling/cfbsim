@@ -1,7 +1,8 @@
-import type { Team } from '../../../types/domain';
-import type { GameLogRecord, GameRecord, PlayRecord, PlayerRecord } from '../../../types/db';
+import type { GameDetailRecord, GameLogRecord, GameRecord, PlayerRecord } from '../../../types/db';
 import type { HistoricalTeamGame } from '../../../types/baseData';
 import type { PreviousMatchup, PreviousMatchups } from '../../../types/game';
+import type { GameTeamStats } from '../../../types/stats';
+import { average } from './statMath';
 
 export const buildPreviousMatchups = ({
   targetGame,
@@ -105,182 +106,87 @@ export const buildPreviousMatchups = ({
 
 type ResultPlayer = Pick<PlayerRecord, 'id' | 'first' | 'last' | 'pos' | 'teamId'>;
 
-type LeaderEntry = {
+type BoxScoreEntry = {
   playerId: number;
   name: string;
   pos: string;
-  team: string;
   statLine: string;
 };
 
-const toLeaderEntry = (
+const toBoxScoreEntry = (
   log: GameLogRecord,
   statLine: string,
   playersById: Map<number, ResultPlayer>,
-  teamsById: Map<number, Team>
-): LeaderEntry | null => {
+): BoxScoreEntry | null => {
   const player = playersById.get(log.playerId);
   if (!player) return null;
-  const team = teamsById.get(player.teamId);
   return {
     playerId: player.id,
     name: `${player.first} ${player.last}`,
     pos: player.pos.toUpperCase(),
-    team: team?.abbreviation || team?.name || '',
     statLine,
   };
 };
 
-const isLeaderEntry = (entry: LeaderEntry | null): entry is LeaderEntry => entry !== null;
-
-const buildTeamStats = (teamId: number, points: number, plays: PlayRecord[]) => {
-  const teamPlays = plays.filter(
-    play => play.offenseId === teamId && play.call.kind !== 'try' && play.call.kind !== 'kickoff',
-  );
-  const passPlays = teamPlays.filter(play => play.playType === 'pass');
-  const runPlays = teamPlays.filter(play => play.playType === 'run');
-  const passYards = passPlays.reduce((sum, play) => sum + play.yardsGained, 0);
-  const rushYards = runPlays.reduce((sum, play) => sum + play.yardsGained, 0);
-  const firstDowns = teamPlays.filter(play => play.yardsGained >= play.yardsLeft).length;
-  const turnovers = teamPlays.filter(
-    play => play.result === 'interception' || play.result === 'fumble'
-  ).length;
-  const sacksAllowed = teamPlays.filter(play => play.result === 'sack').length;
-  const explosivePlays = teamPlays.filter(
-    play => (play.playType === 'run' || play.playType === 'pass') && play.yardsGained >= 20
-  ).length;
-  const playsCount = teamPlays.length;
-  const passAttempts = passPlays.length;
-  const runAttempts = runPlays.length;
-  const timeOfPossessionSeconds = teamPlays.reduce(
-    (sum, play) => sum + (
-      play.timing.kind === 'regulation' ? Math.max(play.timing.elapsedSeconds, 0) : 0
-    ),
-    0
-  );
-
-  const drivesById = new Map<number, PlayRecord[]>();
-  teamPlays.forEach(play => {
-    const current = drivesById.get(play.driveId) ?? [];
-    current.push(play);
-    drivesById.set(play.driveId, current);
-  });
-  const redZoneTrips = Array.from(drivesById.values()).filter(drivePlays =>
-    drivePlays.some(play => play.startingFP >= 80)
-  );
-  const redZoneTds = redZoneTrips.filter(drivePlays =>
-    drivePlays.some(play => play.result === 'touchdown')
-  ).length;
-
-  const thirdDownAttempts = teamPlays.filter(play => play.down === 3).length;
-  const thirdDownMade = teamPlays.filter(
-    play => play.down === 3 && play.yardsGained >= play.yardsLeft
-  ).length;
-  const goForItFourthDownPlays = teamPlays.filter(
-    play => play.down === 4 && play.playType !== 'punt' && play.playType !== 'field goal'
-  );
-  const fourthDownAttempts = goForItFourthDownPlays.length;
-  const fourthDownMade = goForItFourthDownPlays.filter(
-    play => play.yardsGained >= play.yardsLeft
-  ).length;
-  const totalYards = passYards + rushYards;
-  const yardsPerPlay = playsCount ? Math.round((totalYards / playsCount) * 10) / 10 : 0;
-  const yardsPerRun = runAttempts ? Math.round((rushYards / runAttempts) * 10) / 10 : 0;
-  const yardsPerPass = passAttempts ? Math.round((passYards / passAttempts) * 10) / 10 : 0;
-
-  return {
-    points,
-    totalYards,
-    passYards,
-    rushYards,
-    firstDowns,
-    turnovers,
-    plays: playsCount,
-    thirdDown: {
-      made: thirdDownMade,
-      attempts: thirdDownAttempts,
-    },
-    fourthDown: {
-      made: fourthDownMade,
-      attempts: fourthDownAttempts,
-    },
-    redZone: {
-      tds: redZoneTds,
-      trips: redZoneTrips.length,
-    },
-    sacksAllowed,
-    explosivePlays,
-    timeOfPossessionSeconds,
-    yardsPerPlay,
-    yardsPerRun,
-    yardsPerPass,
-  };
-};
+const isBoxScoreEntry = (entry: BoxScoreEntry | null): entry is BoxScoreEntry => entry !== null;
 
 const buildTeamBoxScore = (
   teamId: number,
   logs: GameLogRecord[],
-  playersByTeam: Map<number, Set<number>>,
   playersById: Map<number, ResultPlayer>,
-  teamsById: Map<number, Team>
 ) => {
-  const teamPlayerIds = playersByTeam.get(teamId) ?? new Set<number>();
-  const teamLogs = logs.filter(log => teamPlayerIds.has(log.playerId));
+  const teamLogs = logs.filter(log => playersById.get(log.playerId)?.teamId === teamId);
 
   const passing = teamLogs
-    .filter(log => log.pass_attempts > 0)
+    .filter(log => log.pass_attempts > 0 || log.sacks_taken > 0)
     .sort((a, b) => b.pass_yards - a.pass_yards)
     .map(log =>
-      toLeaderEntry(
+      toBoxScoreEntry(
         log,
-        `${log.pass_yards} yds • ${log.pass_touchdowns} TD • ${log.pass_interceptions} INT`,
+        `${log.pass_completions}/${log.pass_attempts} • ${log.pass_yards} yds • ${log.pass_touchdowns} TD • ${log.pass_interceptions} INT • ${log.sacks_taken} SK`,
         playersById,
-        teamsById
       )
     )
-    .filter(isLeaderEntry);
+    .filter(isBoxScoreEntry);
 
   const rushing = teamLogs
     .filter(log => log.rush_attempts > 0)
     .sort((a, b) => b.rush_yards - a.rush_yards)
     .map(log =>
-      toLeaderEntry(
+      toBoxScoreEntry(
         log,
         `${log.rush_attempts} ATT • ${log.rush_yards} yds • ${log.rush_touchdowns} TD`,
         playersById,
-        teamsById
       )
     )
-    .filter(isLeaderEntry);
+    .filter(isBoxScoreEntry);
 
   const receiving = teamLogs
-    .filter(log => log.receiving_catches > 0)
+    .filter(log => log.receiving_targets > 0)
     .sort((a, b) => b.receiving_yards - a.receiving_yards)
     .map(log =>
-      toLeaderEntry(
+      toBoxScoreEntry(
         log,
-        `${log.receiving_catches} REC • ${log.receiving_yards} yds • ${log.receiving_touchdowns} TD`,
+        `${log.receiving_catches}/${log.receiving_targets} REC/TGT • ${log.receiving_yards} yds • ${log.receiving_touchdowns} TD`,
         playersById,
-        teamsById
       )
     )
-    .filter(isLeaderEntry);
+    .filter(isBoxScoreEntry);
 
   const defense = teamLogs
-    .filter(log => log.tackles > 0 || log.sacks > 0 || log.interceptions > 0)
+    .filter(log => log.tackles || log.sacks || log.interceptions || log.fumbles_forced || log.fumbles_recovered)
     .sort(
       (a, b) =>
         b.tackles + b.sacks * 2 + b.interceptions * 3 - (a.tackles + a.sacks * 2 + a.interceptions * 3)
     )
     .map(log =>
-      toLeaderEntry(
+      toBoxScoreEntry(
         log,
-        `${log.tackles} tk • ${log.sacks} sk • ${log.interceptions} INT`,
+        `${log.tackles} TKL • ${log.sacks} SK • ${log.interceptions} INT • ${log.fumbles_forced} FF • ${log.fumbles_recovered} FR`,
         playersById,
-        teamsById
       )
     )
-    .filter(isLeaderEntry);
+    .filter(isBoxScoreEntry);
 
   const kicking = teamLogs
     .filter(log => log.field_goals_attempted > 0 || log.extra_points_attempted > 0)
@@ -291,104 +197,51 @@ const buildTeamBoxScore = (
         (a.field_goals_made * 3 + a.extra_points_made)
     )
     .map(log =>
-      toLeaderEntry(
+      toBoxScoreEntry(
         log,
         `FG ${log.field_goals_made}/${log.field_goals_attempted} • XP ${log.extra_points_made}/${log.extra_points_attempted}`,
         playersById,
-        teamsById
       )
     )
-    .filter(isLeaderEntry);
+    .filter(isBoxScoreEntry);
 
-  return { passing, rushing, receiving, defense, kicking };
+  const punting = teamLogs
+    .filter(log => log.punts > 0)
+    .sort((a, b) => b.punt_yards - a.punt_yards)
+    .map(log => toBoxScoreEntry(
+      log,
+      `${log.punts} P • ${log.punt_yards} yds • ${average(log.punt_yards, log.punts).toFixed(1)} avg • ${log.punt_touchbacks} TB`,
+      playersById,
+    ))
+    .filter(isBoxScoreEntry);
+
+  return { passing, rushing, receiving, defense, kicking, punting };
+};
+
+const projectTeamStats = (stats: GameTeamStats) => {
+  const totalYards = stats.passYards + stats.rushYards;
+  return {
+    ...stats,
+    totalYards,
+    yardsPerPlay: average(totalYards, stats.plays),
+    yardsPerRun: average(stats.rushYards, stats.runAttempts),
+    yardsPerPass: average(stats.passYards, stats.passAttempts),
+  };
 };
 
 export const buildGameResultSummary = (
-  game: {
-    teamA: Team;
-    teamB: Team;
-    scoreA: number;
-    scoreB: number;
-  },
-  plays: PlayRecord[],
+  game: Pick<GameRecord, 'teamAId' | 'teamBId'>,
+  teamStats: GameDetailRecord['teamStats'],
   logs: GameLogRecord[],
   players: ResultPlayer[],
-  teamsById: Map<number, Team>
 ) => {
   const playersById = new Map(players.map(player => [player.id, player]));
-  const playersByTeam = new Map<number, Set<number>>();
-  players.forEach(player => {
-    if (!playersByTeam.has(player.teamId)) playersByTeam.set(player.teamId, new Set());
-    playersByTeam.get(player.teamId)!.add(player.id);
-  });
-
-  const passing = logs
-    .filter(log => log.pass_attempts > 0)
-    .sort((a, b) => b.pass_yards - a.pass_yards)
-    .slice(0, 5)
-    .map(log =>
-      toLeaderEntry(
-        log,
-        `${log.pass_yards} yds • ${log.pass_touchdowns} TD • ${log.pass_interceptions} INT`,
-        playersById,
-        teamsById
-      )
-    )
-    .filter(isLeaderEntry);
-
-  const rushing = logs
-    .filter(log => log.rush_attempts > 0)
-    .sort((a, b) => b.rush_yards - a.rush_yards)
-    .slice(0, 5)
-    .map(log =>
-      toLeaderEntry(log, `${log.rush_yards} yds • ${log.rush_touchdowns} TD`, playersById, teamsById)
-    )
-    .filter(isLeaderEntry);
-
-  const receiving = logs
-    .filter(log => log.receiving_catches > 0)
-    .sort((a, b) => b.receiving_yards - a.receiving_yards)
-    .slice(0, 5)
-    .map(log =>
-      toLeaderEntry(
-        log,
-        `${log.receiving_yards} yds • ${log.receiving_touchdowns} TD`,
-        playersById,
-        teamsById
-      )
-    )
-    .filter(isLeaderEntry);
-
-  const defense = logs
-    .filter(log => log.tackles > 0 || log.sacks > 0 || log.interceptions > 0)
-    .sort(
-      (a, b) =>
-        (b.tackles + b.sacks * 2 + b.interceptions * 3) -
-        (a.tackles + a.sacks * 2 + a.interceptions * 3)
-    )
-    .slice(0, 5)
-    .map(log =>
-      toLeaderEntry(
-        log,
-        `${log.tackles} tk • ${log.sacks} sk • ${log.interceptions} INT`,
-        playersById,
-        teamsById
-      )
-    )
-    .filter(isLeaderEntry);
-
   return {
-    teamA: buildTeamStats(game.teamA.id, game.scoreA, plays),
-    teamB: buildTeamStats(game.teamB.id, game.scoreB, plays),
-    leaders: {
-      passing,
-      rushing,
-      receiving,
-      defense,
-    },
+    teamA: projectTeamStats(teamStats.teamA),
+    teamB: projectTeamStats(teamStats.teamB),
     boxScore: {
-      teamA: buildTeamBoxScore(game.teamA.id, logs, playersByTeam, playersById, teamsById),
-      teamB: buildTeamBoxScore(game.teamB.id, logs, playersByTeam, playersById, teamsById),
+      teamA: buildTeamBoxScore(game.teamAId, logs, playersById),
+      teamB: buildTeamBoxScore(game.teamBId, logs, playersById),
     },
   };
 };

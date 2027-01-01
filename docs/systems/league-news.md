@@ -20,7 +20,7 @@ Completed games atomically persist their story with the compact game, nested
 detail, and league mutation. Season initialization atomically writes the three
 preseason stories with the completed schedule. Ranking publication writes at
 most one ranking item for a year and week. Published copy remains durable even
-when ordinary historical game detail is pruned.
+when ordinary historical play-by-play is pruned.
 
 All mixed-feed code branches on the `type` discriminator. A new publisher must
 extend the union, identity derivation, integrity validation, ordering,

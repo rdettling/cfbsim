@@ -1,10 +1,7 @@
 import { loadLeaguePlayersSnapshot } from '../../../db/leagueRepo';
-import type {
-  DepartingPlayerPreview,
-  ReturningPlayerPreview,
-  RosterProgressionSummary,
-} from '../../../types/roster';
-import { projectPlayerProgression } from '../../roster';
+import { getOffseasonStageAccess } from '../../../constants/stages';
+import type { RosterProgressionSummary } from '../../../types/roster';
+import { buildRosterProgressionReport } from '../../roster';
 import { POSITION_ORDER } from '../../rosterConfig';
 import { buildLeagueNavigationEnvelope } from './navigationEnvelope';
 
@@ -28,57 +25,24 @@ const sortPlayers = <
 
 export const loadRosterProgression = async () => {
   const { league, players } = await loadLeaguePlayersSnapshot();
-
   const envelope = buildLeagueNavigationEnvelope(league);
-  const { team } = envelope;
-  if (league.info.stage !== 'progression') {
+  const access = getOffseasonStageAccess(league.info.stage, 'progression');
+  if (access !== 'current' && access !== 'review') {
     return {
       ...envelope,
-      returning: [] as ReturningPlayerPreview[],
-      departing: [] as DepartingPlayerPreview[],
+      access,
+      returning: [],
+      departing: [],
       positions: [] as string[],
       summary: { ...EMPTY_SUMMARY },
     };
   }
 
-  const teamPlayers = players.filter(
-    player => player.teamId === team.id,
-  );
-  const returning: ReturningPlayerPreview[] = [];
-  const departing: DepartingPlayerPreview[] = [];
-
-  teamPlayers.forEach(player => {
-    const projection = projectPlayerProgression(player, league.info.currentYear - 1);
-    if (projection.status === 'departing') {
-      departing.push({
-        id: player.id,
-        first: player.first,
-        last: player.last,
-        position: player.pos,
-        currentClass: 'sr',
-        hasRedshirted: player.redshirtSeason !== null,
-        currentRating: player.rating,
-      });
-      return;
-    }
-
-    returning.push({
-      id: player.id,
-      first: player.first,
-      last: player.last,
-      position: player.pos,
-      currentClass: player.year,
-      hasRedshirted: player.redshirtSeason !== null,
-      projectedClass: projection.projectedClass,
-      projectedHasRedshirted: projection.redshirtSeason !== null,
-      currentRating: player.rating,
-      projectedRating: projection.projectedRating,
-      ratingChange: projection.projectedRating - player.rating,
-    });
-  });
-
-  returning.sort(sortPlayers);
-  departing.sort(sortPlayers);
+  const report = access === 'review'
+    ? league.rosterProgression!
+    : buildRosterProgressionReport(players, envelope.team.id, league.info.currentYear);
+  const returning = [...report.returning].sort(sortPlayers);
+  const departing = [...report.departing].sort(sortPlayers);
 
   const positionSet = new Set(
     [...returning, ...departing].map(player => player.position),
@@ -96,6 +60,7 @@ export const loadRosterProgression = async () => {
 
   return {
     ...envelope,
+    access,
     returning,
     departing,
     positions,

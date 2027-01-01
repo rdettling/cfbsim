@@ -1,4 +1,4 @@
-import type { GameLogRecord } from './db';
+import type { PlayerStatTotals } from './db';
 import type { TeamAggregateTotals } from './stats';
 
 import type { PlayoffConfiguration } from './domain';
@@ -35,7 +35,7 @@ export interface SeasonAwardWinner {
   stats: AwardStatLineStats;
 }
 
-export type AwardStatLineStats = Omit<GameLogRecord, 'gameId' | 'playerId'>;
+export type AwardStatLineStats = PlayerStatTotals;
 
 export interface SeasonTeamSnapshot {
   teamId: number;

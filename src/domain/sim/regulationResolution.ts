@@ -192,6 +192,7 @@ export const resolveRegulationStep = (
     yardsLeft,
     playType,
     yardsGained: 0,
+    puntYards: null,
     return: null,
     result: '',
     text: '',
@@ -291,6 +292,7 @@ export const resolveRegulationStep = (
     play.participants = selectPlayParticipants(play, starters, offense, defense);
     const punter = startingSpecialist(starters, offense.id, 'p');
     const punt = resolvePunt(play.id, fieldPosition, punter.rating);
+    play.puntYards = punt.grossYards;
     play.return = punt.return;
     formatPuntText(play, starters, punt);
     if (isDefensiveReturnTouchdown(play)) return finishTouchdown(context, state, play, true);

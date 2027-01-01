@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  buildTestGameBoxScore,
   buildTestPlayParticipants,
   buildTestPlayer,
   buildTestTeam,
@@ -20,30 +21,11 @@ import {
   createGameLogsFromPlays,
 } from '../domain/sim/statistics';
 import { createSeededRandom, withSeededMathRandom } from '../domain/utils/random';
+import { EMPTY_PLAYER_STAT_TOTALS } from '../domain/utils/playerStatTotals';
 
 const zeroStats = (playerId: number) => ({
   playerId,
-  pass_yards: 0,
-  pass_attempts: 0,
-  pass_completions: 0,
-  pass_touchdowns: 0,
-  pass_interceptions: 0,
-  rush_yards: 0,
-  rush_attempts: 0,
-  rush_touchdowns: 0,
-  receiving_yards: 0,
-  receiving_catches: 0,
-  receiving_touchdowns: 0,
-  fumbles: 0,
-  tackles: 0,
-  sacks: 0,
-  interceptions: 0,
-  fumbles_forced: 0,
-  fumbles_recovered: 0,
-  field_goals_made: 0,
-  field_goals_attempted: 0,
-  extra_points_made: 0,
-  extra_points_attempted: 0,
+  ...EMPTY_PLAYER_STAT_TOTALS,
 });
 
 const completedGame = (overrides: Partial<GameRecord> = {}): GameRecord => ({
@@ -125,6 +107,7 @@ const regulationDetail = (): GameDetailRecord => ({
       yardsLeft: 6,
       playType: 'run',
       yardsGained: 6,
+      puntYards: null,
       return: null,
       result: 'touchdown',
       text: 'Runner scored on an inside run.',
@@ -145,6 +128,10 @@ const regulationDetail = (): GameDetailRecord => ({
       },
     }],
   }],
+  teamStats: buildTestGameBoxScore({
+    rushYards: 6, firstDowns: 1, plays: 1, runAttempts: 1,
+    redZone: { tds: 1, trips: 1 }, timeOfPossessionSeconds: 6,
+  }),
   playerStats: [{ ...zeroStats(10), rush_attempts: 1, rush_yards: 6, rush_touchdowns: 1 }],
 });
 
@@ -167,6 +154,7 @@ const overtimeDetail = (): GameDetailRecord => ({
         yardsLeft: 3,
         playType: 'run',
         yardsGained: 3,
+        puntYards: null,
         return: null,
         result: 'made two point run',
         text: 'Alpha converted the two-point try.',
@@ -198,6 +186,7 @@ const overtimeDetail = (): GameDetailRecord => ({
         yardsLeft: 3,
         playType: 'run',
         yardsGained: 1,
+        puntYards: null,
         return: null,
         result: 'failed two point run',
         text: 'Beta was stopped on the two-point try.',
@@ -215,6 +204,7 @@ const overtimeDetail = (): GameDetailRecord => ({
       }],
     },
   ],
+  teamStats: buildTestGameBoxScore(),
   playerStats: [zeroStats(10), zeroStats(11), zeroStats(20)],
 });
 
@@ -245,6 +235,21 @@ describe('current game-detail validation', () => {
     })).not.toThrow();
   });
 
+  it('requires exact box scores and valid player references even after play-by-play is pruned', () => {
+    const detail = { ...regulationDetail(), drives: [] };
+    const references = { details: [detail], games: [completedGame()], currentPlayers: players };
+    expect(() => assertGameDetailReferences(references)).not.toThrow();
+
+    expect(() => assertCurrentGameDetailRecord({ ...detail, teamStats: {} }))
+      .toThrow('invalid team box scores');
+    expect(() => assertCurrentGameDetailRecord({
+      ...detail,
+      teamStats: buildTestGameBoxScore({ thirdDown: { made: 2, attempts: 1 } }),
+    })).toThrow('invalid team box scores');
+    expect(() => assertGameDetailReferences({ ...references, currentPlayers: players.slice(1) }))
+      .toThrow('invalid player-game identity');
+  });
+
   it('accepts a complete detail emitted by the production simulation path', () => {
     const { roster, starters, simulated } = buildSimulationFixture();
     let randomState = 0x9e3779b9;
@@ -257,7 +262,7 @@ describe('current game-detail validation', () => {
       const driveRecords = drives.map(drive => drive.record);
       const plays = drives.flatMap(drive => drive.plays);
       const logs = createGameLogsFromPlays(simulated, plays, starters);
-      const detail = buildGameDetail(1, 2026, driveRecords, plays, logs);
+      const detail = buildGameDetail(completedGame(), driveRecords, plays, logs);
       const retained = detail.drives.flatMap(drive => drive.plays)
         .find(play => play.result === 'fumble recovered by offense');
       expect(retained).toBeDefined();
@@ -274,6 +279,13 @@ describe('current game-detail validation', () => {
         games: [game],
         currentPlayers: roster,
       })).not.toThrow();
+
+      const punt = detail.drives.flatMap(drive => drive.plays).find(play => play.result === 'punt');
+      expect(punt?.puntYards).toBeGreaterThan(0);
+      const puntYards = punt!.puntYards;
+      punt!.puntYards = null;
+      expect(() => assertCurrentGameDetailRecord(detail)).toThrow('incoherent punt distance');
+      punt!.puntYards = puntYards;
 
       retained!.participants.fumbleRecoveryById = retained!.participants.tacklerId;
       expect(() => assertGameDetailReferences({
@@ -301,7 +313,7 @@ describe('current game-detail validation', () => {
     }));
     const plays = drives.flatMap(drive => drive.plays);
     const detail = buildGameDetail(
-      simulated.id, simulated.year, drives.map(drive => drive.record), plays,
+      { ...completedGame(), id: simulated.id, year: simulated.year }, drives.map(drive => drive.record), plays,
       createGameLogsFromPlays(simulated, plays, starters),
     );
     assertCurrentGameDetailRecord(detail);
@@ -335,6 +347,7 @@ describe('current game-detail validation', () => {
       detail => { delete (detail.drives[0] as unknown as Record<string, unknown>).points; },
       detail => { (detail.drives[0].plays[0] as unknown as Record<string, unknown>).legacy = true; },
       detail => { delete (detail.drives[0].plays[0] as unknown as Record<string, unknown>).header; },
+      detail => { delete (detail.drives[0].plays[0] as unknown as Record<string, unknown>).puntYards; },
       detail => { (detail.drives[0].plays[0].call as unknown as Record<string, unknown>).legacy = true; },
       detail => { delete (detail.drives[0].plays[0].call as unknown as Record<string, unknown>).defense; },
       detail => {
@@ -351,6 +364,7 @@ describe('current game-detail validation', () => {
       },
       detail => { (detail.playerStats[0] as unknown as Record<string, unknown>).legacy = 0; },
       detail => { delete (detail.playerStats[0] as unknown as Record<string, unknown>).tackles; },
+      detail => { delete (detail.playerStats[0] as unknown as Record<string, unknown>).receiving_targets; },
     ];
     for (const mutate of nestedKeyMutations) {
       const detail = structuredClone(regulationDetail());
@@ -365,7 +379,9 @@ describe('current game-detail validation', () => {
       (detail: GameDetailRecord) => Object.assign(detail.drives[0].plays[0], { result: '' }),
       (detail: GameDetailRecord) => Object.assign(detail.drives[0].plays[0], { playType: 'legacy' }),
       (detail: GameDetailRecord) => Object.assign(detail.drives[0].plays[0], { down: 5 }),
+      (detail: GameDetailRecord) => Object.assign(detail.drives[0].plays[0], { puntYards: 40 }),
       (detail: GameDetailRecord) => Object.assign(detail.playerStats[0], { tackles: Number.NaN }),
+      (detail: GameDetailRecord) => Object.assign(detail.playerStats[0], { sack_yards_lost: -1 }),
       (detail: GameDetailRecord) => Object.assign(
         detail.drives[0].plays[0].participants,
         { rusherId: 0 },
@@ -430,6 +446,7 @@ describe('current game-detail validation', () => {
       yardsLeft: 3,
       playType: 'extra point',
       yardsGained: 0,
+      puntYards: null,
       return: null,
       result: 'made extra point',
       text: 'The extra point was good.',
@@ -452,6 +469,7 @@ describe('current game-detail validation', () => {
       yardsLeft: 10,
       playType: 'run' as const,
       yardsGained: 1,
+      puntYards: null,
       return: null,
       result: 'run' as const,
       text: 'Runner gained one yard.',

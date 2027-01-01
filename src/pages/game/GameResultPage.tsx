@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import { Box, Divider, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Box, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import DriveSummary from '../../components/game/DriveSummary';
 import GameMatchupHeader from '../../components/game/GameMatchupHeader';
-import WinProbabilityChart from '../../components/game/WinProbabilityChart';
 import { TeamInfoModal } from '../../components/team/TeamInfoModal';
-import { buildWinProbabilityTimeline } from '../../domain/sim/winProbabilityTimeline';
 import { resolveHomeAway, resolveTeamSide } from '../../domain/utils/gameDisplay';
 import { buildSimMatchup } from '../../domain/utils/simMatchup';
 import type { GameResultPageData } from '../../types/pages';
 import { GamePlayerBoxScore } from './game-result/GamePlayerBoxScore';
-import { GameRecap } from './game-result/GameRecap';
+import { GameResultOverview } from './game-result/GameResultOverview';
 import { GameTeamComparison } from './game-result/GameTeamComparison';
 import { PreviousMatchupsPanel } from './game-shared/PreviousMatchupsPanel';
 import { GameContextPanel } from './game-shared/GameContextPanel';
@@ -26,7 +24,6 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('lg'));
   const { game, drives, resultSummary } = data;
-  const hasWinProbability = drives.some(drive => drive.plays.length > 0);
   const [railTab, setRailTab] = useState<ResultDetailTab>('overview');
   const [mobileTab, setMobileTab] = useState<ResultMobileTab>('overview');
   const [selectedTeam, setSelectedTeam] = useState('');
@@ -35,36 +32,19 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
   const awaySide = resolveTeamSide(game, away.id);
   const homeSide = resolveTeamSide(game, home.id);
   const matchup = buildSimMatchup(game);
-  const awaySummary = resultSummary
-    ? away.id === game.teamA.id
-      ? resultSummary.teamA
-      : resultSummary.teamB
-    : null;
-  const homeSummary = resultSummary
-    ? home.id === game.teamA.id
-      ? resultSummary.teamA
-      : resultSummary.teamB
-    : null;
-  const awayBoxScore = resultSummary
-    ? away.id === game.teamA.id
-      ? resultSummary.boxScore.teamA
-      : resultSummary.boxScore.teamB
-    : null;
-  const homeBoxScore = resultSummary
-    ? home.id === game.teamA.id
-      ? resultSummary.boxScore.teamA
-      : resultSummary.boxScore.teamB
-    : null;
+  const awayKey = away.id === game.teamA.id ? 'teamA' : 'teamB';
+  const homeKey = home.id === game.teamA.id ? 'teamA' : 'teamB';
+  const hasPlayByPlay = drives.length > 0;
 
   const overviewTab = { value: 'overview', label: 'Overview' } as const;
-  const statsTabs = resultSummary ? [
+  const statsTabs = [
     { value: 'team-stats', label: 'Stats' },
     { value: 'box-score', label: 'Box Score' },
-  ] as const : [];
+  ] as const;
   const resultTabs: Array<GameTab<ResultDetailTab>> = [overviewTab, ...statsTabs];
   const mobileTabs: Array<GameTab<ResultMobileTab>> = [
     overviewTab,
-    ...(drives.length > 0 ? [{ value: 'drives', label: 'Drives' }] as const : []),
+    ...(hasPlayByPlay ? [{ value: 'drives', label: 'Drives' }] as const : []),
     ...statsTabs,
     { value: 'matchup', label: 'Matchup' },
   ];
@@ -94,62 +74,16 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
 
   const unavailableCopy = (
     <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-      Detailed game data is no longer available. The final score and dynasty memory are
-      preserved, but play-by-play and player logs are retained only for user-program games and
-      major postseason games.
+      Play-by-play is unavailable for this game.
     </Typography>
   );
-
-  const renderDrives = (embedded = false) => {
-    if (data.detailUnavailable) {
-      return embedded ? (
-        unavailableCopy
-      ) : (
-        <GamePanel title="Drive Summary" ariaLabel="Game detail unavailable">
-          {unavailableCopy}
-        </GamePanel>
-      );
-    }
-    return <DriveSummary drives={drives} variant="page" matchup={matchup} embedded={embedded} />;
-  };
-
-  const renderWinProbability = () => {
-    const focusIsTeamA = data.team.id !== game.teamB.id;
-    return (
-      <WinProbabilityChart
-        points={buildWinProbabilityTimeline(
-          { teamAId: game.teamA.id, scoreA: game.scoreA, scoreB: game.scoreB },
-          drives,
-          game.winProbA,
-          null,
-          true,
-        )}
-        team={focusIsTeamA ? game.teamA : game.teamB}
-        opponent={focusIsTeamA ? game.teamB : game.teamA}
-        focusIsTeamA={focusIsTeamA}
-        maxPlotHeight="160px"
-        floatingReadout={isDesktop}
-        complete
-      />
-    );
-  };
 
   const renderDetail = (tab: ResultDetailTab) => {
     if (tab === 'overview') {
       return (
-        <Stack spacing={1.5}>
-          <GameRecap story={game.story} />
-          {hasWinProbability && (
-            <>
-              <Divider />
-              <Box component="section" aria-label="Win probability">
-                <Typography component="h2" variant="subtitle2">Win Probability</Typography>
-                {renderWinProbability()}
-              </Box>
-            </>
-          )}
-          {!isDesktop && data.detailUnavailable && unavailableCopy}
-        </Stack>
+        <GameResultOverview data={data} floatingReadout={isDesktop}>
+          {!isDesktop && !hasPlayByPlay && unavailableCopy}
+        </GameResultOverview>
       );
     }
     if (tab === 'team-stats') {
@@ -157,8 +91,8 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
         <GameTeamComparison
           awayTeam={away}
           homeTeam={home}
-          awaySummary={awaySummary}
-          homeSummary={homeSummary}
+          awaySummary={resultSummary[awayKey]}
+          homeSummary={resultSummary[homeKey]}
         />
       );
     }
@@ -166,14 +100,16 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
       <GamePlayerBoxScore
         awayTeam={away}
         homeTeam={home}
-        awayBoxScore={awayBoxScore}
-        homeBoxScore={homeBoxScore}
+        awayBoxScore={resultSummary.boxScore[awayKey]}
+        homeBoxScore={resultSummary.boxScore[homeKey]}
       />
     );
   };
 
   const renderMobileDetail = (tab: ResultMobileTab) => {
-    if (tab === 'drives') return renderDrives(true);
+    if (tab === 'drives') {
+      return <DriveSummary drives={drives} variant="page" matchup={matchup} embedded />;
+    }
     if (tab === 'matchup') {
       return (
         <Stack spacing={1.25}>
@@ -233,7 +169,11 @@ const GameResultPage = ({ data }: GameResultPageProps) => {
               overflow: 'hidden',
             }}
           >
-            {renderDrives()}
+            {hasPlayByPlay ? (
+              <DriveSummary drives={drives} variant="page" matchup={matchup} />
+            ) : (
+              <GamePanel title="Drive Summary">{unavailableCopy}</GamePanel>
+            )}
             <Box sx={{ minHeight: 0 }}>
               <GameTabbedPanel
                 tabs={resultTabs}

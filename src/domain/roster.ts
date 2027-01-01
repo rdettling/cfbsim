@@ -1,5 +1,5 @@
 import type { PlayerRecord } from '../types/db';
-import type { PlayerProgressionProjection } from '../types/roster';
+import type { PlayerProgressionProjection, RosterProgressionReport } from '../types/roster';
 
 export const projectPlayerProgression = (
   player: PlayerRecord,
@@ -57,4 +57,37 @@ export const applyProgression = (
     player.rating = projection.projectedRating;
     player.redshirtSeason = projection.redshirtSeason;
   }
+};
+
+export const buildRosterProgressionReport = (
+  players: PlayerRecord[],
+  teamId: number,
+  year: number,
+): RosterProgressionReport => {
+  const report: RosterProgressionReport = { year, returning: [], departing: [] };
+  for (const player of players) {
+    if (player.teamId !== teamId) continue;
+    const projection = projectPlayerProgression(player, year - 1);
+    const before = {
+      id: player.id,
+      first: player.first,
+      last: player.last,
+      position: player.pos,
+      currentRating: player.rating,
+      hasRedshirted: player.redshirtSeason !== null,
+    };
+    if (projection.status === 'departing') {
+      report.departing.push({ ...before, currentClass: 'sr' });
+    } else {
+      report.returning.push({
+        ...before,
+        currentClass: player.year,
+        projectedClass: projection.projectedClass,
+        projectedHasRedshirted: projection.redshirtSeason !== null,
+        projectedRating: projection.projectedRating,
+        ratingChange: projection.projectedRating - player.rating,
+      });
+    }
+  }
+  return report;
 };

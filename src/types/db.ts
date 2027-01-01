@@ -1,3 +1,5 @@
+import type { GameTeamStats } from './stats';
+
 export interface GameRecord {
   id: number;
   teamAId: number;
@@ -200,6 +202,7 @@ export interface PlayRecord {
   yardsLeft: number;
   playType: PlayType;
   yardsGained: number;
+  puntYards: number | null;
   return: BallReturn | null;
   result: PlayResult | '';
   text: string;
@@ -211,19 +214,20 @@ export interface PlayRecord {
   timing: PlayTiming;
 }
 
-export interface GameLogRecord {
-  playerId: number;
-  gameId: number;
+export interface PlayerStatTotals {
   pass_yards: number;
   pass_attempts: number;
   pass_completions: number;
   pass_touchdowns: number;
   pass_interceptions: number;
+  sacks_taken: number;
+  sack_yards_lost: number;
   rush_yards: number;
   rush_attempts: number;
   rush_touchdowns: number;
   receiving_yards: number;
   receiving_catches: number;
+  receiving_targets: number;
   receiving_touchdowns: number;
   fumbles: number;
   tackles: number;
@@ -235,6 +239,14 @@ export interface GameLogRecord {
   field_goals_attempted: number;
   extra_points_made: number;
   extra_points_attempted: number;
+  punts: number;
+  punt_yards: number;
+  punt_touchbacks: number;
+}
+
+export interface GameLogRecord extends PlayerStatTotals {
+  playerId: number;
+  gameId: number;
 }
 
 export interface PlayerRecord {
@@ -322,5 +334,6 @@ export interface GameDetailRecord {
   gameId: number;
   year: number;
   drives: GameDetailDrive[];
+  teamStats: { teamA: GameTeamStats; teamB: GameTeamStats };
   playerStats: Array<Omit<GameLogRecord, 'gameId'>>;
 }

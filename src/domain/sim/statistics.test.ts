@@ -41,6 +41,7 @@ const linkedPlay = (
     yardsLeft: 10,
     playType,
     yardsGained,
+    puntYards: null,
     return: null,
     result,
     text: '',
@@ -64,7 +65,7 @@ const linkedPlay = (
 };
 
 describe('participant-linked game logs', () => {
-  it('folds persisted roles into coherent offensive, defensive, and kicking stats', () => {
+  it('credits actual attempts, targets, sacks and punts to the players in each role', () => {
     const starters = buildStartersCacheFromPlayers(players);
     const extraPoint = linkedPlay(12, 'field goal', 'made field goal', 0, starters);
     extraPoint.playType = 'extra point';
@@ -84,6 +85,12 @@ describe('participant-linked game logs', () => {
     };
     twoPoint.timing = { kind: 'try', context: 'regulation', quarter: 1, secondsLeft: 400 };
     twoPoint.participants = selectPlayParticipants(twoPoint, starters, teamA, teamB);
+    const returnedPunt = {
+      ...linkedPlay(9, 'punt', 'punt', 0, starters),
+      puntYards: 40,
+      return: { startFP: 20, yards: 12 },
+    };
+    const touchbackPunt = { ...linkedPlay(15, 'punt', 'punt', 0, starters), puntYards: 60 };
     const plays = [
       linkedPlay(1, 'run', 'run', 5, starters),
       linkedPlay(2, 'run', 'fumble', 0, starters),
@@ -93,7 +100,8 @@ describe('participant-linked game logs', () => {
       linkedPlay(6, 'pass', 'sack', -7, starters),
       linkedPlay(7, 'pass', 'interception', 0, starters),
       linkedPlay(8, 'field goal', 'made field goal', 0, starters),
-      linkedPlay(9, 'punt', 'punt', 0, starters),
+      returnedPunt,
+      touchbackPunt,
       linkedPlay(10, 'pass', 'spike', 0, starters),
       linkedPlay(11, 'run', 'kneel', -1, starters),
       extraPoint,
@@ -108,15 +116,27 @@ describe('participant-linked game logs', () => {
       (sum, log) => sum + (typeof log[key] === 'number' ? log[key] : 0),
       0,
     );
-    expect(total('pass_attempts')).toBe(6);
+    expect(total('pass_attempts')).toBe(5);
     expect(total('pass_completions')).toBe(2);
     expect(total('pass_yards')).toBe(32);
     expect(total('pass_touchdowns')).toBe(1);
     expect(total('pass_interceptions')).toBe(1);
+    expect(logs.find(log => log.playerId === 1)).toMatchObject({
+      sacks_taken: 1,
+      sack_yards_lost: 7,
+    });
     expect(total('rush_attempts')).toBe(4);
     expect(total('rush_yards')).toBe(8);
     expect(total('fumbles')).toBe(2);
     expect(total('receiving_catches')).toBe(2);
+    const passesWithTargets = plays.filter(play => play.call.kind !== 'try'
+      && play.participants.targetId !== null);
+    for (const log of logs) {
+      expect(log.receiving_targets).toBe(
+        passesWithTargets.filter(play => play.participants.targetId === log.playerId).length,
+      );
+    }
+    expect(total('receiving_targets')).toBe(4);
     expect(total('receiving_yards')).toBe(32);
     expect(total('receiving_touchdowns')).toBe(1);
     expect(total('tackles')).toBe(4);
@@ -128,7 +148,11 @@ describe('participant-linked game logs', () => {
     expect(total('field_goals_made')).toBe(1);
     expect(total('extra_points_attempted')).toBe(1);
     expect(total('extra_points_made')).toBe(1);
-    expect(logs.some(log => log.playerId === 6)).toBe(true);
+    expect(logs.find(log => log.playerId === 6)).toMatchObject({
+      punts: 2,
+      punt_yards: 100,
+      punt_touchbacks: 1,
+    });
     expect(random).not.toHaveBeenCalled();
   });
 });

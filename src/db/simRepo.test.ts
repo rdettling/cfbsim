@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  buildTestGameBoxScore,
   buildTestLeague,
   buildTestPlayParticipants,
   buildTestPlayer,
@@ -16,7 +17,7 @@ import {
   commitSeasonCompletion,
   commitSeasonInitialization,
   getAllGameDetails,
-  getAllGameLogs,
+  getPlayerGameLogs,
   getAllPlays,
   getDrivesByGame,
   getAllGames,
@@ -27,30 +28,14 @@ import {
   getGamesByYear,
   saveGamesAndLeague,
 } from './simRepo';
+import { EMPTY_PLAYER_STAT_TOTALS } from '../domain/utils/playerStatTotals';
 
 const zeroStats = (playerId: number) => ({
   playerId,
-  pass_yards: 0,
-  pass_attempts: 0,
-  pass_completions: 0,
-  pass_touchdowns: 0,
-  pass_interceptions: 0,
+  ...EMPTY_PLAYER_STAT_TOTALS,
   rush_yards: 6,
   rush_attempts: 1,
   rush_touchdowns: 1,
-  receiving_yards: 0,
-  receiving_catches: 0,
-  receiving_touchdowns: 0,
-  fumbles: 0,
-  tackles: 0,
-  sacks: 0,
-  interceptions: 0,
-  fumbles_forced: 0,
-  fumbles_recovered: 0,
-  field_goals_made: 0,
-  field_goals_attempted: 0,
-  extra_points_made: 0,
-  extra_points_attempted: 0,
 });
 
 const detail = (): GameDetailRecord => ({
@@ -71,6 +56,7 @@ const detail = (): GameDetailRecord => ({
       yardsLeft: 6,
       playType: 'run',
       yardsGained: 6,
+      puntYards: null,
       return: null,
       result: 'touchdown',
       text: 'Runner scored.',
@@ -91,6 +77,7 @@ const detail = (): GameDetailRecord => ({
       },
     }],
   }],
+  teamStats: buildTestGameBoxScore(),
   playerStats: [zeroStats(10)],
 });
 
@@ -232,7 +219,10 @@ describe('game repository boundary', () => {
     await expect(getAllGameDetails()).resolves.toEqual([detail()]);
     await expect(getDrivesByGame(1)).resolves.toHaveLength(1);
     await expect(getAllPlays()).resolves.toHaveLength(1);
-    await expect(getAllGameLogs()).resolves.toHaveLength(1);
+    await expect(getPlayerGameLogs(10, [1])).resolves.toEqual([
+      { ...detail().playerStats[0], gameId: 1 },
+    ]);
+    await expect(getPlayerGameLogs(20, [1])).resolves.toEqual([]);
 
     await db.put('gameDetails', {
       ...detail(),

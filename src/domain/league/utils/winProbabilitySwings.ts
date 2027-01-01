@@ -2,6 +2,26 @@ import type { WinProbabilityPoint } from '../../sim/winProbabilityTimeline';
 
 const MIN_WIN_PROBABILITY_SWING = 0.05;
 
+export const rankBiggestPlays = (points: readonly WinProbabilityPoint[]) => {
+  const plays = [];
+  for (let index = 1; index < points.length; index++) {
+    const { play, probabilityA, scoreA, scoreB } = points[index];
+    if (!play) continue;
+    const previous = points[index - 1];
+    // The terminal estimate jumps to certainty after a kneel simply because the game ended.
+    if (
+      index === points.length - 1 &&
+      play.call.kind === 'clock_management' && play.call.action === 'kneel' &&
+      scoreA === previous.scoreA && scoreB === previous.scoreB
+    ) {
+      continue;
+    }
+    const changeA = probabilityA - previous.probabilityA;
+    if (changeA !== 0) plays.push({ playNumber: index, play, changeA });
+  }
+  return plays.sort((left, right) => Math.abs(right.changeA) - Math.abs(left.changeA));
+};
+
 export const measureWinProbabilitySwings = (
   points: readonly WinProbabilityPoint[],
   winnerIsTeamA: boolean,

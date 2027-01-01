@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameDetailRecord, GameRecord } from '../../../../types/db';
 import {
+  buildTestGameBoxScore,
   buildTestPlayCall,
   buildTestPlayParticipants,
   buildTestPlayTiming,
@@ -19,6 +20,7 @@ const play = (overrides: Partial<DetailPlay> = {}): DetailPlay => ({
   yardsLeft: 10,
   playType: 'run',
   yardsGained: 5,
+  puntYards: null,
   return: null,
   result: 'run',
   text: '',
@@ -103,6 +105,7 @@ const detail = (): GameDetailRecord => ({
       ],
     },
   ],
+  teamStats: buildTestGameBoxScore(),
   playerStats: [],
 });
 

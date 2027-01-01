@@ -11,31 +11,15 @@ import {
 } from '../../test/fixtures';
 import type { GameLogRecord, GameRecord } from '../../types/db';
 import { finalizeCompletedSeasonIfReady } from './seasonCompletion';
+import { EMPTY_PLAYER_STAT_TOTALS } from '../utils/playerStatTotals';
 
 const stats: GameLogRecord = {
   playerId: 1,
   gameId: 1,
-  pass_yards: 0,
-  pass_attempts: 0,
-  pass_completions: 0,
-  pass_touchdowns: 0,
-  pass_interceptions: 0,
+  ...EMPTY_PLAYER_STAT_TOTALS,
   rush_yards: 120,
   rush_attempts: 20,
   rush_touchdowns: 2,
-  receiving_yards: 0,
-  receiving_catches: 0,
-  receiving_touchdowns: 0,
-  fumbles: 0,
-  tackles: 0,
-  sacks: 0,
-  interceptions: 0,
-  fumbles_forced: 0,
-  fumbles_recovered: 0,
-  field_goals_made: 0,
-  field_goals_attempted: 0,
-  extra_points_made: 0,
-  extra_points_attempted: 0,
 };
 
 describe('completed season finalization', () => {
@@ -187,8 +171,7 @@ describe('completed season finalization', () => {
       storylines: ['championship'],
     });
     const championshipDetail = buildGameDetail(
-      1,
-      league.info.currentYear,
+      championship,
       [{
         id: 1,
         gameId: 1,
@@ -212,6 +195,7 @@ describe('completed season finalization', () => {
         yardsLeft: 6,
         playType: 'run',
         yardsGained: 6,
+        puntYards: null,
         return: null,
         result: 'touchdown',
         text: 'Test State scored.',

@@ -255,18 +255,3 @@ export const loadRecruitingLifecycleSnapshot = async () => {
     players,
   };
 };
-
-export const abortTransaction = async (
-  tx: { abort(): void; done: Promise<unknown> },
-) => {
-  try {
-    tx.abort();
-  } catch {
-    // The transaction may already be closed or aborted.
-  }
-  try {
-    await tx.done;
-  } catch {
-    // Explicit abort rejects transaction completion.
-  }
-};

@@ -4,7 +4,6 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import {
   Alert,
-  Box,
   FormControl,
   IconButton,
   InputLabel,
@@ -93,43 +92,44 @@ const TeamRankings = () => {
       {data && (
         <>
           <Stack
-            component="header"
-            direction={{ xs: 'column', sm: 'row' }}
-            spacing={1.5}
+            direction="row"
+            spacing={1}
             sx={{
-              alignItems: { xs: 'stretch', sm: 'center' },
-              justifyContent: 'space-between',
+              alignItems: 'center',
               mb: 1.25,
+              pb: 0.5,
+              borderBottom: 1,
+              borderColor: 'divider',
             }}
           >
-            <Box>
-              <Typography component="h1" variant="h4">
-                Team Rankings
-              </Typography>
-              <Typography
-                variant="body2"
-                sx={{
-                  color: 'text.secondary',
-                }}
-              >
-                {data.selectedYear === data.info.currentYear
-                  ? `${data.selectedYear} season · Week ${data.info.currentWeek}`
-                  : `${data.selectedYear} season · Final`}
-              </Typography>
-            </Box>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-              <SeasonSelect
-                years={data.years}
-                selectedYear={data.selectedYear}
-                onChange={selectedYear =>
-                  navigate(
-                    selectedYear === data.info.currentYear
-                      ? '/stats/teams'
-                      : `/stats/teams/${selectedYear}`,
-                  )
-                }
-              />
-              <FormControl size="small" sx={{ display: { xs: 'flex', md: 'none' }, minWidth: 220 }}>
+            <Tabs
+              value={mode}
+              onChange={(_, value: TeamAggregateMode) => handleModeChange(value)}
+              aria-label="Team statistics type"
+              sx={{ minHeight: 40, flex: 1, minWidth: 0 }}
+            >
+              <Tab value="offense" label="Offense" sx={{ minHeight: 40 }} />
+              <Tab value="defense" label="Defense" sx={{ minHeight: 40 }} />
+            </Tabs>
+            <SeasonSelect
+              years={data.years}
+              selectedYear={data.selectedYear}
+              onChange={selectedYear =>
+                navigate(
+                  selectedYear === data.info.currentYear
+                    ? '/stats/teams'
+                    : `/stats/teams/${selectedYear}`,
+                )
+              }
+            />
+          </Stack>
+
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{ display: { xs: 'flex', md: 'none' }, alignItems: 'center', mb: 1.25 }}
+          >
+            <FormControl size="small" fullWidth>
               <InputLabel id="team-stat-sort-label">Rank by</InputLabel>
               <Select
                 labelId="team-stat-sort-label"
@@ -146,31 +146,9 @@ const TeamRankings = () => {
                   )),
                 ])}
               </Select>
-              </FormControl>
-            </Stack>
-          </Stack>
-
-          <Stack
-            direction="row"
-            sx={{
-              alignItems: 'center',
-              mb: 1.25,
-              borderBottom: 1,
-              borderColor: 'divider',
-            }}
-          >
-            <Tabs
-              value={mode}
-              onChange={(_, value: TeamAggregateMode) => handleModeChange(value)}
-              aria-label="Team statistics type"
-              sx={{ minHeight: 40, flex: 1 }}
-            >
-              <Tab value="offense" label="Offense" sx={{ minHeight: 40 }} />
-              <Tab value="defense" label="Defense" sx={{ minHeight: 40 }} />
-            </Tabs>
+            </FormControl>
             <Tooltip title={sortDirection === 'desc' ? 'Descending' : 'Ascending'}>
               <IconButton
-                sx={{ display: { xs: 'inline-flex', md: 'none' } }}
                 aria-label={`Sort ${sortDirection === 'desc' ? 'ascending' : 'descending'}`}
                 onClick={() => setSortDirection((current) => (current === 'desc' ? 'asc' : 'desc'))}
               >

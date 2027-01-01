@@ -1,8 +1,10 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getDb } from '../../../db/db';
+import { initializeDatabase } from '../../../db/databaseLifecycle';
 import type { LeagueState } from '../../../types/league';
 import {
+  buildTestGameBoxScore,
   buildTestLeague,
   buildTestPlayParticipants,
   buildTestPlayer,
@@ -20,6 +22,8 @@ import { loadRosterProgression } from '../loaders/loadRosterProgression';
 import { loadSeasonSummary } from '../loaders/seasonSummary';
 import { loadPlayoffBracket } from '../loaders/postseason/loadPlayoffBracket';
 import { loadNonCon } from '../loaders/season/loadNonCon';
+import { loadGame } from '../loaders/season/loadGame';
+import { loadPlayer } from '../loaders/team/loadPlayer';
 import {
   FINAL_ROSTER_SIZE,
   POSITION_ORDER,
@@ -39,6 +43,7 @@ import { changePreseasonStep } from './changePreseasonStep';
 import { initializeSeason } from './season';
 import { loadCurrentStageRoute } from '../loaders/currentStageRoute';
 import type { OffseasonFlowTarget } from '../../../constants/stages';
+import { EMPTY_PLAYER_STAT_TOTALS } from '../../utils/playerStatTotals';
 
 const resetDatabase = async () => {
   const db = await getDb();
@@ -48,8 +53,8 @@ const resetDatabase = async () => {
     'recruiting',
     'players',
     'games',
-  'gameDetails',
-  'newsItems',
+    'gameDetails',
+    'newsItems',
     'playerSeasons',
     'historicalPlayers',
     'playerOrigins',
@@ -151,6 +156,7 @@ const seedFullCycle = async () => {
         yardsLeft: 6,
         playType: 'run',
         yardsGained: 6,
+        puntYards: null,
         return: null,
         result: 'touchdown',
         text: 'Test State scored.',
@@ -171,29 +177,20 @@ const seedFullCycle = async () => {
         },
       }],
     }],
+    teamStats: buildTestGameBoxScore({
+      rushYards: 6,
+      plays: 1,
+      runAttempts: 1,
+      firstDowns: 1,
+      redZone: { tds: 1, trips: 1 },
+      timeOfPossessionSeconds: 6,
+    }),
     playerStats: [{
       playerId: 1,
-      pass_yards: 0,
-      pass_attempts: 0,
-      pass_completions: 0,
-      pass_touchdowns: 0,
-      pass_interceptions: 0,
+      ...EMPTY_PLAYER_STAT_TOTALS,
       rush_yards: 6,
       rush_attempts: 1,
       rush_touchdowns: 1,
-      receiving_yards: 0,
-      receiving_catches: 0,
-      receiving_touchdowns: 0,
-      fumbles: 0,
-      tackles: 0,
-      sacks: 0,
-      interceptions: 0,
-      fumbles_forced: 0,
-      fumbles_recovered: 0,
-      field_goals_made: 0,
-      field_goals_attempted: 0,
-      extra_points_made: 0,
-      extra_points_attempted: 0,
     }],
   });
 
@@ -392,6 +389,132 @@ describe('offseason lifecycle integration', () => {
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter(result => result.status === 'rejected')).toHaveLength(1);
     expect((await loadPersistedLeague()).info.stage).toBe('progression');
+  });
+
+  it('keeps team and player box scores for an ordinary AI game in the next preseason', async () => {
+    await seedFullCycle();
+    const db = await getDb();
+    const source = await loadPersistedLeague();
+    const observer = buildTestTeam({
+      id: 3,
+      name: 'Observer State',
+      abbreviation: 'OBS',
+      ranking: 3,
+      conference: 'Independent',
+      confName: 'Independent',
+    });
+    const teams = [...source.teams, observer];
+    const league = buildTestLeague('summary', {
+      ...source,
+      info: { ...source.info, team: observer.name },
+      teams,
+      conferences: [{ ...source.conferences[0], teams }],
+      resumeSnapshot: undefined,
+      idCounters: { game: 3, player: 5 },
+    });
+    const championship = (await db.get('games', 1))!;
+    const championshipDetail = (await db.get('gameDetails', championship.id))!;
+    const regularGame: GameRecord = {
+      ...championship,
+      id: 2,
+      baseLabel: 'Test State vs Opponent State',
+      name: null,
+      gameType: 'regular_season',
+      weekPlayed: 1,
+    };
+    await db.put('league', { key: 'current', value: league });
+    const originalPlayer = (await db.get('players', 1))!;
+    await db.put('players', { ...originalPlayer, year: 'sr' });
+    await db.put('players', buildTestPlayer({ id: 3, teamId: observer.id }));
+    await db.put('players', buildTestPlayer({ id: 4, teamId: originalPlayer.teamId }));
+    await db.put('games', regularGame);
+    const regularDetail = {
+      ...championshipDetail,
+      gameId: regularGame.id,
+      teamStats: {
+        ...championshipDetail.teamStats,
+        teamA: { ...championshipDetail.teamStats.teamA, rushYards: 10 },
+      },
+      playerStats: championshipDetail.playerStats.map(stats => ({ ...stats, rush_yards: 10 })),
+      drives: championshipDetail.drives.map(drive => ({
+        ...drive,
+        startingFP: 90,
+        plays: drive.plays.map(play => ({ ...play, startingFP: 90, yardsLeft: 10, yardsGained: 10 })),
+      })),
+    };
+    await db.put('gameDetails', regularDetail);
+    await db.put('baseData', {
+      key: 'historical-games:index',
+      value: { source: 'CollegeFootballData.com', years: [2025] },
+    });
+
+    const players = await db.getAll('players');
+    for (const player of players) {
+      await db.put('playerOrigins', {
+        playerId: player.id,
+        kind: 'initial_roster',
+        acquisitionYear: league.info.startYear,
+        originalTeamId: player.teamId,
+        classAtStart: player.year,
+      });
+    }
+    const games = [championship, regularGame];
+    for (const game of games) {
+      await db.put('newsItems', {
+        id: `game:${game.id}`,
+        type: 'game',
+        gameId: game.id,
+        year: game.year,
+        week: game.weekPlayed,
+        teamIds: [game.teamAId, game.teamBId],
+        featuredPlayerId: null,
+        headline: game.baseLabel,
+        deck: 'Test State won 6–0.',
+        importance: 1,
+        primaryAngle: 'routine_result',
+        storylines: ['routine_result'],
+      });
+    }
+    const { memory, playerSeasons } = buildCompletedSeasonArtifacts(
+      league,
+      games,
+      await db.getAll('gameDetails'),
+      players,
+    );
+    await db.put('seasonMemories', memory);
+    for (const season of playerSeasons) await db.put('playerSeasons', season);
+
+    await initializeDatabase();
+    const gameBefore = await loadGame(regularGame.id);
+    if (gameBefore.kind !== 'result') throw new Error('Expected a completed game.');
+    expect(gameBefore.drives).toHaveLength(1);
+    expect(gameBefore.resultSummary.teamA.totalYards).toBe(10);
+    expect(gameBefore.resultSummary.boxScore.teamA.rushing).toEqual([
+      expect.objectContaining({ playerId: 1, statLine: '1 ATT • 10 yds • 1 TD' }),
+    ]);
+    const playerBefore = await loadPlayer('1');
+    expect(playerBefore.game_logs[2025]).toHaveLength(2);
+    expect(playerBefore.career_stats[2025].games).toBe(2);
+
+    await advanceOffseasonToStage('set_starters');
+    await initializeDatabase();
+
+    expect((await loadPersistedLeague()).info).toMatchObject({ currentYear: 2026, stage: 'set_starters' });
+    expect(await db.get('gameDetails', championship.id)).toEqual(championshipDetail);
+    expect(await db.get('gameDetails', regularGame.id)).toEqual({ ...regularDetail, drives: [] });
+    expect(await db.get('games', regularGame.id)).toEqual(regularGame);
+    expect(await db.get('seasonMemories', 2025)).toEqual(memory);
+    expect(await db.get('players', 1)).toBeUndefined();
+    expect(await db.get('historicalPlayers', 1)).toBeDefined();
+    expect(await loadGame(regularGame.id)).toMatchObject({
+      kind: 'result',
+      drives: [],
+      resultSummary: gameBefore.resultSummary,
+    });
+    const playerAfter = await loadPlayer('1');
+    expect(playerAfter.game_logs[2025].map(log => [log.game.id, log.stats]))
+      .toEqual(playerBefore.game_logs[2025].map(log => [log.game.id, log.stats]));
+    expect(playerAfter.career_stats).toEqual(playerBefore.career_stats);
   });
 
   it('advances a complete offseason with each mutation applied once', async () => {

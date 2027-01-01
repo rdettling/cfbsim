@@ -302,6 +302,9 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
     } : null,
   });
   const isSimulationComplete = phase === 'complete' || Boolean(simulation?.possession.game.winner);
+  const visibleDrives = session && viewModel.kickoffPending
+    ? [...drives, buildDriveUi(session.simulation.driveState.drive, session.context.teamsById, [])]
+    : drives;
   const winProbability = gameData && pregameWinProbabilityA !== null
     ? buildWinProbabilityTimeline(
         { teamAId: gameData.teamA.id, scoreA: gameData.scoreA, scoreB: gameData.scoreB },
@@ -316,7 +319,7 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
     state: {
       phase,
       error,
-      drives,
+      drives: visibleDrives,
       gameData,
       winProbability,
       isSimulationComplete,
@@ -327,6 +330,7 @@ export const useGameSim = ({ gameId }: { gameId: number | null }) => {
       coachingEnabled,
       decisionPrompt,
       situation: viewModel.situation,
+      kickoffPending: viewModel.kickoffPending,
       isTeamAOnOffense: viewModel.isTeamAOnOffense,
       openingIsTeamA: simulation?.openingIsTeamA ?? true,
       quarter: viewModel.quarter,

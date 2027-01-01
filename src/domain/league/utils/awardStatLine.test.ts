@@ -1,29 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { AwardStatLineStats } from './awardStatLine';
 import { formatAwardStatLine } from './awardStatLine';
+import { EMPTY_PLAYER_STAT_TOTALS } from '../../utils/playerStatTotals';
 
 const emptyStats = (overrides: Partial<AwardStatLineStats> = {}): AwardStatLineStats => ({
-  pass_yards: 0,
-  pass_attempts: 0,
-  pass_completions: 0,
-  pass_touchdowns: 0,
-  pass_interceptions: 0,
-  rush_yards: 0,
-  rush_attempts: 0,
-  rush_touchdowns: 0,
-  receiving_yards: 0,
-  receiving_catches: 0,
-  receiving_touchdowns: 0,
-  fumbles: 0,
-  tackles: 0,
-  sacks: 0,
-  interceptions: 0,
-  fumbles_forced: 0,
-  fumbles_recovered: 0,
-  field_goals_made: 0,
-  field_goals_attempted: 0,
-  extra_points_made: 0,
-  extra_points_attempted: 0,
+  ...EMPTY_PLAYER_STAT_TOTALS,
   ...overrides,
 });
 

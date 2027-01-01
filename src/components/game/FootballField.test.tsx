@@ -58,6 +58,16 @@ describe('FootballField', () => {
     expect(markup).toContain('>2nd &amp; 8</span>');
   });
 
+  it('shows the kickoff spot while a kick is pending', () => {
+    const markup = renderToStaticMarkup(
+      <FootballField {...baseProps} currentYardLine={65} kickoffPending />,
+    );
+
+    expect(markup).toContain('showing the ball at yard line 65');
+    expect(markup).toContain('>Kickoff</span>');
+    expect(markup).not.toContain('>2nd &amp; 8</span>');
+  });
+
   it('keeps full team names available for dynamic fitting', () => {
     const markup = renderToStaticMarkup(
       <FootballField

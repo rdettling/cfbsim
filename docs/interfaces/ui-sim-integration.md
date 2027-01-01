@@ -67,8 +67,9 @@ This allows one game to run interactively while the broader league state remains
 - Closing a successfully completed live simulation dispatches the
   `pageDataRefresh` event.
 - The league-calendar navigation owns season advancement, serializes it with
-  live-simulation entry, and dispatches `pageDataRefresh` after a successful
-  in-season destination or a failed attempt that requires authoritative data.
+  live-simulation entry, and dispatches `pageDataRefresh` after each attempt.
+  Finishing the season refreshes the current page and makes Summary available
+  in the offseason calendar.
 - Pages using `useDomainData` subscribe and refetch on this event.
 
 ```mermaid
@@ -129,8 +130,9 @@ sequenceDiagram
 - **Derived UI state**:
   - The view model projects the field situation, possession side, clock, and
     coaching eligibility from the session. The current situation is a
-    display record. Drive history contains only projected simulation artifacts
-    and uses the session's drive number to identify the active drive.
+    display record. Drive history uses the session's drive number to identify
+    the active drive. A drive that opens with a kickoff appears as pending
+    until the kick is simulated, when the kickoff becomes its first play.
   - The score strip derives remaining timeouts from runtime state. Drive history
     reads regulation labels, overtime periods, durations, tempo, charged-timeout
     separators, clock-event separators, conversion results, and exact overtime

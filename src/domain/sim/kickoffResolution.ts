@@ -92,6 +92,7 @@ export const resolveKickoffStep = (
     yardsLeft: startingYardsLeft(fieldPosition),
     playType: 'kickoff',
     yardsGained: 0,
+    puntYards: null,
     return: ballReturn,
     result,
     text,

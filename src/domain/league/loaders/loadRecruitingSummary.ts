@@ -1,4 +1,5 @@
 import { loadRecruitingLifecycleSnapshot } from '../../../db/recruitingRepo';
+import { getOffseasonStageAccess } from '../../../constants/stages';
 import type { RecruitingResults } from '../../../types/recruiting';
 import {
   requireFinalizedRecruitingState,
@@ -23,9 +24,11 @@ export const loadRecruitingSummary = async () => {
   const envelope = buildLeagueNavigationEnvelope(league);
   const { team } = envelope;
 
-  if (league.info.stage !== 'recruiting_summary') {
+  const access = getOffseasonStageAccess(league.info.stage, 'recruiting_summary');
+  if (access !== 'current' && access !== 'review') {
     return {
       ...envelope,
+      access,
       ...structuredClone(EMPTY_RESULTS),
     };
   }
@@ -36,6 +39,7 @@ export const loadRecruitingSummary = async () => {
   );
   return {
     ...envelope,
+    access,
     ...buildRecruitingResults(
       league.teams,
       finalizedRecruiting.prospects,

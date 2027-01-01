@@ -3,6 +3,22 @@ import type { LeagueNavigationData } from './navigation';
 
 export type SortDirection = 'asc' | 'desc';
 
+export interface GameTeamStats {
+  passYards: number;
+  rushYards: number;
+  firstDowns: number;
+  turnovers: number;
+  plays: number;
+  runAttempts: number;
+  passAttempts: number;
+  thirdDown: { made: number; attempts: number };
+  fourthDown: { made: number; attempts: number };
+  redZone: { tds: number; trips: number };
+  sacksAllowed: number;
+  explosivePlays: number;
+  timeOfPossessionSeconds: number;
+}
+
 export interface TeamAggregateTotals {
   games: number;
   points: number;
@@ -62,6 +78,9 @@ export interface PassingStats {
   td: number;
   int: number;
   pct: number;
+  sacks_taken: number;
+  sack_yards_lost: number;
+  sack_percent: number;
   passer_rating: number;
   adjusted_pass_yards_per_attempt: number;
   yards_per_game: number;
@@ -78,20 +97,13 @@ export interface RushingStats {
 
 export interface ReceivingStats {
   rec: number;
+  targets: number;
+  catch_percent: number;
   yards: number;
   td: number;
   yards_per_rec: number;
   yards_per_game: number;
 }
-
-export type PlayerLeaderboardCategory = 'passing' | 'rushing' | 'receiving';
-export type PlayerLeaderboardStatKey =
-  | keyof PassingStats
-  | keyof RushingStats
-  | keyof ReceivingStats;
-export type PlayerLeaderboardStatValues = Partial<
-  Record<PlayerLeaderboardStatKey, number>
->;
 
 export interface PlayerLeaderboardEntry<TStats> {
   id: number;
@@ -107,9 +119,7 @@ export interface PlayerLeadersPageResult extends LeagueNavigationData {
   years: number[];
   selectedYear: number;
   stats: {
-    passing: Record<string, PlayerLeaderboardEntry<PassingStats>>;
-    rushing: Record<string, PlayerLeaderboardEntry<RushingStats>>;
-    receiving: Record<string, PlayerLeaderboardEntry<ReceivingStats>>;
+    [Category in PlayerStatsCategory]: Record<string, PlayerLeaderboardEntry<PlayerStatsByCategory[Category]>>;
   };
 }
 
@@ -131,18 +141,27 @@ export interface KickingStats {
   points: number;
 }
 
-export type TeamPlayerStatsCategory =
-  | 'passing'
-  | 'rushing'
-  | 'receiving'
-  | 'defense'
-  | 'kicking';
+export interface PuntingStats {
+  punts: number;
+  punt_yards: number;
+  punt_touchbacks: number;
+  punt_average: number;
+}
 
-export type TeamPlayerStatKey =
-  | PlayerLeaderboardStatKey
-  | keyof DefenseStats
-  | keyof KickingStats;
-export type TeamPlayerStatValues = Partial<Record<TeamPlayerStatKey, number>>;
+interface PlayerStatsByCategory {
+  passing: PassingStats;
+  rushing: RushingStats;
+  receiving: ReceivingStats;
+  defense: DefenseStats;
+  kicking: KickingStats;
+  punting: PuntingStats;
+}
+
+export type PlayerStatsCategory = keyof PlayerStatsByCategory;
+export type PlayerStatsKey = {
+  [Category in PlayerStatsCategory]: keyof PlayerStatsByCategory[Category];
+}[PlayerStatsCategory];
+export type PlayerStatsValues = Partial<Record<PlayerStatsKey, number>>;
 
 export interface TeamPlayerStatsEntry<TStats> {
   id: number;
@@ -163,11 +182,7 @@ export interface TeamStatsPageResult extends LeagueNavigationData {
   selectedYear: number;
   teamStats: Record<TeamAggregateMode, RankedTeamAggregateStats>;
   playerStats: {
-    passing: Array<TeamPlayerStatsEntry<PassingStats>>;
-    rushing: Array<TeamPlayerStatsEntry<RushingStats>>;
-    receiving: Array<TeamPlayerStatsEntry<ReceivingStats>>;
-    defense: Array<TeamPlayerStatsEntry<DefenseStats>>;
-    kicking: Array<TeamPlayerStatsEntry<KickingStats>>;
+    [Category in PlayerStatsCategory]: Array<TeamPlayerStatsEntry<PlayerStatsByCategory[Category]>>;
   };
 }
 

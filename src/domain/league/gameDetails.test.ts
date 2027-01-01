@@ -9,12 +9,12 @@ import {
 } from '../../test/fixtures';
 import type { DriveRecord, GameLogRecord, PlayRecord } from '../../types/db';
 import type { SeasonMemory } from '../../types/memory';
+import { PLAYER_STAT_KEYS } from '../utils/playerStatTotals';
 import {
   buildGameDetail,
   buildPlayerSeasons,
   flattenGameDetail,
   getLargestWinnerDeficit,
-  PLAYER_SEASON_STAT_KEYS,
   selectRetainedGameIds,
 } from './gameDetails';
 
@@ -26,11 +26,14 @@ const log = (playerId: number, value: number): GameLogRecord => ({
   pass_completions: value,
   pass_touchdowns: value,
   pass_interceptions: value,
+  sacks_taken: value,
+  sack_yards_lost: value,
   rush_yards: value,
   rush_attempts: value,
   rush_touchdowns: value,
   receiving_yards: value,
   receiving_catches: value,
+  receiving_targets: value,
   receiving_touchdowns: value,
   fumbles: value,
   tackles: value,
@@ -42,7 +45,12 @@ const log = (playerId: number, value: number): GameLogRecord => ({
   field_goals_attempted: value,
   extra_points_made: value,
   extra_points_attempted: value,
+  punts: value,
+  punt_yards: value,
+  punt_touchbacks: value,
 });
+
+const game = { id: 10, year: 2025, teamAId: 1, teamBId: 2 };
 
 describe('game detail persistence projections', () => {
   it('nests drives and normalized plays without repeated persisted identities', () => {
@@ -69,6 +77,7 @@ describe('game detail persistence projections', () => {
       yardsLeft: 10,
       playType: 'run',
       yardsGained: 75,
+      puntYards: null,
       return: null,
       result: 'touchdown',
       text: 'Touchdown',
@@ -79,8 +88,12 @@ describe('game detail persistence projections', () => {
       participants: buildTestPlayParticipants({ rusherId: 1 }),
       timing: buildTestPlayTiming(),
     };
-    const detail = buildGameDetail(10, 2025, [drive], [play], [log(1, 1)]);
+    const detail = buildGameDetail(game, [drive], [play], [log(1, 1)]);
 
+    expect(detail.teamStats.teamA).toMatchObject({
+      passYards: 0, rushYards: 75, plays: 1, runAttempts: 1, firstDowns: 1, explosivePlays: 1,
+    });
+    expect(detail.teamStats.teamB).toMatchObject({ rushYards: 0, plays: 0 });
     expect(detail.drives[0]).not.toHaveProperty('id');
     expect(detail.drives[0]).not.toHaveProperty('gameId');
     expect(detail.drives[0]).not.toHaveProperty('points_needed');
@@ -111,9 +124,9 @@ describe('game detail persistence projections', () => {
       startingFP: 25, result: 'touchdown', points: 6, scoreAAfter: 21, scoreBAfter: 27,
     };
     const scores = [[14, 0], [21, 7], [21, 14], [21, 21]];
-    const detail = buildGameDetail(10, 2025, [drive], scores.map(([scoreA, scoreB], index) => ({
+    const detail = buildGameDetail(game, [drive], scores.map(([scoreA, scoreB], index) => ({
       id: 1000 + index, driveId: drive.id, gameId: drive.gameId, offenseId: 2, defenseId: 1,
-      startingFP: 85, down: 1, yardsLeft: 10, playType: 'run', yardsGained: 15, return: null,
+      startingFP: 85, down: 1, yardsLeft: 10, playType: 'run', yardsGained: 15, puntYards: null, return: null,
       result: 'touchdown', text: 'Touchdown', header: '1st & 10', scoreA, scoreB,
       call: buildTestPlayCall(),
       participants: buildTestPlayParticipants(),
@@ -132,10 +145,9 @@ describe('game detail persistence projections', () => {
   });
 
   it('sums every raw stat field into one annual record per logged player', () => {
-    const first = buildGameDetail(10, 2025, [], [], [log(1, 1)]);
+    const first = buildGameDetail(game, [], [], [log(1, 1)]);
     const second = buildGameDetail(
-      11,
-      2025,
+      { ...game, id: 11 },
       [],
       [],
       [{ ...log(1, 2), gameId: 11 }, { ...log(2, 4), gameId: 11 }],
@@ -157,7 +169,7 @@ describe('game detail persistence projections', () => {
       starter: true,
       games: 2,
     });
-    PLAYER_SEASON_STAT_KEYS.forEach(key => {
+    PLAYER_STAT_KEYS.forEach(key => {
       expect(seasons[0][key]).toBe(3);
       expect(seasons[1][key]).toBe(4);
     });

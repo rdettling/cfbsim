@@ -5,10 +5,9 @@ import {
   buildTestAwardStats,
   buildTestLeague,
   buildTestPlayer,
+  buildTestPlayerSeason,
   buildTestSeasonMemory,
 } from '../../../../test/fixtures';
-import type { PlayerSeasonStats } from '../../../../types/db';
-import { PLAYER_SEASON_STAT_KEYS } from '../../gameDetails';
 import { loadPlayer } from './loadPlayer';
 
 describe('player origin loading', () => {
@@ -35,11 +34,7 @@ describe('player origin loading', () => {
       pos: historical.pos,
       stars: historical.stars,
     });
-    const zeroStats = Object.fromEntries(
-      PLAYER_SEASON_STAT_KEYS.map(key => [key, 0]),
-    ) as Pick<PlayerSeasonStats, (typeof PLAYER_SEASON_STAT_KEYS)[number]>;
-    await db.put('playerSeasons', {
-      ...zeroStats,
+    await db.put('playerSeasons', buildTestPlayerSeason({
       year: 2025,
       playerId: historical.id,
       teamId: historical.teamId,
@@ -48,7 +43,7 @@ describe('player origin loading', () => {
       rating: historical.rating,
       starter: true,
       games: 1,
-    });
+    }));
     await db.put('seasonMemories', buildTestSeasonMemory({
       awards: [
         {

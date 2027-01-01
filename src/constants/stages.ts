@@ -110,5 +110,14 @@ export const isPreseasonStage = (stage: LeagueStage): stage is PreseasonStage =>
 export const isOffseasonStage = (stage: LeagueStage): stage is OffseasonStage =>
   OFFSEASON_FLOW_STAGE_IDS.some(step => step === stage);
 
+export const getOffseasonStageAccess = (current: LeagueStage, target: OffseasonStage) => {
+  if (!isOffseasonStage(current)) return 'unavailable';
+  const currentIndex = OFFSEASON_FLOW_STAGE_IDS.indexOf(current);
+  const targetIndex = OFFSEASON_FLOW_STAGE_IDS.indexOf(target);
+  if (currentIndex === targetIndex) return 'current';
+  if (currentIndex < targetIndex) return 'future';
+  return target === 'recruiting' ? 'unavailable' : 'review';
+};
+
 export const getOffseasonYear = (stage: OffseasonStage, currentYear: number) =>
   stage === 'summary' || stage === 'realignment' ? currentYear : currentYear - 1;

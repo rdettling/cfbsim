@@ -38,10 +38,10 @@ const SeasonSummary = () => {
     >
       {data && (
         <>
-          {data.info.stage !== 'summary' ? (
+          {data.year === null ? (
             <StageUnavailableState
               title="Season summary unavailable"
-              description="Final results are available only during the Season Summary stage."
+              description="Open Summary during the offseason to review the completed season."
               currentStage={data.info.stage}
             />
           ) : userTeam ? (
@@ -60,7 +60,7 @@ const SeasonSummary = () => {
                 sx={{ alignItems: { sm: 'baseline' }, mb: 1 }}
               >
                 <Typography component="h1" variant="h5" sx={{ fontWeight: 800 }}>
-                  {data.info.currentYear} Season Summary
+                  {data.year} Season Summary
                 </Typography>
                 <Typography
                   variant="body2"

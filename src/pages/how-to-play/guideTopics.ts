@@ -40,7 +40,7 @@ export const GUIDE_GROUPS: { label: string; topics: GuideTopic[] }[] = [
           },
           {
             title: 'Turn the page to year two',
-            text: 'Advance through the postseason to reach Season Summary. Review the next season’s rules and returning players, recruit a class, then finalize your 80-player roster. Use the offseason calendar to jump ahead and let the CPU handle intervening stages.',
+            text: 'After the postseason, select Summary in the offseason calendar to review your season. Review the next season’s rules and returning players, recruit a class, then finalize your 80-player roster. Use the offseason calendar to jump ahead and let the CPU handle intervening stages.',
           },
         ],
       },
@@ -161,7 +161,7 @@ export const GUIDE_GROUPS: { label: string; topics: GuideTopic[] }[] = [
           },
           {
             title: 'Finish the season',
-            text: 'Use Advance to play the next postseason week or select End of Season to finish the remaining games. Season Summary collects your final record and rank, signature games, postseason champions, awards, and the prestige tier that carries into the offseason.',
+            text: 'Use Advance to play the next postseason week or select End of Season to finish the remaining games. Select Summary in the offseason calendar to see your final record and rank, signature games, postseason champions, awards, and the prestige tier that carries into the offseason.',
             image: {
               file: 'season-summary',
               alt: 'The 2026 Season Summary with Alabama’s final record, Citrus Bowl win, and prestige',
@@ -197,6 +197,10 @@ export const GUIDE_GROUPS: { label: string; topics: GuideTopic[] }[] = [
               alt: 'Roster Progression with Alabama’s returning players and graduates, including projected class and rating changes',
               caption: 'Alabama can compare its projected returners and seven graduates before building a recruiting board.',
             },
+          },
+          {
+            title: 'Review completed stages',
+            text: 'Select a completed Summary, Setup, Progression, or Signing Day step in the offseason calendar to review the results. The calendar keeps your current stage highlighted. Select it when you’re ready to resume.',
           },
         ],
       },

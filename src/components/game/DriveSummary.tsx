@@ -51,6 +51,7 @@ type DriveSummaryProps = {
   drives: Drive[];
   variant?: 'modal' | 'page';
   matchup?: SimMatchup;
+  kickoffPending?: boolean;
   embedded?: boolean;
 };
 
@@ -58,6 +59,7 @@ const DriveSummary = ({
   drives,
   variant = 'page',
   matchup,
+  kickoffPending = false,
   embedded = false,
 }: DriveSummaryProps) => {
   const [expandedDrives, setExpandedDrives] = useState<Set<number>>(new Set());
@@ -222,6 +224,14 @@ const DriveSummary = ({
           ) : (
             visibleDrives.map((drive, idx) => {
               const hasPlays = Boolean(drive.plays && drive.plays.length > 0);
+              const isPendingKickoff = kickoffPending && matchup?.currentDriveNum === drive.driveNum;
+              const startTime = isPendingKickoff
+                ? `Q${matchup.quarter} ${formatClock(matchup.clockSecondsLeft)}`
+                : getDriveStartTime(drive);
+              const resultLabel = drive.result
+                .split(' ')
+                .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                .join(' ');
               const isExpanded = expandedDrives.has(drive.driveNum);
               const driveDuration = getDriveDurationLabel(drive);
               const defensiveScore = drive.result === 'defensive return touchdown';
@@ -265,7 +275,7 @@ const DriveSummary = ({
                             fontWeight: 700,
                           }}
                         >
-                          {getDriveStartTime(drive) || 'Start time unavailable'}
+                          {startTime || 'Start time unavailable'}
                         </Typography>
                         {hasPlays && (
                           <IconButton
@@ -315,14 +325,14 @@ const DriveSummary = ({
                           fontWeight: 600,
                         }}
                       >
-                        {drive.result
-                          .split(' ')
-                          .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                          .join(' ')}
-                        {' • '}
-                        {drive.plays?.length || 0} plays
-                        {drive.yards !== undefined ? ` • ${drive.yards} yards` : ''}
-                        {driveDuration ? ` • ${driveDuration}` : ''}
+                        {isPendingKickoff ? 'Kickoff pending' : (
+                          <>
+                            {resultLabel && `${resultLabel} • `}
+                            {drive.plays.length} {drive.plays.length === 1 ? 'play' : 'plays'}
+                            {drive.yards !== undefined ? ` • ${drive.yards} yards` : ''}
+                            {driveDuration ? ` • ${driveDuration}` : ''}
+                          </>
+                        )}
                       </Typography>
                       {awayScore !== undefined && homeScore !== undefined && (
                         <Typography

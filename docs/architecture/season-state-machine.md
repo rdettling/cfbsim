@@ -42,6 +42,10 @@ their own commands. `advanceOffseasonToStage` can advance through those commands
 to a later offseason stage or stop at Set Starters. Each transition remains
 an atomic commit, so a failed request resumes from the last committed stage.
 
+During the offseason, selecting a completed Summary, Setup, Progression, or
+Signing Day opens a read-only review. The calendar marks the persisted stage
+as current. Recruiting closes when Signing Day is finalized.
+
 Preseason navigation saves its current step and permits revisiting the other
 step while retaining lineup and schedule edits. The Start Season action is
 available from either step. It keeps saved choices, uses the default starters

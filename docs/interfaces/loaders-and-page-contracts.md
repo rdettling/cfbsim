@@ -30,46 +30,66 @@ loaders and discards an invalid authoritative save as a whole.
 
 | Loader | On-stage projection | Off-stage projection | Snapshot |
 | --- | --- | --- | --- |
-| `loadSeasonSummary` | championship, persisted award winners, legacy, prestige summary | empty summary | league + finalized season memory + referenced award players |
-| `loadRealignment` | saved configuration, prior playoff field size from the completed season calendar, and historical options for next season | gated empty setup | league |
+| `loadSeasonSummary` | championship, persisted award winners, legacy, prestige summary | same completed-season recap for the rest of the offseason | league + finalized season memory + games + award identities |
+| `loadRealignment` | saved configuration, prior playoff field size from the completed season calendar, and historical options for next season | applied alignment and playoff rules for the rest of the offseason | league |
 | `loadPreseasonLineup` | Set Starters depth chart with persisted position order, starter counts, and redshirt history | empty lineup | league + players |
-| `loadRosterProgression` | returning/departing player preview | empty progression | league + players |
+| `loadRosterProgression` | returning/departing player preview | applied progression report through Roster Cuts | league + players |
 | `loadRecruiting` | public prospect market, board, standings, capacity, budget, rules, cursor | empty recruiting workspace | league + recruiting + players |
-| `loadRecruitingSummary` | finalized public class rankings | empty recruiting results | league + recruiting + players |
+| `loadRecruitingSummary` | finalized public class rankings | finalized public class rankings during Roster Cuts | league + recruiting + players |
 | `loadRosterCuts` | full active roster, protected/selectable states, persisted selections, recommendations, constraints, cursor | empty cuts | league + recruiting + players |
 | `loadNonCon` | Non-Conference Scheduling editor | empty schedule outside scheduling | league + games + rivalries |
 
-Interactive Recruiting requires an active or signing-day-ready same-year
-aggregate. Signing Day and Roster Cuts require a finalized same-year
-aggregate when their stage is active.
+The review loaders return an empty projection outside their active and review
+stages. Interactive Recruiting requires an active or signing-day-ready
+same-year aggregate. Signing Day and Roster Cuts require a finalized same-year
+aggregate when their results are available.
 
 ## Game Page
 
 `loadGame` returns a preview for an unplayed game and a result for a completed
 game. Previews derive team statistics from earlier completed games in that
-season. Results load play-by-play and box-score data for the selected game.
-Both views include previous meetings between the two programs.
+season. Results show the saved team stats and player box score for every
+completed simulated game. The Drives view and play-based overview appear
+when the game's play-by-play is available.
+When play-by-play is available, Biggest Plays in Overview ranks up to five
+plays by the absolute win-probability change in the chart and credits the
+team whose chance increased. Hovering over a play or focusing it with the
+keyboard highlights its point on the chart. A routine final kneel is excluded
+because the last chart point reflects the settled result. Both views include
+previous meetings between the two programs.
 
 ## Superlatives
 
-`loadSuperlatives` uses completed current-year games. Biggest Upsets
-lists wins by the winner's stored pregame probability, lowest first.
+`loadSuperlatives` caps each ranking at 5% of all completed current-year
+games, rounded down. It ranks eligible games before applying the cap. Biggest
+Upsets ranks wins by pregame underdogs, lowest win probability first.
 Craziest Games uses the same play-derived win probabilities as Game Results.
 Biggest Comebacks uses the same saved play scores as League News. The offseason
 prunes play-by-play, so the loader gates both play-based rankings outside
 the season and Season Summary.
 
-Craziest Games sums squared probability changes of at least five percentage
-points. The final change contributes when the last play takes the winning
-lead. Biggest Comebacks ranks wins by the largest point deficit erased and
-reports the score and clock the last time the winner faced that deficit.
-Later points in the game break equal deficits, with overtime after regulation.
+Craziest Games ranks positive swing scores. The score sums squared probability
+changes of at least five percentage points. The final change contributes when
+the last play takes the winning lead. Biggest Comebacks ranks wins by the largest
+point deficit erased and reports the score and clock the last time the winner
+faced that deficit. Later points in the game break equal deficits, with overtime
+after regulation.
 
 ## Roster-Dependent Readers
 
 Readers that project player data use `loadLeaguePlayersSnapshot()` and consume
 the returned player array. Readers that do not use roster data do not perform a
 roster read merely as a side effect.
+
+Player profiles, team player statistics, and player leaders derive rates from
+game or season totals. Sack rate uses pass attempts plus sacks taken, catch
+rate uses targets, and gross punt average uses punts. Team player statistics
+and league leaders include passing, rushing, receiving, defense, kicking, and
+punting. A season selector uses archived player totals for completed seasons.
+Current-season Team Stats reads game records and game details for the current
+year and uses those details for both team aggregates and player totals.
+Player profiles show the saved player game lines for the selected year, including
+games whose play-by-play was pruned during rollover.
 
 ## Invariants
 

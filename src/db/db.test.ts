@@ -15,8 +15,8 @@ const deleteTestDatabase = (name: string) =>
   });
 
 describe('current database schema', () => {
-  it('uses the rushing-fumble recovery schema epoch', () => {
-    expect(DB_VERSION).toBe(44);
+  it('uses the game box-score retention schema epoch', () => {
+    expect(DB_VERSION).toBe(47);
   });
 
   it('creates every authoritative store in a fresh database', async () => {

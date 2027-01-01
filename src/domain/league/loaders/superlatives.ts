@@ -8,7 +8,7 @@ import { measureWinProbabilitySwings } from '../utils/winProbabilitySwings';
 import { loadLeagueOrThrow } from '../leagueStore';
 import { buildLeagueNavigationEnvelope } from './navigationEnvelope';
 
-const BIGGEST_UPSET_MAX_WIN_PROBABILITY = 0.1;
+const SUPERLATIVES_GAME_FRACTION = 0.05;
 
 export interface SuperlativeTeam {
   id: number;
@@ -99,11 +99,13 @@ export const loadSuperlatives = async () => {
   const upsets: SuperlativeGame[] = [];
   const crazyGames: CrazyGame[] = [];
   const comebacks: ComebackGame[] = [];
+  let completedGameCount = 0;
 
   for (const game of games) {
     if (game.winnerId === null || game.scoreA === null || game.scoreB === null) continue;
+    completedGameCount++;
     const row = projectGame({ ...game, scoreA: game.scoreA, scoreB: game.scoreB, winnerId: game.winnerId }, teamsById);
-    if (row.winnerWinProbability <= BIGGEST_UPSET_MAX_WIN_PROBABILITY) upsets.push(row);
+    if (row.winnerWinProbability < 0.5) upsets.push(row);
     if (!playRankingsAvailable) continue;
 
     const detail = detailsByGameId.get(game.id);
@@ -139,11 +141,12 @@ export const loadSuperlatives = async () => {
     compareComebackClocks(left.comeback.clock, right.comeback.clock) ||
     right.week - left.week || right.gameId - left.gameId);
 
+  const limit = Math.floor(completedGameCount * SUPERLATIVES_GAME_FRACTION);
   return {
     ...buildLeagueNavigationEnvelope(league),
-    upsets,
-    crazyGames,
-    comebacks,
+    upsets: upsets.slice(0, limit),
+    crazyGames: crazyGames.slice(0, limit),
+    comebacks: comebacks.slice(0, limit),
     playRankingsAvailable,
   };
 };

@@ -15,7 +15,7 @@ epoch for every authoritative persisted shape.
 | `recruiting` | `current` | optional versioned `RecruitingState` |
 | `players` | player ID | current-roster `PlayerRecord`, including the completed season the player used their redshirt or null |
 | `games` | game ID | `GameRecord` |
-| `gameDetails` | game ID | nested `GameDetailRecord` |
+| `gameDetails` | game ID | `GameDetailRecord` with team box scores, player game lines, and retained drives |
 | `newsItems` | deterministic news ID | durable `NewsItem` |
 | `playerSeasons` | `[year, playerId]` | `PlayerSeasonStats` |
 | `historicalPlayers` | player ID | immutable departed-player identity |
@@ -47,6 +47,11 @@ Score rank, Résumé Score rank, Performance Index rank, record context, notable
 results, and selection status. It does not retain the raw weekly Poll Score or
 the replaced Wins Over Expectation and strength-of-schedule ranks.
 
+`LeagueState.rosterProgression` freezes the user's before-and-after player
+rows and senior departures when progression and recruiting initialization
+commit together. It is required from Recruiting through Roster Cuts and
+cleared when the new preseason begins. Its year matches the new season.
+
 `GameRecord` is an exact current-schema object. Every game repository read and
 every write owner validates its complete shape before returning or committing
 it. Upcoming records persist an initial regulation clock and null outcome
@@ -55,12 +60,16 @@ and result fields, non-tied scores, and a finite watchability value. Collection
 validation also enforces unique IDs, current team references, and the league's
 next-game counter.
 
-`GameDetailRecord` is the exact nested simulation boundary. Drives, plays,
-calls, timing variants, participant roles, and player-game rows are fully
-required current-schema objects. `src/db/gameDetailValidation.ts` owns their
-shape and coherence checks. Detail repository reads validate before returning;
-simulation writes validate the final detail batch against its games and roster
-before writing any participating store.
+`GameDetailRecord` is the exact nested simulation boundary. Every completed
+game has one record with numeric team box scores and player-game rows.
+Simulation writes that record with a nonempty drive list. An empty drive list
+represents pruned play-by-play. `src/db/gameDetailValidation.ts` validates the
+same record schema on reads and validates links to games and player identities
+before simulation writes and at startup.
+
+Punt plays carry a positive gross `puntYards`. Other plays carry `null`.
+Player game, season, and award-window records share the same additive stat
+fields. Season totals roll up before ordinary AI play-by-play is pruned.
 
 `newsItems` stores an explicit `GameNewsItem | RankingNewsItem |
 PreviewNewsItem` union. The
@@ -102,17 +111,16 @@ generic event list or a separate playoff-team alias.
 
 Scores, team names, player identities, and season stat lines remain normalized
 in authoritative game, team, historical-player, and `playerSeasons` records.
-League History joins those records at load time. Leaving Season Summary applies
-prestige and history changes and prunes non-retained game details without
-rebuilding the completed-season artifacts. Missing, incomplete, or
-structurally inconsistent playoff games and dangling archive references are
-integrity failures; repository reads never synthesize or repair them.
+League History joins those records at load time. Leaving Summary clears the
+drive list for ordinary AI games and retains the user's drives, conference
+championship drives, and playoff drives. Team and player box scores remain for
+every completed game. Missing, incomplete, or structurally inconsistent playoff
+games and dangling archive references are integrity failures.
 
 Every completed game atomically publishes one `game:<gameId>` news item with
-stable rendered copy, editorial classification, and newsworthiness. Game
-details may later be pruned, but published stories remain available in the
-dynasty news archive. Startup integrity requires exactly one story per
-completed game and none for unplayed games.
+stable rendered copy, editorial classification, and newsworthiness. Published
+stories remain available in the dynasty news archive. Startup integrity
+requires exactly one story per completed game and none for unplayed games.
 
 Every persisted game-detail play contains one exact `PlayParticipants` object.
 Its nullable role IDs distinguish non-applicable roles from required linked
@@ -224,13 +232,13 @@ records delete the entire database and recreate an empty current schema.
   nested details, game/ranking news, and league state. Postseason scheduling
   runs afterward through its own explicit game-and-league transactions; live
   finalization therefore keeps the session open until all phases finish.
-- Summary advancement atomically appends team history and the completed
-  season's dynasty-memory and player-season records, prunes ordinary AI detail,
-  and enters realignment.
-- Summary advancement and historical realignment use
-  `commitOffseasonTransition()`. Realignment atomically inserts any new
-  programs, their complete entry rosters, their origins, and the updated league.
-  Recruiting and simulation mutations belong to their dedicated commands.
+- `commitSeasonCompletion()` writes season memory and player-season totals
+  together with entry into Season Summary.
+- `commitSummaryAdvancement()` appends team history, applies prestige, clears
+  the lineup order, prunes play-by-play, and enters realignment in one transaction.
+- `commitRealignment()` checks the season year and next-season draft before
+  writing the next year's league state, incoming programs' rosters, and their
+  player origins in one transaction.
 - Recruiting commands declare their transaction stores locally and write the
   singleton through `recruitingRepo`.
 - Roster-finalization commands declare their stores locally, validate the
@@ -249,8 +257,8 @@ through `roster_cuts`.
 The summary-to-cuts transaction adds required walk-ons, advances the player
 counter, increments the recruiting version, and changes stage exactly once.
 Selection commands update only `pendingUserCutIds` and the version. Final
-roster completion writes cuts, starters, ratings, games, and league state,
-clears prior play-by-play, and deletes recruiting state in one transaction.
+roster completion writes cuts, starters, ratings, games, and league state and
+deletes recruiting state in one transaction.
 
 ## Source Map
 

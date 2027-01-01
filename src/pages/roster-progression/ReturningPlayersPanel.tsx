@@ -19,11 +19,14 @@ import type { ReturningPlayerPreview } from '../../types/roster';
 interface ReturningPlayersPanelProps {
   players: ReturningPlayerPreview[];
   filtered: boolean;
+  reviewing: boolean;
 }
 
 const formatSigned = (value: number) => (value > 0 ? `+${value}` : String(value));
 
-const PlayerLink = ({ player }: { player: ReturningPlayerPreview }) => (
+const PlayerName = ({ player, reviewing }: { player: ReturningPlayerPreview; reviewing: boolean }) => reviewing ? (
+  <Box component="span" sx={{ fontWeight: 600 }}>{player.first} {player.last}</Box>
+) : (
   <Link
     component={RouterLink}
     to={`/players/${player.id}`}
@@ -34,7 +37,7 @@ const PlayerLink = ({ player }: { player: ReturningPlayerPreview }) => (
   </Link>
 );
 
-export const ReturningPlayersPanel = ({ players, filtered }: ReturningPlayersPanelProps) => (
+export const ReturningPlayersPanel = ({ players, filtered, reviewing }: ReturningPlayersPanelProps) => (
   <Paper
     component="section"
     aria-labelledby="returning-players-title"
@@ -69,7 +72,7 @@ export const ReturningPlayersPanel = ({ players, filtered }: ReturningPlayersPan
             color: 'text.secondary',
           }}
         >
-          Projected class and rating changes
+          {reviewing ? 'Applied class and rating changes' : 'Projected class and rating changes'}
         </Typography>
       </Box>
       <Chip label={players.length} size="small" variant="outlined" />
@@ -87,7 +90,7 @@ export const ReturningPlayersPanel = ({ players, filtered }: ReturningPlayersPan
           }}
         >
           {filtered
-            ? 'Choose another position to view projected progression.'
+            ? 'Choose another position to view returning players.'
             : 'No active underclassmen are available to progress.'}
         </Typography>
       </Box>
@@ -101,7 +104,7 @@ export const ReturningPlayersPanel = ({ players, filtered }: ReturningPlayersPan
             overflow: 'auto',
           }}
         >
-          <Table stickyHeader size="small" aria-label="Returning player projections">
+          <Table stickyHeader size="small" aria-label="Returning players">
             <TableHead>
               <TableRow>
                 <TableCell>Player</TableCell>
@@ -115,7 +118,7 @@ export const ReturningPlayersPanel = ({ players, filtered }: ReturningPlayersPan
               {players.map((player) => (
                 <TableRow key={player.id} hover>
                   <TableCell>
-                    <PlayerLink player={player} />
+                    <PlayerName player={player} reviewing={reviewing} />
                   </TableCell>
                   <TableCell>{player.position.toUpperCase()}</TableCell>
                   <TableCell>
@@ -172,7 +175,7 @@ export const ReturningPlayersPanel = ({ players, filtered }: ReturningPlayersPan
                 }}
               >
                 <Box sx={{ minWidth: 0 }}>
-                  <PlayerLink player={player} />
+                  <PlayerName player={player} reviewing={reviewing} />
                   <Typography
                     variant="caption"
                     sx={{

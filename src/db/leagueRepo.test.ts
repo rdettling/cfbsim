@@ -276,6 +276,19 @@ describe('current league persistence boundary', () => {
       },
     },
     {
+      name: 'missing progression report field',
+      mutate: (league: LeagueState) => {
+        delete (league as Partial<LeagueState>).rosterProgression;
+      },
+    },
+    {
+      name: 'stale progression report',
+      mutate: (league: LeagueState) => {
+        league.info.stage = 'roster_cuts';
+        league.rosterProgression = { year: league.info.currentYear - 1, returning: [], departing: [] };
+      },
+    },
+    {
       name: 'malformed resume snapshot',
       mutate: (league: LeagueState) => {
         league.resumeSnapshot = {} as LeagueState['resumeSnapshot'];

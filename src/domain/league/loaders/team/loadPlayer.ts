@@ -2,34 +2,28 @@ import { loadLeaguePlayersSnapshot } from '../../../../db/leagueRepo';
 import { getPlayerOrigin } from '../../../../db/playerOriginRepo';
 import { getAllSeasonMemories } from '../../../../db/seasonMemoryRepo';
 import {
-  getAllGameLogs,
-  getAllGames,
   getAllHistoricalPlayers,
-  getGameDetailsByYear,
+  getGamesByTeam,
+  getPlayerGameLogs,
   getPlayerSeasons,
 } from '../../../../db/simRepo';
 import type { PlayerRecord } from '../../../../types/db';
 import type { PlayerCareerSeason, PlayerGameLog } from '../../../../types/player';
 import { getAwardName } from '../../awardDefinitions';
-import { buildAwards } from '../../awards';
-import { buildPlayerSeasons } from '../../gameDetails';
+import { createPlayerSeasonStats } from '../../gameDetails';
+import { aggregatePlayerLogs } from '../../utils/stats/playerAggregates';
 import { buildScheduleGameForTeam } from '../../utils/scheduleView';
-import { average, percentage } from '../../utils/statMath';
 import {
-  adjustedPassYardsPerAttempt,
   getPlayerStatCategory,
   getPositionGameLog,
   getPositionStats,
-  passerRating,
 } from './playerStats';
 
 export const loadPlayer = async (playerId: string) => {
   const { league, players } = await loadLeaguePlayersSnapshot();
   const numericPlayerId = Number(playerId);
-  const [gameLogs, games, historicalPlayers, finalizedSeasons, memories, origin] =
+  const [historicalPlayers, finalizedSeasons, memories, origin] =
     await Promise.all([
-      getAllGameLogs(),
-      getAllGames(),
       getAllHistoricalPlayers(),
       getPlayerSeasons(numericPlayerId),
       getAllSeasonMemories(),
@@ -63,82 +57,61 @@ export const loadPlayer = async (playerId: string) => {
     starter: false,
   };
 
-  const gamesById = new Map(games.map(game => [game.id, game]));
   const teamsById = new Map(league.teams.map(entry => [entry.id, entry]));
   const originalTeam = teamsById.get(origin.originalTeamId);
   if (!originalTeam) throw new Error('Original team not found for player.');
 
-  const playerLogs = gameLogs.filter(log => log.playerId === player.id);
+  const currentYear = league.info.currentYear;
+  const seasonsByYear = new Map(finalizedSeasons.map(season => [season.year, season]));
+  const teamIdsByYear = new Map(finalizedSeasons.map(season => [season.year, season.teamId]));
+  if (currentPlayer && !teamIdsByYear.has(currentYear)) {
+    teamIdsByYear.set(currentYear, currentPlayer.teamId);
+  }
+  const scheduleTeams = new Set(teamIdsByYear.values());
+  const schedules = await Promise.all([...scheduleTeams].map(getGamesByTeam));
+  const gamesById = new Map(
+    schedules.flat().filter(game => {
+      const gameTeamId = teamIdsByYear.get(game.year);
+      return game.winnerId !== null && (game.teamAId === gameTeamId || game.teamBId === gameTeamId);
+    }).map(game => [game.id, game]),
+  );
+  const playerLogs = await getPlayerGameLogs(player.id, [...gamesById.keys()]);
   const career_stats: Record<number, PlayerCareerSeason> = {};
   const game_logs: Record<number, PlayerGameLog[]> = {};
-  const currentYearLogs = playerLogs.filter(
-    log => gamesById.get(log.gameId)?.year === league.info.currentYear,
-  );
-  const seasonRows = [...finalizedSeasons];
 
-  if (currentPlayer && currentYearLogs.length) {
-    const currentDetails = await getGameDetailsByYear(league.info.currentYear);
-    const [currentSeason] = buildPlayerSeasons(
-      league.info.currentYear,
-      currentDetails,
-      players,
-    ).filter(season => season.playerId === player.id);
-    if (currentSeason) seasonRows.push(currentSeason);
-  }
-
-  const seasonsByYear = new Map(seasonRows.map(season => [season.year, season]));
-  const years = Array.from(new Set([
-    ...seasonRows.map(season => season.year),
-    ...playerLogs.flatMap(log => {
-      const game = gamesById.get(log.gameId);
-      return game ? [game.year] : [];
-    }),
-  ])).sort((left, right) => right - left);
-
-  years.forEach(year => {
-    const logsWithGames = playerLogs
-      .map(log => ({ log, game: gamesById.get(log.gameId) }))
-      .filter(entry => entry.game?.year === year)
-      .map(entry => {
-        const scheduleGame = buildScheduleGameForTeam(team, entry.game!, teamsById);
-        return scheduleGame
-          ? getPositionGameLog(player.pos, entry.log, scheduleGame)
-          : null;
-      })
-      .filter((entry): entry is PlayerGameLog => entry !== null)
-      .sort((left, right) => left.game.weekPlayed - right.game.weekPlayed);
-
-    const season = seasonsByYear.get(year);
-    if (season) {
-      career_stats[year] = getPositionStats(player.pos, {
-        ...season,
-        hasRedshirted: player.redshirtSeason !== null && player.redshirtSeason <= year,
-        completion_percentage: percentage(season.pass_completions, season.pass_attempts),
-        rush_ypa: average(season.rush_yards, season.rush_attempts),
-        receiving_ypr: average(season.receiving_yards, season.receiving_catches),
-        field_goal_percent: percentage(
-          season.field_goals_made,
-          season.field_goals_attempted,
-        ),
-        passer_rating: passerRating(
-          season.pass_completions,
-          season.pass_attempts,
-          season.pass_yards,
-          season.pass_touchdowns,
-          season.pass_interceptions,
-        ),
-        adjusted_pass_yards_per_attempt: adjustedPassYardsPerAttempt(
-          season.pass_yards,
-          season.pass_touchdowns,
-          season.pass_interceptions,
-          season.pass_attempts,
-        ),
+  if (currentPlayer && !seasonsByYear.has(currentYear)) {
+    const currentLogs = playerLogs.filter(log => gamesById.get(log.gameId)?.year === currentYear);
+    const totals = aggregatePlayerLogs(currentLogs).get(player.id);
+    if (totals) {
+      seasonsByYear.set(currentYear, {
+        ...createPlayerSeasonStats(currentPlayer, currentYear),
+        ...totals,
+        games: currentLogs.length,
       });
     }
-    game_logs[year] = logsWithGames;
-  });
+  }
 
-  const archivedAwards = memories.flatMap(memory =>
+  for (const [year, season] of seasonsByYear) {
+    career_stats[year] = getPositionStats(
+      season,
+      player.redshirtSeason !== null && player.redshirtSeason <= year,
+    );
+    game_logs[year] = [];
+  }
+  for (const log of playerLogs) {
+    const game = gamesById.get(log.gameId)!;
+    const season = seasonsByYear.get(game.year)!;
+    const seasonTeam = teamsById.get(season.teamId)!;
+    const scheduleGame = buildScheduleGameForTeam(seasonTeam, game, teamsById);
+    if (scheduleGame) {
+      game_logs[game.year].push(getPositionGameLog(season.position, log, scheduleGame));
+    }
+  }
+  for (const logs of Object.values(game_logs)) {
+    logs.sort((left, right) => left.game.weekPlayed - right.game.weekPlayed);
+  }
+
+  const awards = memories.flatMap(memory =>
     memory.awards
       .filter(entry => entry.playerId === player.id)
       .map(entry => ({
@@ -146,20 +119,6 @@ export const loadPlayer = async (playerId: string) => {
         name: getAwardName(entry.categorySlug),
       })),
   );
-  const awards = [
-    ...archivedAwards,
-    ...(league.info.stage === 'summary' && currentPlayer
-      ? buildAwards(
-          league,
-          players,
-          games,
-          gameLogs,
-        ).final
-          .filter(entry => entry.placements[0]?.player?.id === player.id)
-          .map(entry => ({ slug: entry.categorySlug, name: entry.categoryName }))
-      : []),
-  ];
-
   return {
     info: league.info,
     playoffTeams: league.seasonSettings.playoff.teams,
@@ -171,10 +130,5 @@ export const loadPlayer = async (playerId: string) => {
     stat_category: getPlayerStatCategory(player.pos),
     awards,
     origin: { ...origin, originalTeam: originalTeam.name },
-    gameLogScope:
-      currentPlayer ||
-      team.id === league.teams.find(entry => entry.name === league.info.team)?.id
-        ? 'complete'
-        : 'retained_postseason_only',
   };
 };

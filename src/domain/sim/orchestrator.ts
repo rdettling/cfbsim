@@ -175,7 +175,7 @@ export const prepareInteractiveLiveGame = async (gameId: number): Promise<Prepar
 
   if (record.winnerId !== null) {
     const detail = await getGameDetail(gameId);
-    if (!detail) throw new Error('Completed game detail is unavailable.');
+    if (!detail?.drives.length) throw new Error('Play-by-play is unavailable for this game.');
     const { drives, plays } = flattenGameDetail(detail);
     return {
       status: 'complete',
@@ -230,8 +230,7 @@ const buildCompletedGame = (
     clockSecondsLeft: simulation.clockSecondsLeft,
   } satisfies GameRecord,
   detail: buildGameDetail(
-    record.id,
-    record.year,
+    record,
     drives,
     plays,
     createGameLogsFromPlays(simulation, plays, starters),

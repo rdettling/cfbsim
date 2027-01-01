@@ -13,7 +13,7 @@ import type { SeasonMemory } from '../types/memory';
 import type { NewsItem } from '../types/news';
 
 export const DB_NAME = 'cfbsim';
-export const DB_VERSION = 44;
+export const DB_VERSION = 47;
 
 export interface CfbSimDB extends DBSchema {
   baseData: {
@@ -174,4 +174,17 @@ export const deleteCurrentDatabase = async () => {
     db?.close();
   }
   await deleteDB(DB_NAME);
+};
+
+export const abortTransaction = async (tx: { abort(): void; done: Promise<unknown> }) => {
+  try {
+    tx.abort();
+  } catch {
+    // The failed request may have already aborted the transaction.
+  }
+  try {
+    await tx.done;
+  } catch {
+    // Aborting rejects transaction completion.
+  }
 };

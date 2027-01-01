@@ -1,19 +1,22 @@
 import { loadLeaguePlayersSnapshot } from '../../../../db/leagueRepo';
 import {
-  getAllGameLogs,
+  getGameLogsByYear,
   getAllGames,
   getAllHistoricalPlayers,
   getPlayerSeasonsByYear,
 } from '../../../../db/simRepo';
 import { getAllSeasonMemories } from '../../../../db/seasonMemoryRepo';
 import type { PlayerLeadersPageResult } from '../../../../types/stats';
+import { EMPTY_PLAYER_STAT_TOTALS } from '../../../utils/playerStatTotals';
 import {
+  buildDefenseStats,
+  buildKickingStats,
   buildPassingStats,
   buildPlayerSeasonTotals,
+  buildPuntingStats,
   buildReceivingStats,
   buildRushingStats,
   currentSeasonGameIds,
-  emptyPlayerSeasonTotals,
 } from '../../utils/stats/playerAggregates';
 import { resolveStatisticsSeason } from './seasonContext';
 
@@ -33,7 +36,7 @@ export const loadPlayerLeaders = async (
         getAllHistoricalPlayers(),
       ])
     : await Promise.all([
-        getAllGameLogs(),
+        getGameLogsByYear(league.info.currentYear),
         getAllGames(),
         Promise.resolve([]),
         Promise.resolve([]),
@@ -62,78 +65,54 @@ export const loadPlayerLeaders = async (
   const snapshotsByTeamId = new Map(
     season.memory?.teamSnapshots.map(snapshot => [snapshot.teamId, snapshot]) ?? [],
   );
-  const passing: PlayerLeadersPageResult['stats']['passing'] = {};
-  const rushing: PlayerLeadersPageResult['stats']['rushing'] = {};
-  const receiving: PlayerLeadersPageResult['stats']['receiving'] = {};
+  const stats: PlayerLeadersPageResult['stats'] = {
+    passing: {},
+    rushing: {},
+    receiving: {},
+    defense: {},
+    kicking: {},
+    punting: {},
+  };
 
-  const addIdentity = (player: (typeof candidates)[number]) => {
+  for (const player of candidates) {
+    const team = teamsById.get(player.teamId);
+    if (!player.starter || !team) continue;
+
     const identity = identities.get(player.id);
     if (!identity) throw new Error(`Season statistics reference missing player ${player.id}.`);
-    return identity;
-  };
-  const gamesPlayed = (teamId: number) =>
-    season.memory
-      ? snapshotsByTeamId.get(teamId)?.offense.games ?? 0
-      : teamsById.get(teamId)?.gamesPlayed ?? 0;
-
-  candidates.filter(player => player.starter && player.pos === 'qb').forEach(player => {
-    const team = teamsById.get(player.teamId);
-    if (!team) return;
-    const identity = addIdentity(player);
-    const stats = buildPassingStats(
-      totals.get(player.id) ?? emptyPlayerSeasonTotals(player.id),
-      gamesPlayed(team.id),
-    );
-    passing[String(player.id)] = {
+    const total = totals.get(player.id) ?? EMPTY_PLAYER_STAT_TOTALS;
+    const gamesPlayed = season.memory
+      ? snapshotsByTeamId.get(team.id)?.offense.games ?? 0
+      : team.gamesPlayed;
+    const entry = {
       id: player.id,
       first: identity.first,
       last: identity.last,
       pos: player.pos,
       team: team.name,
-      gamesPlayed: gamesPlayed(team.id),
-      stats,
+      gamesPlayed,
     };
-  });
 
-  candidates.filter(player => player.starter && (player.pos === 'qb' || player.pos === 'rb')).forEach(player => {
-    const team = teamsById.get(player.teamId);
-    if (!team) return;
-    const identity = addIdentity(player);
-    const stats = buildRushingStats(
-      totals.get(player.id) ?? emptyPlayerSeasonTotals(player.id),
-      gamesPlayed(team.id),
-    );
-    if (stats.yards < MIN_YARDS) return;
-    rushing[String(player.id)] = {
-      id: player.id,
-      first: identity.first,
-      last: identity.last,
-      pos: player.pos,
-      team: team.name,
-      gamesPlayed: gamesPlayed(team.id),
-      stats,
-    };
-  });
-
-  candidates.filter(player => player.starter && ['rb', 'wr', 'te'].includes(player.pos)).forEach(player => {
-    const team = teamsById.get(player.teamId);
-    if (!team) return;
-    const identity = addIdentity(player);
-    const stats = buildReceivingStats(
-      totals.get(player.id) ?? emptyPlayerSeasonTotals(player.id),
-      gamesPlayed(team.id),
-    );
-    if (stats.yards < MIN_YARDS) return;
-    receiving[String(player.id)] = {
-      id: player.id,
-      first: identity.first,
-      last: identity.last,
-      pos: player.pos,
-      team: team.name,
-      gamesPlayed: gamesPlayed(team.id),
-      stats,
-    };
-  });
+    if (player.pos === 'qb') {
+      stats.passing[player.id] = { ...entry, stats: buildPassingStats(total, gamesPlayed) };
+    }
+    if (['qb', 'rb'].includes(player.pos) && total.rush_yards >= MIN_YARDS) {
+      stats.rushing[player.id] = { ...entry, stats: buildRushingStats(total, gamesPlayed) };
+    }
+    if (['rb', 'wr', 'te'].includes(player.pos) && total.receiving_yards >= MIN_YARDS) {
+      stats.receiving[player.id] = { ...entry, stats: buildReceivingStats(total, gamesPlayed) };
+    }
+    if (total.tackles || total.sacks || total.interceptions
+      || total.fumbles_forced || total.fumbles_recovered) {
+      stats.defense[player.id] = { ...entry, stats: buildDefenseStats(total) };
+    }
+    if (total.field_goals_attempted || total.extra_points_attempted) {
+      stats.kicking[player.id] = { ...entry, stats: buildKickingStats(total) };
+    }
+    if (total.punts) {
+      stats.punting[player.id] = { ...entry, stats: buildPuntingStats(total) };
+    }
+  }
 
   return {
     info: league.info,
@@ -142,6 +121,6 @@ export const loadPlayerLeaders = async (
     conferences: league.conferences,
     years: season.years,
     selectedYear: season.selectedYear,
-    stats: { passing, rushing, receiving },
+    stats,
   };
 };

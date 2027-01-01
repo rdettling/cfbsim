@@ -13,7 +13,7 @@ import type {
   SeasonMemory,
   SeasonTeamSnapshot,
 } from '../types/memory';
-import type { TeamAggregateTotals } from '../types/stats';
+import type { GameTeamStats, TeamAggregateTotals } from '../types/stats';
 import {
   DEFAULT_NEXT_SEASON_CONFIGURATION,
   DEFAULT_SEASON_SETTINGS,
@@ -22,6 +22,7 @@ import {
 import bettingOddsData from '../../public/data/betting_odds.json';
 import statesData from '../../public/data/states.json';
 import teamsData from '../../public/data/teams.json';
+import { EMPTY_PLAYER_STAT_TOTALS } from '../domain/utils/playerStatTotals';
 
 export const TEST_BETTING_ODDS_DATA = bettingOddsData;
 export const TEST_STATES_DATA = statesData;
@@ -58,6 +59,28 @@ export const buildTestNamesData = (
 });
 
 export const TEST_NAMES_DATA = buildTestNamesData();
+
+const buildTestGameTeamStats = (overrides: Partial<GameTeamStats>): GameTeamStats => ({
+  passYards: 0,
+  rushYards: 0,
+  firstDowns: 0,
+  turnovers: 0,
+  plays: 0,
+  runAttempts: 0,
+  passAttempts: 0,
+  thirdDown: { made: 0, attempts: 0 },
+  fourthDown: { made: 0, attempts: 0 },
+  redZone: { tds: 0, trips: 0 },
+  sacksAllowed: 0,
+  explosivePlays: 0,
+  timeOfPossessionSeconds: 0,
+  ...overrides,
+});
+
+export const buildTestGameBoxScore = (teamA: Partial<GameTeamStats> = {}, teamB: Partial<GameTeamStats> = {}) => ({
+  teamA: buildTestGameTeamStats(teamA),
+  teamB: buildTestGameTeamStats(teamB),
+});
 
 export const buildTestTeam = (overrides: Partial<Team> = {}): Team => ({
   id: 1,
@@ -138,12 +161,17 @@ export const buildTestLeague = (
     nextSeason: structuredClone(DEFAULT_NEXT_SEASON_CONFIGURATION),
     playoff: { seeds: [] },
     resumeSnapshot: null,
+    rosterProgression: null,
     idCounters: {
       game: 2,
       player: 2,
     },
     ...overrides,
   };
+  if (['recruiting', 'recruiting_summary', 'roster_cuts'].includes(league.info.stage)
+    && overrides.rosterProgression === undefined) {
+    league.rosterProgression = { year: league.info.currentYear, returning: [], departing: [] };
+  }
   if (stage === 'summary' && overrides.resumeSnapshot === undefined) {
     const ordered = [...league.teams].sort((left, right) =>
       left.ranking - right.ranking || left.id - right.id);
@@ -288,27 +316,7 @@ export const buildTestSeasonMemory = (
 export const buildTestAwardStats = (
   overrides: Partial<AwardStatLineStats> = {},
 ): AwardStatLineStats => ({
-  pass_yards: 0,
-  pass_attempts: 0,
-  pass_completions: 0,
-  pass_touchdowns: 0,
-  pass_interceptions: 0,
-  rush_yards: 0,
-  rush_attempts: 0,
-  rush_touchdowns: 0,
-  receiving_yards: 0,
-  receiving_catches: 0,
-  receiving_touchdowns: 0,
-  fumbles: 0,
-  tackles: 0,
-  sacks: 0,
-  interceptions: 0,
-  fumbles_forced: 0,
-  fumbles_recovered: 0,
-  field_goals_made: 0,
-  field_goals_attempted: 0,
-  extra_points_made: 0,
-  extra_points_attempted: 0,
+  ...EMPTY_PLAYER_STAT_TOTALS,
   ...overrides,
 });
 
@@ -323,26 +331,6 @@ export const buildTestPlayerSeason = (
   rating: 80,
   starter: true,
   games: 12,
-  pass_yards: 0,
-  pass_attempts: 0,
-  pass_completions: 0,
-  pass_touchdowns: 0,
-  pass_interceptions: 0,
-  rush_yards: 0,
-  rush_attempts: 0,
-  rush_touchdowns: 0,
-  receiving_yards: 0,
-  receiving_catches: 0,
-  receiving_touchdowns: 0,
-  fumbles: 0,
-  tackles: 0,
-  sacks: 0,
-  interceptions: 0,
-  fumbles_forced: 0,
-  fumbles_recovered: 0,
-  field_goals_made: 0,
-  field_goals_attempted: 0,
-  extra_points_made: 0,
-  extra_points_attempted: 0,
+  ...EMPTY_PLAYER_STAT_TOTALS,
   ...overrides,
 });

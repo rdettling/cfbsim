@@ -166,6 +166,22 @@ describe('game simulation view model', () => {
     expect(view.canShowKneel).toBe(false);
   });
 
+  it('shows a pending kickoff only before the drive records its first play', () => {
+    const buildKickoffView = (playCount: number) => buildGameSimViewModel(input({
+      context: {
+        simulation: buildSimulation(buildGame(), driveState({ phase: 'kickoff', playCount })),
+        userTeamId: teamA.id,
+      },
+    }));
+
+    const before = buildKickoffView(0);
+    expect(before.kickoffPending).toBe(true);
+    expect(before.situation.label).toBe('Kickoff');
+
+    // A kickoff can end the game and leave the final drive in the kickoff phase.
+    expect(buildKickoffView(1).kickoffPending).toBe(false);
+  });
+
   it('disables management during overtime tries and reports busy phases', () => {
     const view = buildGameSimViewModel(input({
       phase: 'finalizing',

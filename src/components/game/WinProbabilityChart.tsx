@@ -15,6 +15,8 @@ type Props = {
   complete: boolean;
   maxPlotHeight?: number | string;
   floatingReadout?: boolean;
+  hoveredIndex?: number | null;
+  focusedIndex?: number | null;
 };
 
 const LEFT = 47;
@@ -65,6 +67,8 @@ const WinProbabilityChart = ({
   complete,
   maxPlotHeight = 134,
   floatingReadout = false,
+  hoveredIndex = null,
+  focusedIndex = null,
 }: Props) => {
   const [inspected, setInspected] = useState<number | null>(null);
   const [marker, setMarker] = useState<SVGCircleElement | null>(null);
@@ -102,7 +106,8 @@ const WinProbabilityChart = ({
   const lastIndex = coordinates.length - 1;
   const linePoints = coordinates.map(point => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(' ');
   const leadArea = `${LEFT},${MID} ${linePoints} ${coordinates[lastIndex].x},${MID}`;
-  const selectedIndex = Math.min(inspected ?? lastIndex, lastIndex);
+  const activeIndex = hoveredIndex ?? inspected ?? focusedIndex;
+  const selectedIndex = Math.min(activeIndex ?? lastIndex, lastIndex);
   const selected = coordinates[selectedIndex];
   const selectedPoint = points[selectedIndex];
   const selectedFinal = complete && selectedIndex === lastIndex;
@@ -112,7 +117,7 @@ const WinProbabilityChart = ({
     : displayedPercent(coordinates[selectedIndex - 1].probability, false);
   const change = selectedPercent - previousPercent;
   const readout = `${teamName} ${selectedPercent}%, ${opponentName} ${100 - selectedPercent}%`;
-  const label = [pointLabel(selectedPoint, selectedIndex, selectedFinal), selectedPoint.playHeader]
+  const label = [pointLabel(selectedPoint, selectedIndex, selectedFinal), selectedPoint.play?.header]
     .filter(Boolean).join(' · ');
   const teamScore = focusIsTeamA ? selectedPoint.scoreA : selectedPoint.scoreB;
   const opponentScore = focusIsTeamA ? selectedPoint.scoreB : selectedPoint.scoreA;
@@ -159,7 +164,7 @@ const WinProbabilityChart = ({
     event.preventDefault();
   };
 
-  const inspection = inspected === null ? null : (
+  const inspection = hoveredIndex !== null || inspected === null ? null : (
     <Box
       aria-hidden="true"
       sx={{
@@ -176,8 +181,8 @@ const WinProbabilityChart = ({
     >
       <Typography component="span" variant="caption" color="text.secondary">{label}</Typography>
       <Typography component="div" variant="caption" sx={{ fontWeight: 600 }}>{score}</Typography>
-      {selectedPoint.playText && (
-        <Typography component="div" variant="caption">{selectedPoint.playText}</Typography>
+      {selectedPoint.play?.text && (
+        <Typography component="div" variant="caption">{selectedPoint.play.text}</Typography>
       )}
       <Typography component="div" variant="caption" sx={{ fontWeight: 600 }}>
         <Box component="span" sx={{ borderLeft: '3px solid', borderColor: teamColor, pl: 0.5 }}>
@@ -201,7 +206,7 @@ const WinProbabilityChart = ({
       aria-valuemin={0}
       aria-valuemax={lastIndex}
       aria-valuenow={selectedIndex}
-      aria-valuetext={`${label}. ${score}. ${selectedPoint.playText ?? 'Pregame estimate'}. ${readout}.${
+      aria-valuetext={`${label}. ${score}. ${selectedPoint.play?.text ?? 'Pregame estimate'}. ${readout}.${
         change === 0 ? '' : ` ${teamName} ${change > 0 ? 'up' : 'down'} ${Math.abs(change)} percentage ${Math.abs(change) === 1 ? 'point' : 'points'}.`
       }`}
       onFocus={() => setInspected(index => index ?? lastIndex)}
@@ -283,14 +288,14 @@ const WinProbabilityChart = ({
           clipPath={`url(#${opponentLeadClip})`}
           fill="none" stroke={opponentColor} strokeWidth={2} strokeLinejoin="round" strokeDasharray="4 2"
         />
-        {inspected !== null && (
+        {activeIndex !== null && (
           <line x1={selected.x} x2={selected.x} y1={TOP} y2={BOTTOM} stroke="currentColor" strokeOpacity={0.45} />
         )}
         <circle
           ref={floatingReadout ? setMarker : undefined}
           cx={selected.x}
           cy={selected.y}
-          r={inspected === null ? 3 : 4}
+          r={activeIndex === null ? 3 : 5}
           fill={selected.probability >= 0.5 ? teamColor : opponentColor}
         />
       </Box>

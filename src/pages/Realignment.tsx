@@ -12,6 +12,7 @@ import type { NextSeasonConfiguration } from '../types/domain';
 import { OffseasonStageMismatchError } from '../types/league';
 import type { RealignmentPageData } from '../types/pages';
 import { ConferenceSetupPanel } from './next-season-setup/ConferenceSetupPanel';
+import { AppliedSeasonSetup } from './next-season-setup/AppliedSeasonSetup';
 import { PostseasonSetupPanel } from './next-season-setup/PostseasonSetupPanel';
 
 const Realignment = () => {
@@ -89,15 +90,23 @@ const Realignment = () => {
 
   const navigationData = {
     ...data,
-    advanceDisabled: saving || !data.preview,
+    advanceDisabled: data.access === 'current' && (saving || !data.preview),
   };
 
-  if (data.info.stage !== 'realignment') {
+  if (data.applied) {
+    return (
+      <PageLayout loading={false} error={null} navbarData={navigationData} containerMaxWidth="xl" desktopViewportConstrained>
+        <AppliedSeasonSetup setup={data.applied} userConference={data.team.conference} />
+      </PageLayout>
+    );
+  }
+
+  if (data.access !== 'current') {
     return (
       <PageLayout loading={false} error={null} navbarData={navigationData} containerMaxWidth="lg">
         <StageUnavailableState
           title="Next season setup unavailable"
-          description="These choices are available only during the Next Season Setup stage."
+          description="Open Setup during the offseason to view the next season’s rules."
           currentStage={data.info.stage}
         />
       </PageLayout>

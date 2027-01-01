@@ -10,6 +10,7 @@ import type {
   StartNewLeagueInput,
 } from '../../../types/league';
 import {
+  buildTestGameBoxScore,
   buildTestLeague,
   buildTestPlayer,
   buildTestSeasonMemory,
@@ -43,6 +44,7 @@ import {
 } from './preseasonScheduleRemoval';
 import { validateNewLeagueConferencePlan } from '../../conferencePlan';
 import { generateRandomSeed } from '../../utils/randomSeed';
+import { EMPTY_PLAYER_STAT_TOTALS } from '../../utils/playerStatTotals';
 
 vi.mock('../../utils/randomSeed', () => ({
   generateRandomSeed: vi.fn(),
@@ -199,6 +201,7 @@ const seedExistingLeague = async () => {
     gameId: 99,
     year: 2024,
     drives: [],
+    teamStats: buildTestGameBoxScore(),
     playerStats: [],
   });
   await db.put('playerSeasons', {
@@ -210,27 +213,9 @@ const seedExistingLeague = async () => {
     rating: 80,
     starter: true,
     games: 1,
-    pass_yards: 0,
-    pass_attempts: 0,
-    pass_completions: 0,
-    pass_touchdowns: 0,
-    pass_interceptions: 0,
+    ...EMPTY_PLAYER_STAT_TOTALS,
     rush_yards: 5,
     rush_attempts: 1,
-    rush_touchdowns: 0,
-    receiving_yards: 0,
-    receiving_catches: 0,
-    receiving_touchdowns: 0,
-    fumbles: 0,
-    tackles: 0,
-    sacks: 0,
-    interceptions: 0,
-    fumbles_forced: 0,
-    fumbles_recovered: 0,
-    field_goals_made: 0,
-    field_goals_attempted: 0,
-    extra_points_made: 0,
-    extra_points_attempted: 0,
   });
   await db.put('historicalPlayers', {
     id: 100,

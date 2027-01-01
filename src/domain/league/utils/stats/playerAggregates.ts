@@ -1,39 +1,16 @@
-import type { GameLogRecord, GameRecord } from '../../../../types/db';
+import type { GameLogRecord, GameRecord, PlayerStatTotals } from '../../../../types/db';
 import type {
   DefenseStats,
   KickingStats,
   PassingStats,
+  PuntingStats,
   ReceivingStats,
   RushingStats,
 } from '../../../../types/stats';
-import { average, percentage } from '../../utils/statMath';
+import { EMPTY_PLAYER_STAT_TOTALS, PLAYER_STAT_KEYS } from '../../../utils/playerStatTotals';
+import { average, percentage } from '../statMath';
 
 export type PlayerSeasonTotals = Omit<GameLogRecord, 'gameId'>;
-
-export const emptyPlayerSeasonTotals = (playerId: number): PlayerSeasonTotals => ({
-  playerId,
-  pass_yards: 0,
-  pass_attempts: 0,
-  pass_completions: 0,
-  pass_touchdowns: 0,
-  pass_interceptions: 0,
-  rush_yards: 0,
-  rush_attempts: 0,
-  rush_touchdowns: 0,
-  receiving_yards: 0,
-  receiving_catches: 0,
-  receiving_touchdowns: 0,
-  fumbles: 0,
-  tackles: 0,
-  sacks: 0,
-  interceptions: 0,
-  fumbles_forced: 0,
-  fumbles_recovered: 0,
-  field_goals_made: 0,
-  field_goals_attempted: 0,
-  extra_points_made: 0,
-  extra_points_attempted: 0,
-});
 
 export const currentSeasonGameIds = (games: GameRecord[], currentYear: number) =>
   new Set(
@@ -45,10 +22,8 @@ export const currentSeasonGameIds = (games: GameRecord[], currentYear: number) =
 export const aggregatePlayerLogs = (gameLogs: GameLogRecord[]) => {
   const totals = new Map<number, PlayerSeasonTotals>();
   gameLogs.forEach(log => {
-    const total = totals.get(log.playerId) ?? emptyPlayerSeasonTotals(log.playerId);
-    (Object.keys(total) as Array<keyof PlayerSeasonTotals>).forEach(key => {
-      if (key !== 'playerId') total[key] += log[key];
-    });
+    const total = totals.get(log.playerId) ?? { playerId: log.playerId, ...EMPTY_PLAYER_STAT_TOTALS };
+    for (const key of PLAYER_STAT_KEYS) total[key] += log[key];
     totals.set(log.playerId, total);
   });
   return totals;
@@ -84,7 +59,7 @@ const adjustedPassYardsPerAttempt = (
   : 0;
 
 export const buildPassingStats = (
-  total: PlayerSeasonTotals,
+  total: PlayerStatTotals,
   gamesPlayed: number,
 ): PassingStats => ({
   att: total.pass_attempts,
@@ -93,6 +68,9 @@ export const buildPassingStats = (
   td: total.pass_touchdowns,
   int: total.pass_interceptions,
   pct: percentage(total.pass_completions, total.pass_attempts),
+  sacks_taken: total.sacks_taken,
+  sack_yards_lost: total.sack_yards_lost,
+  sack_percent: percentage(total.sacks_taken, total.pass_attempts + total.sacks_taken),
   passer_rating: passerRating(
     total.pass_completions,
     total.pass_attempts,
@@ -110,7 +88,7 @@ export const buildPassingStats = (
 });
 
 export const buildRushingStats = (
-  total: PlayerSeasonTotals,
+  total: PlayerStatTotals,
   gamesPlayed: number,
 ): RushingStats => ({
   att: total.rush_attempts,
@@ -122,17 +100,19 @@ export const buildRushingStats = (
 });
 
 export const buildReceivingStats = (
-  total: PlayerSeasonTotals,
+  total: PlayerStatTotals,
   gamesPlayed: number,
 ): ReceivingStats => ({
   rec: total.receiving_catches,
+  targets: total.receiving_targets,
+  catch_percent: percentage(total.receiving_catches, total.receiving_targets),
   yards: total.receiving_yards,
   td: total.receiving_touchdowns,
   yards_per_rec: average(total.receiving_yards, total.receiving_catches),
   yards_per_game: average(total.receiving_yards, gamesPlayed),
 });
 
-export const buildDefenseStats = (total: PlayerSeasonTotals): DefenseStats => ({
+export const buildDefenseStats = (total: PlayerStatTotals): DefenseStats => ({
   tackles: total.tackles,
   sacks: total.sacks,
   interceptions: total.interceptions,
@@ -140,7 +120,7 @@ export const buildDefenseStats = (total: PlayerSeasonTotals): DefenseStats => ({
   fumbles_recovered: total.fumbles_recovered,
 });
 
-export const buildKickingStats = (total: PlayerSeasonTotals): KickingStats => ({
+export const buildKickingStats = (total: PlayerStatTotals): KickingStats => ({
   field_goals_made: total.field_goals_made,
   field_goals_attempted: total.field_goals_attempted,
   field_goal_percent: percentage(total.field_goals_made, total.field_goals_attempted),
@@ -148,4 +128,11 @@ export const buildKickingStats = (total: PlayerSeasonTotals): KickingStats => ({
   extra_points_attempted: total.extra_points_attempted,
   extra_point_percent: percentage(total.extra_points_made, total.extra_points_attempted),
   points: total.field_goals_made * 3 + total.extra_points_made,
+});
+
+export const buildPuntingStats = (total: PlayerStatTotals): PuntingStats => ({
+  punts: total.punts,
+  punt_yards: total.punt_yards,
+  punt_touchbacks: total.punt_touchbacks,
+  punt_average: average(total.punt_yards, total.punts),
 });

@@ -124,6 +124,7 @@ export const resolveTryStep = (
     yardsLeft: TRY_YARDS,
     playType: playTypeForCall(call),
     yardsGained: 0,
+    puntYards: null,
     return: null,
     result: '',
     text: '',

@@ -3,6 +3,7 @@ import { openDB } from 'idb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildRecruitingState } from '../test/recruitingFixtures';
 import {
+  buildTestGameBoxScore,
   buildTestLeague,
   buildTestPlayer,
   buildTestTeam,
@@ -217,6 +218,7 @@ describe('database startup lifecycle', () => {
       gameId: 1,
       year: 2025,
       drives: [],
+      teamStats: buildTestGameBoxScore(),
       playerStats: [],
     });
 

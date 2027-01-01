@@ -3,12 +3,14 @@ import { MemoryRouter } from 'react-router-dom';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it } from 'vitest';
 import {
+  buildTestGameBoxScore,
   buildTestLeague,
   buildTestPlayCall,
   buildTestPlayParticipants,
   buildTestPlayTiming,
   buildTestTeam,
 } from '../../test/fixtures';
+import { buildGameResultSummary } from '../../domain/league/utils/gameResult';
 import type { GameResultPageData } from '../../types/pages';
 import GameResultPage from './GameResultPage';
 
@@ -59,7 +61,12 @@ describe('GameResultPage', () => {
         overtime: 0,
         story: null,
       },
-      resultSummary: null,
+      resultSummary: buildGameResultSummary(
+        { teamAId: teamA.id, teamBId: teamB.id },
+        buildTestGameBoxScore({ rushYards: 185, runAttempts: 31 }),
+        [],
+        [],
+      ),
       drives: hasPlays ? [{
         driveNum: 1,
         offenseId: teamA.id,
@@ -82,7 +89,11 @@ describe('GameResultPage', () => {
           scoreB: 0,
           call: buildTestPlayCall(),
           participants: buildTestPlayParticipants(),
-          timing: buildTestPlayTiming(),
+          timing: buildTestPlayTiming({
+            start: { quarter: 4, secondsLeft: 4, running: false },
+            end: { quarter: 4, secondsLeft: 0, running: false },
+            elapsedSeconds: 4,
+          }),
         }],
       }] : [],
       previousMatchups: {
@@ -100,7 +111,6 @@ describe('GameResultPage', () => {
         }],
         series: { teamAWins: 1, teamBWins: 0, ties: 0 },
       },
-      detailUnavailable: !hasPlays,
     };
 
     const markup = renderToStaticMarkup(
@@ -115,10 +125,18 @@ describe('GameResultPage', () => {
     expect(markup).not.toContain('Previous Matchups');
     expect(markup.includes('>Drives</button>')).toBe(hasPlays);
     expect(markup.includes('role="slider"')).toBe(hasPlays);
-    expect(markup).not.toContain('>Stats</button>');
-    expect(markup).not.toContain('Box Score');
+    expect(markup.includes('aria-label="Biggest Plays"')).toBe(hasPlays);
+    if (hasPlays) {
+      const biggestPlays = markup.slice(markup.indexOf('aria-label="Biggest Plays"'));
+      expect(biggestPlays).toMatch(/<li[^>]*tabindex="0"/);
+      expect(biggestPlays).toContain('75-yard touchdown run');
+      expect(biggestPlays).toContain('Q4 0:04');
+      expect(biggestPlays).toContain('Away State +55.0 pp');
+    }
+    expect(markup).toContain('>Stats</button>');
+    expect(markup).toContain('>Box Score</button>');
     expect(markup).toContain('No written recap is available');
-    expect(markup.includes('Detailed game data is no longer available')).toBe(!hasPlays);
+    expect(markup.includes('Play-by-play is unavailable for this game')).toBe(!hasPlays);
 
     const desktopMarkup = renderToStaticMarkup(
       <ThemeProvider theme={desktopTheme}>
@@ -131,7 +149,11 @@ describe('GameResultPage', () => {
     const matchupStart = desktopMarkup.indexOf('aria-label="Matchup"');
     expect(overviewStart).toBeGreaterThan(-1);
     expect(matchupStart).toBeGreaterThan(overviewStart);
-    expect(desktopMarkup.slice(overviewStart, matchupStart).includes('role="slider"')).toBe(hasPlays);
+    const desktopOverview = desktopMarkup.slice(overviewStart, matchupStart);
+    expect(desktopOverview.includes('role="slider"')).toBe(hasPlays);
+    expect(desktopOverview.includes('aria-label="Biggest Plays"')).toBe(hasPlays);
+    expect(desktopMarkup).toContain('>Stats</button>');
+    expect(desktopMarkup).toContain('>Box Score</button>');
     expect(desktopMarkup.slice(matchupStart)).toContain('Pregame odds');
     expect(desktopMarkup.slice(matchupStart)).toContain('Previous Matchups');
   });

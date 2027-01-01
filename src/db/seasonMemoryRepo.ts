@@ -20,7 +20,7 @@ import {
   getArchivedPlayoffGameIds,
 } from '../domain/league/postseasonArchive';
 import { getPlayoffGameSlots, PLAYOFF_ROUNDS, resolvePlayoffParticipant } from '../domain/league/postseason';
-import { PLAYER_SEASON_STAT_KEYS } from '../domain/league/gameDetails';
+import { isPlayerStatValue, PLAYER_STAT_KEYS } from '../domain/utils/playerStatTotals';
 import { getDb } from './db';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -120,10 +120,8 @@ const isAward = (value: unknown): value is SeasonAwardWinner => {
     !isRecord(value.stats)
   ) return false;
   const stats = value.stats;
-  return hasExactKeys(stats, PLAYER_SEASON_STAT_KEYS) &&
-    PLAYER_SEASON_STAT_KEYS.every(key =>
-      typeof stats[key] === 'number' && Number.isFinite(stats[key])
-    );
+  return hasExactKeys(stats, PLAYER_STAT_KEYS) &&
+    PLAYER_STAT_KEYS.every(key => isPlayerStatValue(key, stats[key]));
 };
 
 const TEAM_TOTAL_KEYS = [

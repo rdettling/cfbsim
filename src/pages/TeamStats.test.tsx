@@ -65,6 +65,9 @@ const buildData = (): TeamStatsPageData => {
             td: 1,
             int: 0,
             pct: 60,
+            sacks_taken: 0,
+            sack_yards_lost: 0,
+            sack_percent: 0,
             passer_rating: 100,
             adjusted_pass_yards_per_attempt: 9,
             yards_per_game: 90,
@@ -82,6 +85,9 @@ const buildData = (): TeamStatsPageData => {
             td: 2,
             int: 1,
             pct: 70,
+            sacks_taken: 0,
+            sack_yards_lost: 0,
+            sack_percent: 0,
             passer_rating: 110,
             adjusted_pass_yards_per_attempt: 10,
             yards_per_game: 200,
@@ -92,6 +98,7 @@ const buildData = (): TeamStatsPageData => {
       receiving: [],
       defense: [],
       kicking: [],
+      punting: [],
     },
   };
 };

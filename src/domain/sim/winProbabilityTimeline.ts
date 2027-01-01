@@ -9,8 +9,7 @@ export type WinProbabilityPoint = {
   probabilityA: number;
   scoreA: number;
   scoreB: number;
-  playHeader: string | null;
-  playText: string | null;
+  play: Pick<PlayRecord, 'call' | 'timing' | 'header' | 'text'> | null;
 };
 
 type TimelinePlay = Pick<
@@ -39,8 +38,7 @@ export const buildWinProbabilityTimeline = (
     probabilityA: prior,
     scoreA: 0,
     scoreB: 0,
-    playHeader: null,
-    playText: null,
+    play: null,
   }];
   let previousPlay: TimelinePlay | null = null;
   const addPoint = (state: WinProbabilitySnap) => {
@@ -49,8 +47,7 @@ export const buildWinProbabilityTimeline = (
       probabilityA: estimateWinProbability(coefficients, prior, state),
       scoreA: state.scoreA,
       scoreB: state.scoreB,
-      playHeader: previousPlay?.header ?? null,
-      playText: previousPlay?.text ?? null,
+      play: previousPlay,
     });
   };
 
@@ -68,8 +65,7 @@ export const buildWinProbabilityTimeline = (
       probabilityA: Number(game.scoreA > game.scoreB),
       scoreA: game.scoreA,
       scoreB: game.scoreB,
-      playHeader: previousPlay?.header ?? null,
-      playText: previousPlay?.text ?? null,
+      play: previousPlay,
     });
   } else if (previousPlay && current) {
     addPoint(current);

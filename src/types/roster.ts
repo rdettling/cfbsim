@@ -35,6 +35,12 @@ export interface DepartingPlayerPreview {
   currentRating: number;
 }
 
+export interface RosterProgressionReport {
+  year: number;
+  returning: ReturningPlayerPreview[];
+  departing: DepartingPlayerPreview[];
+}
+
 export interface RosterProgressionSummary {
   returningPlayers: number;
   departingSeniors: number;

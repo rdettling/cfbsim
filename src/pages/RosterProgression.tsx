@@ -29,6 +29,7 @@ const RosterProgression = () => {
   const { data, loading, error } = useDomainData<RosterProgressionPageData>({
     fetcher: loadRosterProgression,
   });
+  const reviewing = data?.access === 'review';
 
   const returning = useMemo(
     () =>
@@ -52,10 +53,10 @@ const RosterProgression = () => {
       navbarData={data ?? undefined}
     >
       {data &&
-        (data.info.stage !== 'progression' ? (
+        (data.access !== 'current' && data.access !== 'review' ? (
           <StageUnavailableState
             title="Roster progression unavailable"
-            description="The roster-progression preview is available only during the Roster Progression stage."
+            description="Open Progression during the offseason to see returning and departing players."
             currentStage={data.info.stage}
           />
         ) : (
@@ -87,8 +88,9 @@ const RosterProgression = () => {
                     color: 'text.secondary',
                   }}
                 >
-                  Projected roster changes for {data.info.currentYear}. Changes and senior
-                  departures apply when you advance; recruits are generated afterward.
+                  {reviewing
+                    ? `Applied roster changes for ${data.info.currentYear}.`
+                    : `Projected roster changes for ${data.info.currentYear}. Changes and senior departures apply when you advance.`}
                 </Typography>
               </Box>
               <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 190 } }}>
@@ -113,7 +115,7 @@ const RosterProgression = () => {
 
             {data.summary.returningPlayers === 0 && data.summary.departingSeniors === 0 ? (
               <Paper variant="outlined" sx={{ p: 3, textAlign: 'center' }}>
-                <Typography variant="h6">No progression preview available</Typography>
+                <Typography variant="h6">No roster changes available</Typography>
                 <Typography
                   variant="body2"
                   sx={{
@@ -135,8 +137,8 @@ const RosterProgression = () => {
                     minHeight: 0,
                   }}
                 >
-                  <ReturningPlayersPanel players={returning} filtered={Boolean(positionFilter)} />
-                  <DepartingPlayersPanel players={departing} filtered={Boolean(positionFilter)} />
+                  <ReturningPlayersPanel players={returning} filtered={Boolean(positionFilter)} reviewing={reviewing} />
+                  <DepartingPlayersPanel players={departing} filtered={Boolean(positionFilter)} reviewing={reviewing} />
                 </Box>
 
                 <Box
@@ -158,9 +160,9 @@ const RosterProgression = () => {
                     </Tabs>
                   </Paper>
                   {activeTab === 'returning' ? (
-                    <ReturningPlayersPanel players={returning} filtered={Boolean(positionFilter)} />
+                    <ReturningPlayersPanel players={returning} filtered={Boolean(positionFilter)} reviewing={reviewing} />
                   ) : (
-                    <DepartingPlayersPanel players={departing} filtered={Boolean(positionFilter)} />
+                    <DepartingPlayersPanel players={departing} filtered={Boolean(positionFilter)} reviewing={reviewing} />
                   )}
                 </Box>
               </>

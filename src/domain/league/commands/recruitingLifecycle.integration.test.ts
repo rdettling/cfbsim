@@ -25,6 +25,7 @@ import {
 } from '../../rosterConfig';
 import { loadRecruitingSummary } from '../loaders/loadRecruitingSummary';
 import { loadRosterCuts } from '../loaders/loadRosterCuts';
+import { loadRosterProgression } from '../loaders/loadRosterProgression';
 import {
   advanceRecruitingRound,
   finalizeRecruiting,
@@ -149,6 +150,7 @@ describe('complete persisted recruiting lifecycle', () => {
 
   it('survives reloads and stale requests and rolls finalization back atomically', async () => {
     await seedProgression();
+    const preview = await loadRosterProgression();
     await initializeRecruiting({
       expectedStage: 'progression',
       expectedYear: 2025,
@@ -223,6 +225,22 @@ describe('complete persisted recruiting lifecycle', () => {
       expectedYear: 2025,
     });
     let cuts = await loadRosterCuts();
+    const beforeReview = await snapshot();
+    const progressionReview = await loadRosterProgression();
+    const signingReview = await loadRecruitingSummary();
+    expect(progressionReview).toMatchObject({
+      access: 'review',
+      returning: preview.returning,
+      departing: preview.departing,
+      summary: preview.summary,
+    });
+    expect(signingReview).toMatchObject({
+      access: 'review',
+      userTeam: firstSummary.userTeam,
+      teamRankings: firstSummary.teamRankings,
+      playerRankings: firstSummary.playerRankings,
+    });
+    expect(await snapshot()).toEqual(beforeReview);
     if (cuts.recommendedCutIds.length) {
       const firstId = cuts.recommendedCutIds[0];
       await selectRosterCut(
@@ -303,6 +321,7 @@ describe('complete persisted recruiting lifecycle', () => {
       .value as LeagueState;
     const finalPlayers = await db.getAll('players');
     expect(finalLeague.info.stage).toBe('set_starters');
+    expect(finalLeague.rosterProgression).toBeNull();
     expect(await loadRecruitingState()).toBeNull();
     expect(new Set(finalPlayers.map(player => player.id)).size).toBe(
       finalPlayers.length,

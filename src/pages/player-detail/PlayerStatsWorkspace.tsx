@@ -9,7 +9,6 @@ import {
   Tabs,
   Typography,
 } from '@mui/material';
-import type { PlayerPageData } from '../../types/pages';
 import type { PlayerCareerSeason, PlayerGameLog, PlayerStatCategory } from '../../types/player';
 import { PlayerCareerDesktopTable } from './PlayerCareerDesktopTable';
 import { PlayerCareerMobileList } from './PlayerCareerMobileList';
@@ -27,7 +26,6 @@ type PlayerStatsWorkspaceProps = {
   seasons: Array<{ year: number; season: PlayerCareerSeason }>;
   gameLogs: PlayerGameLog[];
   category: PlayerStatCategory;
-  gameLogScope: PlayerPageData['gameLogScope'];
   onTeamClick: (teamName: string) => void;
 };
 
@@ -62,7 +60,6 @@ export const PlayerStatsWorkspace = ({
   seasons,
   gameLogs,
   category,
-  gameLogScope,
   onTeamClick,
 }: PlayerStatsWorkspaceProps) => {
   const activePanelId = `player-${activeTab}-panel`;
@@ -133,25 +130,6 @@ export const PlayerStatsWorkspace = ({
         )}
       </Box>
 
-      {activeTab === 'logs' && gameLogScope === 'retained_postseason_only' && (
-        <Box
-          role="note"
-          sx={{
-            flexShrink: 0,
-            px: 1.5,
-            py: 0.75,
-            bgcolor: 'action.hover',
-            borderBottom: 1,
-            borderColor: 'divider',
-          }}
-        >
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Career totals are complete. Game-by-game history is limited to retained conference
-            championship and playoff games.
-          </Typography>
-        </Box>
-      )}
-
       <Box
         id={activePanelId}
         role="tabpanel"
@@ -189,11 +167,7 @@ export const PlayerStatsWorkspace = ({
         ) : (
           <EmptyState
             title="No games played this season"
-            detail={
-              gameLogScope === 'retained_postseason_only'
-                ? 'Career totals are complete; ordinary historical game detail is not retained.'
-                : 'Game logs will appear after this player records statistics.'
-            }
+            detail="Game logs will appear after this player records statistics."
           />
         )}
       </Box>

@@ -1,21 +1,21 @@
 import type {
-  TeamPlayerStatKey,
-  TeamPlayerStatsCategory,
-  TeamPlayerStatValues,
+  PlayerStatsKey,
+  PlayerStatsCategory,
+  PlayerStatsValues,
 } from '../../types/stats';
 
 type TeamPlayerCompositeColumnKey = 'field_goals' | 'extra_points';
 
 export type TeamPlayerStatColumn = {
-  key: TeamPlayerStatKey | TeamPlayerCompositeColumnKey;
-  sortKey: TeamPlayerStatKey;
+  key: PlayerStatsKey | TeamPlayerCompositeColumnKey;
+  sortKey: PlayerStatsKey;
   label: string;
   mobileLabel: string;
   format?: 'integer' | 'decimal' | 'percent' | 'field-goals' | 'extra-points';
 };
 
 const column = (
-  key: TeamPlayerStatKey,
+  key: PlayerStatsKey,
   label: string,
   mobileLabel: string,
   format: TeamPlayerStatColumn['format'] = 'integer',
@@ -23,7 +23,7 @@ const column = (
 
 const compositeColumn = (
   key: TeamPlayerCompositeColumnKey,
-  sortKey: TeamPlayerStatKey,
+  sortKey: PlayerStatsKey,
   label: string,
   mobileLabel: string,
   format: 'field-goals' | 'extra-points',
@@ -36,6 +36,9 @@ const passing = [
   column('yards', 'YDS', 'Passing yards'),
   column('td', 'TD', 'Touchdowns'),
   column('int', 'INT', 'Interceptions'),
+  column('sacks_taken', 'SK', 'Sacks taken'),
+  column('sack_yards_lost', 'SK YDS', 'Yards lost on sacks'),
+  column('sack_percent', 'SK%', 'Sack rate', 'percent'),
   column('passer_rating', 'RTG', 'Passer rating', 'decimal'),
   column('adjusted_pass_yards_per_attempt', 'AY/A', 'Adjusted yards / attempt', 'decimal'),
   column('yards_per_game', 'Y/G', 'Yards / game', 'decimal'),
@@ -52,6 +55,8 @@ const rushing = [
 
 const receiving = [
   column('rec', 'REC', 'Receptions'),
+  column('targets', 'TGT', 'Targets'),
+  column('catch_percent', 'CATCH%', 'Catch rate', 'percent'),
   column('yards', 'YDS', 'Receiving yards'),
   column('yards_per_rec', 'AVG', 'Yards / reception', 'decimal'),
   column('td', 'TD', 'Touchdowns'),
@@ -74,32 +79,42 @@ const kicking = [
   column('points', 'PTS', 'Points'),
 ] satisfies TeamPlayerStatColumn[];
 
-export const TEAM_PLAYER_COLUMNS: Record<TeamPlayerStatsCategory, TeamPlayerStatColumn[]> = {
+const punting = [
+  column('punts', 'PUNTS', 'Punts'),
+  column('punt_yards', 'YDS', 'Gross yards'),
+  column('punt_average', 'AVG', 'Gross yards / punt', 'decimal'),
+  column('punt_touchbacks', 'TB', 'Touchbacks'),
+];
+
+export const TEAM_PLAYER_COLUMNS: Record<PlayerStatsCategory, TeamPlayerStatColumn[]> = {
   passing,
   rushing,
   receiving,
   defense,
   kicking,
+  punting,
 };
 
-export const TEAM_PLAYER_CATEGORY_LABELS: Record<TeamPlayerStatsCategory, string> = {
+export const TEAM_PLAYER_CATEGORY_LABELS: Record<PlayerStatsCategory, string> = {
   passing: 'Passing',
   rushing: 'Rushing',
   receiving: 'Receiving',
   defense: 'Defense',
   kicking: 'Kicking',
+  punting: 'Punting',
 };
 
-export const DEFAULT_TEAM_PLAYER_SORT: Record<TeamPlayerStatsCategory, TeamPlayerStatKey> = {
+export const DEFAULT_TEAM_PLAYER_SORT: Record<PlayerStatsCategory, PlayerStatsKey> = {
   passing: 'yards',
   rushing: 'yards',
   receiving: 'yards',
   defense: 'tackles',
   kicking: 'points',
+  punting: 'punt_average',
 };
 
 export const formatTeamPlayerStat = (
-  stats: TeamPlayerStatValues,
+  stats: PlayerStatsValues,
   column: TeamPlayerStatColumn,
 ) => {
   const key = column.key;

@@ -6,7 +6,7 @@ import {
 } from '../../../../db/baseData';
 import { loadLeaguePlayersSnapshot } from '../../../../db/leagueRepo';
 import { getAllSeasonMemories } from '../../../../db/seasonMemoryRepo';
-import { getAllGameLogs, getAllPlays, getGamesByTeam } from '../../../../db/simRepo';
+import { getAllPlays, getGamesByTeam } from '../../../../db/simRepo';
 import {
   buildTestLeague,
   buildTestSeasonMemory,
@@ -60,7 +60,6 @@ describe('loadTeamHistory', () => {
       years: [2024],
     });
     vi.mocked(getGamesByTeam).mockResolvedValue([]);
-    vi.mocked(getAllGameLogs).mockResolvedValue([]);
     vi.mocked(getAllPlays).mockResolvedValue([]);
   });
 

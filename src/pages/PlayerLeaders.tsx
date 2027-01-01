@@ -3,7 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import {
-  Box,
   FormControl,
   IconButton,
   InputLabel,
@@ -23,8 +22,8 @@ import { useDomainData } from '../domain/hooks';
 import { loadPlayerLeaders } from '../domain/league/loaders/stats/playerLeaders';
 import type { PlayerLeadersPageData } from '../types/pages';
 import type {
-  PlayerLeaderboardCategory,
-  PlayerLeaderboardStatKey,
+  PlayerStatsCategory,
+  PlayerStatsKey,
   SortDirection,
 } from '../types/stats';
 import {
@@ -38,7 +37,7 @@ import { PlayerLeadersMobileList } from './player-leaders/PlayerLeadersMobileLis
 const PlayerLeaders = () => {
   const { year } = useParams();
   const navigate = useNavigate();
-  const [category, setCategory] = useState<PlayerLeaderboardCategory>('passing');
+  const [category, setCategory] = useState<PlayerStatsCategory>('passing');
   const [sortKey, setSortKey] = useState(DEFAULT_PLAYER_LEADER_SORT.passing);
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [selectedTeam, setSelectedTeam] = useState('');
@@ -71,13 +70,13 @@ const PlayerLeaders = () => {
       .map((player, index) => ({ ...player, rank: index + 1 }));
   }, [category, data, sortDirection, sortKey]);
 
-  const handleCategoryChange = (nextCategory: PlayerLeaderboardCategory) => {
+  const handleCategoryChange = (nextCategory: PlayerStatsCategory) => {
     setCategory(nextCategory);
     setSortKey(DEFAULT_PLAYER_LEADER_SORT[nextCategory]);
     setSortDirection('desc');
   };
 
-  const handleSort = (key: PlayerLeaderboardStatKey) => {
+  const handleSort = (key: PlayerStatsKey) => {
     if (key === sortKey) {
       setSortDirection((current) => (current === 'desc' ? 'asc' : 'desc'));
     } else {
@@ -102,43 +101,48 @@ const PlayerLeaders = () => {
       {data && (
         <>
           <Stack
-            component="header"
-            direction={{ xs: 'column', sm: 'row' }}
-            spacing={1.5}
+            direction="row"
+            spacing={1}
             sx={{
-              alignItems: { xs: 'stretch', sm: 'center' },
-              justifyContent: 'space-between',
+              alignItems: 'center',
               mb: 1.25,
+              pb: 0.5,
+              borderBottom: 1,
+              borderColor: 'divider',
             }}
           >
-            <Box>
-              <Typography component="h1" variant="h4">
-                Player Leaders
-              </Typography>
-              <Typography
-                variant="body2"
-                sx={{
-                  color: 'text.secondary',
-                }}
-              >
-                {data.selectedYear === data.info.currentYear
-                  ? `${data.selectedYear} season · Week ${data.info.currentWeek}`
-                  : `${data.selectedYear} season · Final`}
-              </Typography>
-            </Box>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-              <SeasonSelect
-                years={data.years}
-                selectedYear={data.selectedYear}
-                onChange={selectedYear =>
-                  navigate(
-                    selectedYear === data.info.currentYear
-                      ? '/stats/players'
-                      : `/stats/players/${selectedYear}`,
-                  )
-                }
-              />
-              <FormControl size="small" sx={{ display: { xs: 'flex', md: 'none' }, minWidth: 220 }}>
+            <Tabs
+              value={category}
+              onChange={(_, value: PlayerStatsCategory) => handleCategoryChange(value)}
+              aria-label="Player leader category"
+              variant="scrollable"
+              scrollButtons="auto"
+              allowScrollButtonsMobile
+              sx={{ minHeight: 40, flex: 1, minWidth: 0 }}
+            >
+              {(Object.keys(CATEGORY_LABELS) as PlayerStatsCategory[]).map((key) => (
+                <Tab key={key} value={key} label={CATEGORY_LABELS[key]} sx={{ minHeight: 40 }} />
+              ))}
+            </Tabs>
+            <SeasonSelect
+              years={data.years}
+              selectedYear={data.selectedYear}
+              onChange={selectedYear =>
+                navigate(
+                  selectedYear === data.info.currentYear
+                    ? '/stats/players'
+                    : `/stats/players/${selectedYear}`,
+                )
+              }
+            />
+          </Stack>
+
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{ display: { xs: 'flex', md: 'none' }, alignItems: 'center', mb: 1.25 }}
+          >
+            <FormControl size="small" fullWidth>
               <InputLabel id="player-leader-sort-label">Rank by</InputLabel>
               <Select
                 labelId="player-leader-sort-label"
@@ -152,34 +156,9 @@ const PlayerLeaders = () => {
                   </MenuItem>
                 ))}
               </Select>
-              </FormControl>
-            </Stack>
-          </Stack>
-
-          <Stack
-            direction="row"
-            sx={{
-              alignItems: 'center',
-              mb: 1.25,
-              borderBottom: 1,
-              borderColor: 'divider',
-            }}
-          >
-            <Tabs
-              value={category}
-              onChange={(_, value: PlayerLeaderboardCategory) => handleCategoryChange(value)}
-              aria-label="Player leader category"
-              variant="scrollable"
-              scrollButtons={false}
-              sx={{ minHeight: 40, flex: 1 }}
-            >
-              {(Object.keys(CATEGORY_LABELS) as PlayerLeaderboardCategory[]).map((key) => (
-                <Tab key={key} value={key} label={CATEGORY_LABELS[key]} sx={{ minHeight: 40 }} />
-              ))}
-            </Tabs>
+            </FormControl>
             <Tooltip title={sortDirection === 'desc' ? 'Descending' : 'Ascending'}>
               <IconButton
-                sx={{ display: { xs: 'inline-flex', md: 'none' } }}
                 aria-label={`Sort ${sortDirection === 'desc' ? 'ascending' : 'descending'}`}
                 onClick={() => setSortDirection((current) => (current === 'desc' ? 'asc' : 'desc'))}
               >

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getDb } from './db';
-import { commitOffseasonTransition } from './offseasonRepo';
+import { commitRealignment, commitSummaryAdvancement } from './offseasonRepo';
 import {
   OffseasonConfigurationConflictError,
   OffseasonStageMismatchError,
@@ -14,10 +14,11 @@ import {
   buildTestSeasonTeamSnapshot,
 } from '../test/fixtures';
 import { buildGameDetail, buildPlayerSeasons } from '../domain/league/gameDetails';
+import { EMPTY_PLAYER_STAT_TOTALS } from '../domain/utils/playerStatTotals';
 
 const resetDatabase = async () => {
   const db = await getDb();
-  const stores = ['baseData', 'league', 'players', 'playerOrigins'] as const;
+  const stores = ['baseData', 'league', 'gameDetails', 'players', 'playerOrigins', 'playerSeasons', 'seasonMemories'] as const;
   const tx = db.transaction([...stores], 'readwrite');
   await Promise.all(stores.map(store => tx.objectStore(store).clear()));
   await tx.done;
@@ -28,7 +29,10 @@ const seedLeague = async (league: LeagueState) => {
   await db.put('league', { key: 'current', value: league });
 };
 
-describe('commitOffseasonTransition', () => {
+const history = { years: [2025], conf_index: { 'Test Conference': 1 }, teams: {} };
+const game = { id: 1, year: 2025, teamAId: 1, teamBId: 2 };
+
+describe('offseason commits', () => {
   beforeEach(resetDatabase);
 
   it('allows only one concurrent command to commit', async () => {
@@ -37,13 +41,17 @@ describe('commitOffseasonTransition', () => {
     const firstLeague = buildTestLeague('realignment');
     const secondLeague = buildTestLeague('realignment');
     const results = await Promise.allSettled([
-      commitOffseasonTransition({
-        expectedStage: 'summary',
+      commitSummaryAdvancement({
+        expectedYear: 2025,
         league: firstLeague,
+        history,
+        retainedGameIds: new Set(),
       }),
-      commitOffseasonTransition({
-        expectedStage: 'summary',
+      commitSummaryAdvancement({
+        expectedYear: 2025,
         league: secondLeague,
+        history,
+        retainedGameIds: new Set(),
       }),
     ]);
 
@@ -59,7 +67,7 @@ describe('commitOffseasonTransition', () => {
     expect((persisted?.value as LeagueState).info.stage).toBe('realignment');
   });
 
-  it('rolls back earlier writes when a later store write fails', async () => {
+  it('rolls back history and pruning when the destination league fails validation', async () => {
     const sourceLeague = buildTestLeague('summary');
     await seedLeague(sourceLeague);
     const db = await getDb();
@@ -69,19 +77,22 @@ describe('commitOffseasonTransition', () => {
       teams: {},
     };
     await db.put('baseData', { key: 'history', value: originalHistory });
+    const detail = buildGameDetail(game, [], [], []);
+    await db.put('gameDetails', detail);
 
     const invalidLeague = buildTestLeague('realignment') as LeagueState & {
       invalidValue?: () => void;
     };
     invalidLeague.invalidValue = () => undefined;
     await expect(
-      commitOffseasonTransition({
-        expectedStage: 'summary',
+      commitSummaryAdvancement({
+        expectedYear: 2025,
         league: invalidLeague,
         history: {
           ...originalHistory,
           years: [2025, 2024],
         },
+        retainedGameIds: new Set(),
       }),
     ).rejects.toBeDefined();
 
@@ -89,6 +100,24 @@ describe('commitOffseasonTransition', () => {
     const persistedHistory = await db.get('baseData', 'history');
     expect((persistedLeague?.value as LeagueState).info.stage).toBe('summary');
     expect(persistedHistory?.value).toEqual(originalHistory);
+    expect(await db.get('gameDetails', detail.gameId)).toEqual(detail);
+  });
+
+  it('rejects a summary commit prepared for an earlier year at the same stage', async () => {
+    const source = buildTestLeague('summary');
+    source.info.currentYear = 2026;
+    await seedLeague(source);
+    const db = await getDb();
+
+    await expect(commitSummaryAdvancement({
+      expectedYear: 2025,
+      league: buildTestLeague('realignment'),
+      history,
+      retainedGameIds: new Set(),
+    })).rejects.toThrow('Season 2025 is no longer current');
+
+    expect((await db.get('league', 'current'))?.value).toEqual(source);
+    expect(await db.get('baseData', 'history')).toBeUndefined();
   });
 
   it('rejects a realignment commit prepared from stale settings', async () => {
@@ -104,10 +133,12 @@ describe('commitOffseasonTransition', () => {
     destination.info.currentYear += 1;
 
     await expect(
-      commitOffseasonTransition({
-        expectedStage: 'realignment',
+      commitRealignment({
+        expectedYear: 2025,
         expectedNextSeason: source.nextSeason,
         league: destination,
+        players: [],
+        playerOrigins: [],
       }),
     ).rejects.toBeInstanceOf(OffseasonConfigurationConflictError);
 
@@ -148,8 +179,8 @@ describe('commitOffseasonTransition', () => {
       classAtEntry: 'fr' as const,
     };
 
-    await commitOffseasonTransition({
-      expectedStage: 'realignment',
+    await commitRealignment({
+      expectedYear: 2025,
       expectedNextSeason: source.nextSeason,
       league: destination,
       players: [player],
@@ -185,8 +216,8 @@ describe('commitOffseasonTransition', () => {
     destination.info.stage = 'progression';
     const player = buildTestPlayer({ id: 2, teamId: 2 });
 
-    await expect(commitOffseasonTransition({
-      expectedStage: 'realignment',
+    await expect(commitRealignment({
+      expectedYear: 2025,
       expectedNextSeason: source.nextSeason,
       league: destination,
       players: [player],
@@ -204,7 +235,7 @@ describe('commitOffseasonTransition', () => {
     expect(await db.get('playerOrigins', 2)).toMatchObject({ kind: 'walk_on' });
   });
 
-  it('atomically writes annual aggregates and prunes non-retained detail', async () => {
+  it('prunes detail for the completed year and preserves finalized aggregates', async () => {
     const source = buildTestLeague('summary');
     await seedLeague(source);
     const db = await getDb();
@@ -212,34 +243,22 @@ describe('commitOffseasonTransition', () => {
     const stats = {
       playerId: player.id,
       gameId: 1,
+      ...EMPTY_PLAYER_STAT_TOTALS,
       pass_yards: 100,
       pass_attempts: 10,
       pass_completions: 7,
       pass_touchdowns: 1,
-      pass_interceptions: 0,
       rush_yards: 5,
       rush_attempts: 2,
-      rush_touchdowns: 0,
-      receiving_yards: 0,
-      receiving_catches: 0,
-      receiving_touchdowns: 0,
-      fumbles: 0,
-      tackles: 0,
-      sacks: 0,
-      interceptions: 0,
-      fumbles_forced: 0,
-      fumbles_recovered: 0,
-      field_goals_made: 0,
-      field_goals_attempted: 0,
-      extra_points_made: 0,
-      extra_points_attempted: 0,
     };
     const details = [
-      buildGameDetail(1, 2025, [], [], [stats]),
-      buildGameDetail(2, 2025, [], [], []),
-      buildGameDetail(3, 2025, [], [], []),
+      buildGameDetail(game, [], [], [stats]),
+      buildGameDetail({ ...game, id: 2 }, [], [], []),
+      buildGameDetail({ ...game, id: 3 }, [], [], []),
     ];
     for (const detail of details) await db.put('gameDetails', detail);
+    const priorDetail = buildGameDetail({ ...game, id: 4, year: 2024 }, [], [], []);
+    await db.put('gameDetails', priorDetail);
     const playerSeasons = buildPlayerSeasons(2025, details, [player]);
     const memory = buildTestSeasonMemory({
       year: 2025,
@@ -260,16 +279,14 @@ describe('commitOffseasonTransition', () => {
     await db.put('seasonMemories', memory);
     for (const season of playerSeasons) await db.put('playerSeasons', season);
 
-    await commitOffseasonTransition({
-      expectedStage: 'summary',
+    await commitSummaryAdvancement({
+      expectedYear: 2025,
       league: destination,
-      detailPruning: {
-        year: 2025,
-        retainedGameIds: new Set([1, 3]),
-      },
+      history,
+      retainedGameIds: new Set([1, 3]),
     });
 
-    expect(await db.getAllKeys('gameDetails')).toEqual([1, 3]);
+    expect(await db.getAll('gameDetails')).toEqual([...details, priorDetail]);
     expect(await db.getAll('playerSeasons')).toEqual(playerSeasons);
     expect(await db.get('seasonMemories', 2025)).toEqual(memory);
     expect(

@@ -87,7 +87,6 @@ const Player = () => {
               seasons={seasons}
               gameLogs={gameLogs}
               category={data.stat_category}
-              gameLogScope={data.gameLogScope}
               onTeamClick={handleTeamClick}
             />
           </Stack>

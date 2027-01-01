@@ -5,7 +5,7 @@ import { TeamLogo } from '../../../components/team/TeamLogo';
 import type { Team } from '../../../types/domain';
 import type { GameResultPageData } from '../../../types/pages';
 
-type ResultSummary = NonNullable<GameResultPageData['resultSummary']>;
+type ResultSummary = GameResultPageData['resultSummary'];
 type TeamBoxScore = ResultSummary['boxScore']['teamA'];
 type BoxScoreEntry = TeamBoxScore['passing'][number];
 type BoxScoreTeam = 'away' | 'home';
@@ -13,8 +13,8 @@ type BoxScoreTeam = 'away' | 'home';
 type GamePlayerBoxScoreProps = {
   awayTeam: Team;
   homeTeam: Team;
-  awayBoxScore: TeamBoxScore | null;
-  homeBoxScore: TeamBoxScore | null;
+  awayBoxScore: TeamBoxScore;
+  homeBoxScore: TeamBoxScore;
 };
 
 const SECTIONS = [
@@ -23,6 +23,7 @@ const SECTIONS = [
   { label: 'Receiving', key: 'receiving' },
   { label: 'Defensive', key: 'defense' },
   { label: 'Kicking', key: 'kicking' },
+  { label: 'Punting', key: 'punting' },
 ] as const;
 
 const TAB_SX = {
@@ -39,7 +40,7 @@ const PlayerRow = ({ entry }: { entry: BoxScoreEntry }) => (
   <Box
     sx={{
       display: 'grid',
-      gridTemplateColumns: 'minmax(0, 1fr) auto',
+      gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 62%)',
       alignItems: 'center',
       gap: 1,
       py: 0.6,
@@ -76,7 +77,6 @@ const PlayerRow = ({ entry }: { entry: BoxScoreEntry }) => (
         color: 'text.secondary',
         fontWeight: 600,
         textAlign: 'right',
-        whiteSpace: 'nowrap',
       }}
     >
       {entry.statLine}
@@ -95,111 +95,98 @@ export const GamePlayerBoxScore = ({
 
   return (
     <Box aria-label="Player box score">
-      {!awayBoxScore || !homeBoxScore ? (
-        <Typography
-          variant="body2"
-          sx={{
-            color: 'text.secondary',
-          }}
-        >
-          Player statistics are unavailable for this game.
-        </Typography>
-      ) : (
-        <>
-          <Tabs
-            value={selectedTeam}
-            onChange={(_, value: BoxScoreTeam) => setSelectedTeam(value)}
-            variant="fullWidth"
-            selectionFollowsFocus
-            aria-label="Box score team"
-            sx={{
-              minHeight: 36,
-              p: 0.25,
-              border: '1px solid',
-              borderColor: 'divider',
-              borderRadius: 1,
-              '& .MuiTabs-indicator': { display: 'none' },
-            }}
-          >
-            <Tab
-              value="away"
-              label={
-                <Stack
-                  direction="row"
-                  spacing={0.6}
-                  sx={{
-                    alignItems: 'center',
-                    minWidth: 0,
-                  }}
-                >
-                  <TeamLogo name={awayTeam.name} size={18} />
-                  <Typography variant="body2" noWrap>
-                    {awayTeam.name}
-                  </Typography>
-                </Stack>
-              }
-              sx={TAB_SX}
-            />
-            <Tab
-              value="home"
-              label={
-                <Stack
-                  direction="row"
-                  spacing={0.6}
-                  sx={{
-                    alignItems: 'center',
-                    minWidth: 0,
-                  }}
-                >
-                  <TeamLogo name={homeTeam.name} size={18} />
-                  <Typography variant="body2" noWrap>
-                    {homeTeam.name}
-                  </Typography>
-                </Stack>
-              }
-              sx={TAB_SX}
-            />
-          </Tabs>
+      <Tabs
+        value={selectedTeam}
+        onChange={(_, value: BoxScoreTeam) => setSelectedTeam(value)}
+        variant="fullWidth"
+        selectionFollowsFocus
+        aria-label="Box score team"
+        sx={{
+          minHeight: 36,
+          p: 0.25,
+          border: '1px solid',
+          borderColor: 'divider',
+          borderRadius: 1,
+          '& .MuiTabs-indicator': { display: 'none' },
+        }}
+      >
+        <Tab
+          value="away"
+          label={
+            <Stack
+              direction="row"
+              spacing={0.6}
+              sx={{
+                alignItems: 'center',
+                minWidth: 0,
+              }}
+            >
+              <TeamLogo name={awayTeam.name} size={18} />
+              <Typography variant="body2" noWrap>
+                {awayTeam.name}
+              </Typography>
+            </Stack>
+          }
+          sx={TAB_SX}
+        />
+        <Tab
+          value="home"
+          label={
+            <Stack
+              direction="row"
+              spacing={0.6}
+              sx={{
+                alignItems: 'center',
+                minWidth: 0,
+              }}
+            >
+              <TeamLogo name={homeTeam.name} size={18} />
+              <Typography variant="body2" noWrap>
+                {homeTeam.name}
+              </Typography>
+            </Stack>
+          }
+          sx={TAB_SX}
+        />
+      </Tabs>
 
-          <Box sx={{ mt: 0.75 }}>
-            {SECTIONS.map((section, sectionIndex) => {
-              const entries = selectedBoxScore?.[section.key] ?? [];
-              return (
-                <Box key={section.key} sx={{ pt: sectionIndex === 0 ? 0 : 0.75 }}>
-                  <Typography
-                    variant="overline"
-                    sx={{
-                      color: 'text.secondary',
-                      display: 'block',
-                      lineHeight: 1.8,
-                    }}
-                  >
-                    {section.label}
-                  </Typography>
-                  {entries.length === 0 ? (
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        color: 'text.secondary',
-                        py: 0.5,
-                      }}
-                    >
-                      No {section.label.toLowerCase()} entries.
-                    </Typography>
-                  ) : (
-                    <Stack divider={<Divider flexItem />}>
-                      {entries.map((entry) => (
-                        <PlayerRow key={entry.playerId} entry={entry} />
-                      ))}
-                    </Stack>
-                  )}
-                  {sectionIndex < SECTIONS.length - 1 && <Divider sx={{ mt: 0.75 }} />}
-                </Box>
-              );
-            })}
-          </Box>
-        </>
-      )}
+      <Box sx={{ mt: 0.75 }}>
+        {SECTIONS.map((section, sectionIndex) => {
+          const entries = selectedBoxScore[section.key];
+          return (
+            <Box key={section.key} sx={{ pt: sectionIndex === 0 ? 0 : 0.75 }}>
+              <Typography
+                variant="overline"
+                sx={{
+                  color: 'text.secondary',
+                  display: 'block',
+                  lineHeight: 1.8,
+                }}
+              >
+                {section.label}
+              </Typography>
+              {entries.length === 0 ? (
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                    py: 0.5,
+                  }}
+                >
+                  No {section.label.toLowerCase()} entries.
+                </Typography>
+              ) : (
+                <Stack divider={<Divider flexItem />}>
+                  {entries.map((entry) => (
+                    <PlayerRow key={entry.playerId} entry={entry} />
+                  ))}
+                </Stack>
+              )}
+              {sectionIndex < SECTIONS.length - 1 && <Divider sx={{ mt: 0.75 }} />}
+            </Box>
+          );
+        })}
+      </Box>
     </Box>
   );
 };

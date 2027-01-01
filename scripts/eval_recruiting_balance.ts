@@ -248,6 +248,7 @@ const buildLeague = (
     nextSeason: DEFAULT_NEXT_SEASON_CONFIGURATION,
     playoff: { seeds: [] },
     resumeSnapshot: null,
+    rosterProgression: null,
     idCounters: {
       game: 1,
       player: 1,

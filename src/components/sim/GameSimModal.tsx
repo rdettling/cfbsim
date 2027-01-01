@@ -136,6 +136,7 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
         drives={state.drives}
         variant="modal"
         matchup={matchup}
+        kickoffPending={state.kickoffPending}
         embedded
       />
     ) : (
@@ -154,6 +155,7 @@ const GameSimModal = ({ open, gameId, onClose }: GameSimModalProps) => {
       isOffenseLeftToRight={state.isTeamAOnOffense === state.openingIsTeamA}
       down={state.situation.down}
       yardsToGo={state.situation.yardsLeft}
+      kickoffPending={state.kickoffPending}
       previousPlayYards={state.situation.previousPlayYards}
     />
   ) : null;

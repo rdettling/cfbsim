@@ -26,8 +26,8 @@ import type { TeamStatsPageData } from '../types/pages';
 import type {
   SortDirection,
   TeamAggregateMode,
-  TeamPlayerStatKey,
-  TeamPlayerStatsCategory,
+  PlayerStatsKey,
+  PlayerStatsCategory,
 } from '../types/stats';
 import {
   DEFAULT_TEAM_PLAYER_SORT,
@@ -47,7 +47,7 @@ const TeamStats = () => {
   const navigate = useNavigate();
   const [section, setSection] = useState<StatisticsSection>('team');
   const [teamMode, setTeamMode] = useState<TeamAggregateMode>('offense');
-  const [playerCategory, setPlayerCategory] = useState<TeamPlayerStatsCategory>('passing');
+  const [playerCategory, setPlayerCategory] = useState<PlayerStatsCategory>('passing');
   const [sortKey, setSortKey] = useState(DEFAULT_TEAM_PLAYER_SORT.passing);
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const { data, loading, error } = useDomainData<TeamStatsPageData>({
@@ -80,13 +80,13 @@ const TeamStats = () => {
       });
   }, [data, playerCategory, sortDirection, sortKey]);
 
-  const handlePlayerCategoryChange = (category: TeamPlayerStatsCategory) => {
+  const handlePlayerCategoryChange = (category: PlayerStatsCategory) => {
     setPlayerCategory(category);
     setSortKey(DEFAULT_TEAM_PLAYER_SORT[category]);
     setSortDirection('desc');
   };
 
-  const handleSort = (key: TeamPlayerStatKey) => {
+  const handleSort = (key: PlayerStatsKey) => {
     if (key === sortKey) {
       setSortDirection(current => current === 'desc' ? 'asc' : 'desc');
     } else {
@@ -213,13 +213,14 @@ const TeamStats = () => {
             >
               <Tabs
                 value={playerCategory}
-                onChange={(_, value: TeamPlayerStatsCategory) => handlePlayerCategoryChange(value)}
+                onChange={(_, value: PlayerStatsCategory) => handlePlayerCategoryChange(value)}
                 aria-label="Player statistics category"
                 variant="scrollable"
-                scrollButtons={false}
+                scrollButtons="auto"
+                allowScrollButtonsMobile
                 sx={{ minHeight: 40, flex: 1 }}
               >
-                {(Object.keys(TEAM_PLAYER_CATEGORY_LABELS) as TeamPlayerStatsCategory[]).map(category => (
+                {(Object.keys(TEAM_PLAYER_CATEGORY_LABELS) as PlayerStatsCategory[]).map(category => (
                   <Tab
                     key={category}
                     value={category}

@@ -59,10 +59,10 @@ const RecruitingSummary = () => {
       navbarData={data ?? undefined}
     >
       {data &&
-        (data.info.stage !== 'recruiting_summary' ? (
+        (data.access !== 'current' && data.access !== 'review' ? (
           <StageUnavailableState
             title="Signing Day unavailable"
-            description="Final recruiting results are available during the Signing Day stage."
+            description="Final recruiting results are available after Signing Day through Roster Cuts."
             currentStage={data.info.stage}
           />
         ) : (

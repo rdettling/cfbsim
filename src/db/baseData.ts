@@ -127,12 +127,6 @@ export const getHistoricalGamesForTeam = async (
     ),
   );
 };
-export const setHistoryData = async (value: HistoryData) => {
-  const db = await getDb();
-  const validated = validateHistoryData(value, 'saved history');
-  await db.put('baseData', { key: 'history', value: validated });
-  return validated;
-};
 export const getPrestigeConfig = () =>
   getValidatedBaseData<PrestigeConfig>(
     'prestige_config',

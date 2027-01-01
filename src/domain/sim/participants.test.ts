@@ -65,7 +65,8 @@ const buildPlay = (
   down: playType === 'punt' || playType === 'field goal' ? 4 : 1,
   yardsLeft: 10,
   playType,
-  yardsGained: result === 'touchdown' ? 60 : 5,
+  yardsGained: playType === 'punt' ? 0 : result === 'touchdown' ? 60 : 5,
+  puntYards: playType === 'punt' ? 60 : null,
   return: null,
   result,
   text: '',
@@ -102,7 +103,7 @@ describe('participant-linked play resolution', () => {
 
     play.participants = selectPlayParticipants(play, starters, offense, defense);
     if (playType === 'punt') {
-      formatPuntText(play, starters, { nextFieldPosition: 20, touchback: true, return: null, grossYards: 40 });
+      formatPuntText(play, starters, { nextFieldPosition: 20, touchback: true, return: null, grossYards: 60 });
     } else if (result === 'interception') {
       formatInterceptionText(play, starters, {
         outcome: 'interception', yards: 0, turnoverSpot: 50, return: { startFP: 46, yards: 4 }, touchback: false,

@@ -3,6 +3,7 @@ import type {
   DriveResult,
   GameDetailRecord,
   GameLogRecord,
+  GameRecord,
   PlayResult,
   PlayRecord,
   PlayerRecord,
@@ -11,7 +12,9 @@ import type {
 import type { SeasonMemory } from '../../types/memory';
 import { getPlayStartClock } from '../sim/clock';
 import { isDefensiveReturnTry } from '../sim/returns';
+import { EMPTY_PLAYER_STAT_TOTALS, PLAYER_STAT_KEYS } from '../utils/playerStatTotals';
 import { getRetainedArchiveGameIds } from './postseasonArchive';
+import { buildGameTeamStats } from './utils/gameTeamStats';
 
 const requireDriveResult = (result: DriveRecord['result']): DriveResult => {
   if (result === '') throw new Error('Completed game detail has an unfinished drive.');
@@ -24,8 +27,7 @@ const requirePlayResult = (result: PlayRecord['result']): PlayResult => {
 };
 
 export const buildGameDetail = (
-  gameId: number,
-  year: number,
+  game: Pick<GameRecord, 'id' | 'year' | 'teamAId' | 'teamBId'>,
   drives: DriveRecord[],
   plays: PlayRecord[],
   logs: GameLogRecord[],
@@ -37,8 +39,12 @@ export const buildGameDetail = (
     playsByDrive.set(play.driveId, list);
   }
   return {
-    gameId,
-    year,
+    gameId: game.id,
+    year: game.year,
+    teamStats: {
+      teamA: buildGameTeamStats(game.teamAId, plays),
+      teamB: buildGameTeamStats(game.teamBId, plays),
+    },
     drives: [...drives]
       .sort((a, b) => a.driveNum - b.driveNum)
       .map(({ id, gameId: _gameId, result, ...drive }) => ({
@@ -113,29 +119,17 @@ export const getLargestWinnerDeficit = (detail: GameDetailRecord, winnerIsTeamA:
   };
 };
 
-const STAT_KEYS = [
-  'pass_yards',
-  'pass_attempts',
-  'pass_completions',
-  'pass_touchdowns',
-  'pass_interceptions',
-  'rush_yards',
-  'rush_attempts',
-  'rush_touchdowns',
-  'receiving_yards',
-  'receiving_catches',
-  'receiving_touchdowns',
-  'fumbles',
-  'tackles',
-  'sacks',
-  'interceptions',
-  'fumbles_forced',
-  'fumbles_recovered',
-  'field_goals_made',
-  'field_goals_attempted',
-  'extra_points_made',
-  'extra_points_attempted',
-] as const;
+export const createPlayerSeasonStats = (player: PlayerRecord, year: number): PlayerSeasonStats => ({
+  year,
+  playerId: player.id,
+  teamId: player.teamId,
+  position: player.pos,
+  classYear: player.year,
+  rating: player.rating,
+  starter: player.starter,
+  games: 0,
+  ...EMPTY_PLAYER_STAT_TOTALS,
+});
 
 export const buildPlayerSeasons = (
   year: number,
@@ -150,27 +144,15 @@ export const buildPlayerSeasons = (
       if (!player) throw new Error(`Game detail references missing player ${log.playerId}.`);
       let season = totals.get(player.id);
       if (!season) {
-        season = {
-          year,
-          playerId: player.id,
-          teamId: player.teamId,
-          position: player.pos,
-          classYear: player.year,
-          rating: player.rating,
-          starter: player.starter,
-          games: 0,
-          ...Object.fromEntries(STAT_KEYS.map(key => [key, 0])),
-        } as PlayerSeasonStats;
+        season = createPlayerSeasonStats(player, year);
         totals.set(player.id, season);
       }
       season.games += 1;
-      for (const key of STAT_KEYS) season[key] += log[key];
+      for (const key of PLAYER_STAT_KEYS) season[key] += log[key];
     }
   }
   return [...totals.values()].sort((a, b) => a.playerId - b.playerId);
 };
-
-export const PLAYER_SEASON_STAT_KEYS = STAT_KEYS;
 
 export const selectRetainedGameIds = (
   userTeamId: number,

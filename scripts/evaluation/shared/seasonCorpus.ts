@@ -188,6 +188,7 @@ const buildLeague = (
     },
     playoff: { seeds: [] },
     resumeSnapshot: null,
+    rosterProgression: null,
     idCounters: { game: 1, player: 1 },
   };
   initializeRivalryHostSeeds(league, data.rivalries, () => random.next());
@@ -339,7 +340,7 @@ const completeGame = ({
   record.overtime = simulated.overtime;
   record.quarter = simulated.quarter;
   record.clockSecondsLeft = simulated.clockSecondsLeft;
-  const detail = buildGameDetail(record.id, record.year, driveRecords, plays, logs);
+  const detail = buildGameDetail(record, driveRecords, plays, logs);
   allDetails.push(detail);
   updateTeamRecords([simulated], league.teams, odds);
   observer.onGameComplete?.({

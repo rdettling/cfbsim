@@ -359,10 +359,10 @@ describe('interactive game simulation session', () => {
     expect(batched.drives).toHaveLength(1);
     expect(batched.probability).toHaveLength(batched.plays.length + 1);
     expect(batched.probability[0].probabilityA).toBe(0.5);
-    expect(batched.probability.map(point => point.playText)).toEqual([
+    expect(batched.probability.map(point => point.play?.text ?? null)).toEqual([
       null, ...batched.plays.map(play => play.text),
     ]);
-    expect(batched.probability.map(point => point.playHeader)).toEqual([
+    expect(batched.probability.map(point => point.play?.header ?? null)).toEqual([
       null, ...batched.plays.map(play => play.header),
     ]);
     expect(batched.plays.map(play => play.id)).toEqual(
@@ -458,13 +458,16 @@ describe('interactive game simulation session', () => {
     });
     expect(session.simulation.possession.game.winner?.id).toBe(1);
     const timeline = probabilityTimeline(session);
-    expect(timeline[timeline.length - 1]).toEqual({
+    expect(timeline[timeline.length - 1]).toMatchObject({
       clock: { period: 'regulation', quarter: 4, secondsLeft: 0 },
       probabilityA: 1,
       scoreA: 7,
       scoreB: 0,
-      playHeader: result.plays[0].header,
-      playText: result.plays[0].text,
+      play: {
+        header: result.plays[0].header,
+        text: result.plays[0].text,
+        timing: result.plays[0].timing,
+      },
     });
     expect(session.driveRecords).toHaveLength(1);
     expect(session.playRecords).toHaveLength(2);

@@ -226,8 +226,8 @@ Keep the historical targets fixed during gameplay tuning.
 The [committed tuning](../../src/domain/sim/tuning.json) is the accepted
 runtime baseline. The [simulation evaluator](../../scripts/evaluation/sim/evaluation.ts)
 owns its replay checksum. It hashes complete drive artifacts, so changes to
-the persisted record shape can change the checksum even when gameplay stays
-the same.
+the persisted record shape can change the checksum. Verify that gameplay
+metrics match before updating the replay checksum for a shape change.
 
 Use audit output for current results. Change the baseline for a concrete
 gameplay problem or a deliberate benchmark refresh and verify the rating

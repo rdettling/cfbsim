@@ -19,9 +19,12 @@ import type { DepartingPlayerPreview } from '../../types/roster';
 interface DepartingPlayersPanelProps {
   players: DepartingPlayerPreview[];
   filtered: boolean;
+  reviewing: boolean;
 }
 
-const PlayerLink = ({ player }: { player: DepartingPlayerPreview }) => (
+const PlayerName = ({ player, reviewing }: { player: DepartingPlayerPreview; reviewing: boolean }) => reviewing ? (
+  <Box component="span" sx={{ fontWeight: 600 }}>{player.first} {player.last}</Box>
+) : (
   <Link
     component={RouterLink}
     to={`/players/${player.id}`}
@@ -32,7 +35,7 @@ const PlayerLink = ({ player }: { player: DepartingPlayerPreview }) => (
   </Link>
 );
 
-export const DepartingPlayersPanel = ({ players, filtered }: DepartingPlayersPanelProps) => (
+export const DepartingPlayersPanel = ({ players, filtered, reviewing }: DepartingPlayersPanelProps) => (
   <Paper
     component="section"
     aria-labelledby="departing-players-title"
@@ -67,7 +70,7 @@ export const DepartingPlayersPanel = ({ players, filtered }: DepartingPlayersPan
             color: 'text.secondary',
           }}
         >
-          Players projected to graduate
+          {reviewing ? 'Players who graduated' : 'Players projected to graduate'}
         </Typography>
       </Box>
       <Chip label={players.length} size="small" variant="outlined" />
@@ -85,7 +88,7 @@ export const DepartingPlayersPanel = ({ players, filtered }: DepartingPlayersPan
           }}
         >
           {filtered
-            ? 'Choose another position to view projected departures.'
+            ? 'Choose another position to view departing seniors.'
             : 'This roster has no active seniors.'}
         </Typography>
       </Box>
@@ -99,7 +102,7 @@ export const DepartingPlayersPanel = ({ players, filtered }: DepartingPlayersPan
             overflow: 'auto',
           }}
         >
-          <Table stickyHeader size="small" aria-label="Departing senior projections">
+          <Table stickyHeader size="small" aria-label="Departing seniors">
             <TableHead>
               <TableRow>
                 <TableCell>Player</TableCell>
@@ -112,7 +115,7 @@ export const DepartingPlayersPanel = ({ players, filtered }: DepartingPlayersPan
               {players.map((player) => (
                 <TableRow key={player.id} hover>
                   <TableCell>
-                    <PlayerLink player={player} />
+                    <PlayerName player={player} reviewing={reviewing} />
                   </TableCell>
                   <TableCell>{player.position.toUpperCase()}</TableCell>
                   <TableCell align="right" sx={{ fontWeight: 600 }}>
@@ -151,7 +154,7 @@ export const DepartingPlayersPanel = ({ players, filtered }: DepartingPlayersPan
               }}
             >
               <Box sx={{ flex: 1, minWidth: 0 }}>
-                <PlayerLink player={player} />
+                <PlayerName player={player} reviewing={reviewing} />
                 <Typography
                   variant="caption"
                   sx={{

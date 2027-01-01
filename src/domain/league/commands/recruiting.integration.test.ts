@@ -233,6 +233,7 @@ describe('persistent recruiting commands', () => {
       const record = await db.get('league', 'current');
       const league = record!.value as ReturnType<typeof buildTestLeague>;
       league.info.stage = stage as 'progression';
+      league.rosterProgression = null;
       await db.put('league', { key: 'current', value: league });
     }
     const before = await snapshot();

@@ -1,7 +1,6 @@
 import type { IDBPTransaction } from 'idb';
-import { getDb, type CfbSimDB } from '../../../db/db';
+import { abortTransaction, getDb, type CfbSimDB } from '../../../db/db';
 import {
-  abortTransaction,
   RECRUITING_KEY,
   toRecruitingRecord,
 } from '../../../db/recruitingRepo';
@@ -25,7 +24,7 @@ import {
   type UpdateRecruitingBoardInput,
 } from '../../../types/recruiting';
 import { validateNamesData, validateStatesData } from '../../baseDataValidation';
-import { applyProgression, projectPlayerProgression } from '../../roster';
+import { applyProgression, buildRosterProgressionReport, projectPlayerProgression } from '../../roster';
 import { buildRecruitingContext } from '../../recruiting/context';
 import { prepareRecruitingRound, type RecruitingRoundSubmission } from '../../recruiting/aiRound';
 import { buildCommittedFreshmen } from '../../recruiting/freshmen';
@@ -211,6 +210,7 @@ export const initializeRecruiting = async ({
     const players = await tx.objectStore('players').getAll();
     assertCurrentRosterState(league, players);
     const completedYear = league.info.currentYear - 1;
+    league.rosterProgression = buildRosterProgressionReport(players, userTeamId(league), league.info.currentYear);
     const departing = players.filter(player =>
       projectPlayerProgression(player, completedYear).status === 'departing',
     );

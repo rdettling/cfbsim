@@ -2,8 +2,7 @@ import {
   getHistoryData,
   getPrestigeConfig,
 } from '../../../db/baseData';
-import { commitOffseasonTransition } from '../../../db/offseasonRepo';
-import type { HistoryData } from '../../../types/baseData';
+import { commitRealignment, commitSummaryAdvancement } from '../../../db/offseasonRepo';
 import {
   OffseasonStageMismatchError,
   type OffseasonAdvanceStage,
@@ -41,8 +40,8 @@ export const advanceOffseasonStage = async (
     throw new OffseasonStageMismatchError(expectedStage, league.info.stage);
   }
   const destination = getStageDefinition(getStageDefinition(expectedStage).next);
+  const expectedYear = league.info.currentYear;
 
-  let history: HistoryData | undefined;
   switch (expectedStage) {
     case 'summary': {
       const [
@@ -53,12 +52,12 @@ export const advanceOffseasonStage = async (
       ] = await Promise.all([
         getHistoryData(),
         getPrestigeConfig(),
-        getGamesByYear(league.info.currentYear),
-        getSeasonMemory(league.info.currentYear),
+        getGamesByYear(expectedYear),
+        getSeasonMemory(expectedYear),
       ]);
       if (!memory) {
         throw new SeasonMemoryDataIntegrityError(
-          `Season ${league.info.currentYear} is missing its finalized memory.`,
+          `Season ${expectedYear} is missing its finalized memory.`,
         );
       }
       const prestigeChanges = calculatePrestigeChanges(
@@ -66,7 +65,7 @@ export const advanceOffseasonStage = async (
         historyData,
         prestigeConfig,
       );
-      history = updateHistoryForSeason(league, historyData);
+      const history = updateHistoryForSeason(league, historyData);
       const userTeam = league.teams.find(team => team.name === league.info.team);
       if (!userTeam) throw new Error('The user program is missing.');
       const retainedGameIds = selectRetainedGameIds(
@@ -77,14 +76,11 @@ export const advanceOffseasonStage = async (
       applyPrestigeChanges(league, prestigeChanges);
       league.lineupOrder = {};
       league.info.stage = destination.id;
-      await commitOffseasonTransition({
-        expectedStage,
+      await commitSummaryAdvancement({
+        expectedYear,
         league,
         history,
-        detailPruning: {
-          year: memory.year,
-          retainedGameIds,
-        },
+        retainedGameIds,
       });
       return {
         previousStage: expectedStage,
@@ -95,7 +91,7 @@ export const advanceOffseasonStage = async (
     case 'realignment': {
       const expectedNextSeason = structuredClone(league.nextSeason);
       const historicalData = await resolveHistoricalData(
-        league.info.currentYear + 1,
+        expectedYear + 1,
         league.info.startYear,
       );
       const addedTeams = await applyRealignmentAndPlayoff(
@@ -104,13 +100,11 @@ export const advanceOffseasonStage = async (
       );
       const players = addedTeams.length
         ? await prepareProgramEntryRosters(league, addedTeams)
-        : undefined;
-      const playerOrigins = players
-        ? buildProgramEntryOrigins(players, league.info.currentYear)
-        : undefined;
+        : [];
+      const playerOrigins = buildProgramEntryOrigins(players, league.info.currentYear);
       league.info.stage = destination.id;
-      await commitOffseasonTransition({
-        expectedStage,
+      await commitRealignment({
+        expectedYear,
         expectedNextSeason,
         league,
         players,
@@ -125,7 +119,7 @@ export const advanceOffseasonStage = async (
     case 'progression': {
       const result = await initializeRecruiting({
         expectedStage,
-        expectedYear: league.info.currentYear,
+        expectedYear,
       });
       return {
         previousStage: expectedStage,
@@ -136,21 +130,8 @@ export const advanceOffseasonStage = async (
     case 'recruiting_summary': {
       return initializeRosterFinalization({
         expectedStage,
-        expectedYear: league.info.currentYear,
+        expectedYear,
       });
     }
   }
-
-  league.info.stage = destination.id;
-  await commitOffseasonTransition({
-    expectedStage,
-    league,
-    history,
-  });
-
-  return {
-    previousStage: expectedStage,
-    currentStage: destination.id,
-    route: destination.path,
-  };
 };

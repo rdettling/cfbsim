@@ -7,7 +7,7 @@ import {
 import { DataTable } from '../../components/ui/DataTable';
 import { formatPlayerClass } from '../../domain/utils/playerClassLabel';
 import type { PlayerCareerSeason, PlayerStatCategory } from '../../types/player';
-import { formatPlayerStat, getCareerColumns } from './config';
+import { formatPlayerStat, PLAYER_STAT_COLUMNS } from './config';
 
 type PlayerCareerDesktopTableProps = {
   seasons: Array<{ year: number; season: PlayerCareerSeason }>;
@@ -45,7 +45,7 @@ export const PlayerCareerDesktopTable = ({
   seasons,
   category,
 }: PlayerCareerDesktopTableProps) => {
-  const columns = getCareerColumns(category);
+  const columns = PLAYER_STAT_COLUMNS[category];
 
   return (
     <DataTable embedded ariaLabel="Career statistics" minWidth={760 + columns.length * 36}>

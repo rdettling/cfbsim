@@ -94,10 +94,10 @@ Season Summary is read-only. Its team projection derives:
 
 These projection fields are not part of persisted `Team`. When the user leaves
 Summary, the command recalculates the same targets from authoritative league,
-history, and configuration records. In one transaction it archives the
-completed season using the old prestige, applies each full target for the next
-season, updates history, and advances the lifecycle. A stale or repeated
-transition fails before any participating record is partially written.
+history, and configuration records. In one transaction it appends team history
+with the completed season's prestige, applies each full target for the next
+season, and advances the lifecycle. A stale or repeated transition leaves all
+participating records intact.
 
 The newly assigned prestige therefore affects the following offseason and
 recruiting cycle, while the completed season permanently retains the prestige

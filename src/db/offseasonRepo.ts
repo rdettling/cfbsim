@@ -2,12 +2,12 @@ import type { HistoryData } from '../types/baseData';
 import {
   OffseasonConfigurationConflictError,
   OffseasonStageMismatchError,
-  type OffseasonAdvanceStage,
   type LeagueState,
 } from '../types/league';
 import type { NextSeasonConfiguration } from '../types/domain';
 import type { PlayerOrigin, PlayerRecord } from '../types/db';
-import { getDb } from './db';
+import { validateHistoryData } from '../domain/baseDataValidation';
+import { abortTransaction, getDb } from './db';
 import {
   assertCurrentLeagueState,
   assertCurrentRosterState,
@@ -16,20 +16,23 @@ import { isPlayerOrigin } from './playerOriginRepo';
 
 const LEAGUE_KEY = 'current';
 
-type GenericOffseasonTransitionStage = Extract<
-  OffseasonAdvanceStage,
-  'summary' | 'realignment'
->;
-
-export interface OffseasonTransitionCommit {
-  expectedStage: GenericOffseasonTransitionStage;
-  expectedNextSeason?: NextSeasonConfiguration;
-  league: LeagueState;
-  history?: HistoryData;
-  detailPruning?: { year: number; retainedGameIds: Set<number> };
-  players?: PlayerRecord[];
-  playerOrigins?: PlayerOrigin[];
-}
+const requireOffseasonSource = (
+  league: unknown,
+  expectedStage: 'summary' | 'realignment',
+  expectedYear: number,
+) => {
+  if (league === undefined) {
+    throw new Error('No league found. Start a new game from the Home page.');
+  }
+  assertCurrentLeagueState(league);
+  if (league.info.stage !== expectedStage) {
+    throw new OffseasonStageMismatchError(expectedStage, league.info.stage);
+  }
+  if (league.info.currentYear !== expectedYear) {
+    throw new Error(`Season ${expectedYear} is no longer current. Refresh and try again.`);
+  }
+  return league;
+};
 
 const assertProgramEntryRecords = (
   league: LeagueState,
@@ -63,99 +66,91 @@ const assertProgramEntryRecords = (
   }
 };
 
-export const commitOffseasonTransition = async ({
-  expectedStage,
-  expectedNextSeason,
+export const commitSummaryAdvancement = async ({
+  expectedYear,
   league,
   history,
-  detailPruning,
-  players,
-  playerOrigins,
-}: OffseasonTransitionCommit) => {
-  if ((players === undefined) !== (playerOrigins === undefined)) {
-    throw new Error('Program-entry players and origins must be committed together.');
+  retainedGameIds,
+}: {
+  expectedYear: number;
+  league: LeagueState;
+  history: HistoryData;
+  retainedGameIds: ReadonlySet<number>;
+}) => {
+  if (league.info.stage !== 'realignment' || league.info.currentYear !== expectedYear) {
+    throw new Error('Summary advancement must enter realignment for the same season.');
   }
-  const db = await getDb();
-  const tx = db.transaction(
-    [
-      'baseData',
-      'league',
-      'gameDetails',
-      'players',
-      'playerOrigins',
-    ],
-    'readwrite',
-  );
+  validateHistoryData(history, 'saved history');
 
+  const db = await getDb();
+  const tx = db.transaction(['baseData', 'gameDetails', 'league'], 'readwrite');
   try {
     const persisted = await tx.objectStore('league').get(LEAGUE_KEY);
-    if (!persisted) {
-      throw new Error('No league found. Start a new game from the Home page.');
-    }
-    assertCurrentLeagueState(persisted.value);
-    const persistedLeague = persisted.value;
+    requireOffseasonSource(persisted?.value, 'summary', expectedYear);
+    await tx.objectStore('baseData').put({ key: 'history', value: history });
 
-    if (persistedLeague.info.stage !== expectedStage) {
-      throw new OffseasonStageMismatchError(
-        expectedStage,
-        persistedLeague.info.stage,
-      );
+    const detailStore = tx.objectStore('gameDetails');
+    let cursor = await detailStore.index('year').openCursor(expectedYear);
+    while (cursor) {
+      if (!retainedGameIds.has(cursor.value.gameId)) {
+        await cursor.update({ ...cursor.value, drives: [] });
+      }
+      cursor = await cursor.continue();
     }
+
+    assertCurrentLeagueState(league);
+    await tx.objectStore('league').put({ key: LEAGUE_KEY, value: league });
+    await tx.done;
+  } catch (error) {
+    await abortTransaction(tx);
+    throw error;
+  }
+};
+
+export const commitRealignment = async ({
+  expectedYear,
+  expectedNextSeason,
+  league,
+  players,
+  playerOrigins,
+}: {
+  expectedYear: number;
+  expectedNextSeason: NextSeasonConfiguration;
+  league: LeagueState;
+  players: PlayerRecord[];
+  playerOrigins: PlayerOrigin[];
+}) => {
+  if (league.info.stage !== 'progression' || league.info.currentYear !== expectedYear + 1) {
+    throw new Error('Realignment must enter roster progression for the next season.');
+  }
+  assertProgramEntryRecords(league, players, playerOrigins);
+
+  const db = await getDb();
+  const tx = db.transaction(['league', 'players', 'playerOrigins'], 'readwrite');
+  try {
+    const persisted = await tx.objectStore('league').get(LEAGUE_KEY);
+    const persistedLeague = requireOffseasonSource(persisted?.value, 'realignment', expectedYear);
 
     if (
-      expectedNextSeason &&
       JSON.stringify(persistedLeague.nextSeason) !==
         JSON.stringify(expectedNextSeason)
     ) {
       throw new OffseasonConfigurationConflictError();
     }
 
-    if (players && playerOrigins) {
-      assertProgramEntryRecords(league, players, playerOrigins);
-      const persistedPlayers = await tx.objectStore('players').getAll();
-      assertCurrentRosterState(persistedLeague, persistedPlayers);
-      assertCurrentRosterState(league, [...persistedPlayers, ...players]);
-
-      const playerStore = tx.objectStore('players');
-      for (const player of players) await playerStore.add(player);
-      const originStore = tx.objectStore('playerOrigins');
-      for (const origin of playerOrigins) await originStore.add(origin);
-    }
-
-    if (history) {
-      await tx.objectStore('baseData').put({
-        key: 'history',
-        value: history,
-      });
-    }
-
-    if (detailPruning) {
-      const detailStore = tx.objectStore('gameDetails');
-      const keys = await detailStore.index('year').getAllKeys(detailPruning.year);
-      for (const key of keys) {
-        if (!detailPruning.retainedGameIds.has(Number(key))) {
-          await detailStore.delete(key);
-        }
-      }
-    }
+    const playerStore = tx.objectStore('players');
+    const persistedPlayers = await playerStore.getAll();
+    assertCurrentRosterState(persistedLeague, persistedPlayers);
+    assertCurrentRosterState(league, [...persistedPlayers, ...players]);
+    for (const player of players) await playerStore.add(player);
+    const originStore = tx.objectStore('playerOrigins');
+    for (const origin of playerOrigins) await originStore.add(origin);
 
     assertCurrentLeagueState(league);
-    await tx.objectStore('league').put({
-      key: LEAGUE_KEY,
-      value: league,
-    });
+    await tx.objectStore('league').put({ key: LEAGUE_KEY, value: league });
     await tx.done;
   } catch (error) {
-    try {
-      tx.abort();
-    } catch {
-      // The transaction may already have aborted because of a failed request.
-    }
-    try {
-      await tx.done;
-    } catch {
-      // The explicit abort is expected.
-    }
+    await abortTransaction(tx);
     throw error;
   }
 };

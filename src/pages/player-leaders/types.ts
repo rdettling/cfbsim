@@ -1,6 +1,6 @@
 import type {
-  PlayerLeaderboardStatKey,
-  PlayerLeaderboardStatValues,
+  PlayerStatsKey,
+  PlayerStatsValues,
   SortDirection,
 } from '../../types/stats';
 import type { PlayerLeaderboardColumn } from './config';
@@ -12,15 +12,15 @@ export type PlayerLeaderboardDisplayRow = {
   pos: string;
   team: string;
   gamesPlayed: number;
-  stats: PlayerLeaderboardStatValues;
+  stats: PlayerStatsValues;
   rank: number;
 };
 
 export type PlayerLeadersViewProps = {
   rows: PlayerLeaderboardDisplayRow[];
   columns: PlayerLeaderboardColumn[];
-  sortKey: PlayerLeaderboardStatKey;
+  sortKey: PlayerStatsKey;
   sortDirection: SortDirection;
-  onSort: (key: PlayerLeaderboardStatKey) => void;
+  onSort: (key: PlayerStatsKey) => void;
   onTeamClick: (teamName: string) => void;
 };

@@ -1,15 +1,15 @@
 import { isRushingFumble } from '../../../src/domain/sim/fumbles';
 import type { GameLogRecord, PlayParticipants, PlayRecord } from '../../../src/types/db';
 import type { SimGame, StartersCache } from '../../../src/types/sim';
-import { PLAYER_SEASON_STAT_KEYS } from '../../../src/domain/league/gameDetails';
+import { EMPTY_PLAYER_STAT_TOTALS, PLAYER_STAT_KEYS } from '../../../src/domain/utils/playerStatTotals';
 import { PARTICIPANT_ROLES, requiredParticipantRoles } from '../../../src/domain/sim/participantRules';
 import { validatePlayParticipants } from '../../../src/domain/sim/participantValidation';
 
 const zeroStats = (playerId: number, gameId: number): GameLogRecord => ({
   playerId,
   gameId,
-  ...Object.fromEntries(PLAYER_SEASON_STAT_KEYS.map(key => [key, 0])),
-}) as GameLogRecord;
+  ...EMPTY_PLAYER_STAT_TOTALS,
+});
 
 const incrementExpectedStats = (
   play: PlayRecord,
@@ -55,13 +55,20 @@ const incrementExpectedStats = (
 
   if (play.playType === 'pass') {
     const passer = log('passerId');
+    if (play.result === 'sack') {
+      passer.sacks_taken += 1;
+      passer.sack_yards_lost -= play.yardsGained;
+      log('sackerId').sacks += 1;
+      return;
+    }
     passer.pass_attempts += 1;
-    if (play.result === 'sack') log('sackerId').sacks += 1;
-    else if (play.result === 'interception') {
+    if (play.call.kind === 'clock_management') return;
+    const target = log('targetId');
+    target.receiving_targets += 1;
+    if (play.result === 'interception') {
       passer.pass_interceptions += 1;
       log('interceptorId').interceptions += 1;
     } else if (play.result === 'pass' || play.result === 'touchdown') {
-      const target = log('targetId');
       passer.pass_completions += 1;
       passer.pass_yards += play.yardsGained;
       target.receiving_catches += 1;
@@ -80,6 +87,14 @@ const incrementExpectedStats = (
     const kicker = log('kickerId');
     kicker.field_goals_attempted += 1;
     if (play.result === 'made field goal') kicker.field_goals_made += 1;
+  }
+
+  if (play.playType === 'punt') {
+    if (play.puntYards === null) throw new Error(`Punt ${play.id} is missing its distance.`);
+    const punter = log('punterId');
+    punter.punts += 1;
+    punter.punt_yards += play.puntYards;
+    if (play.startingFP + play.puntYards === 100) punter.punt_touchbacks += 1;
   }
 };
 
@@ -131,7 +146,7 @@ export const auditParticipantLinks = (
     const actualLog = actual.get(playerId);
     if (
       !actualLog
-      || PLAYER_SEASON_STAT_KEYS.some(key => actualLog[key] !== expectedLog[key])
+      || PLAYER_STAT_KEYS.some(key => actualLog[key] !== expectedLog[key])
     ) {
       add('Simulation produced player logs that do not match play participants.');
       break;

@@ -9,7 +9,7 @@ import type {
   PlayerSeasonStats,
   PlayType,
 } from '../types/db';
-import { PLAYER_SEASON_STAT_KEYS } from '../domain/league/gameDetails';
+import { isPlayerStatValue, PLAYER_STAT_KEYS } from '../domain/utils/playerStatTotals';
 import {
   PARTICIPANT_ROLES,
   hasCoherentFumbleParticipants,
@@ -23,7 +23,14 @@ import { isOnsideKickResult } from '../domain/sim/kickoffs';
 import { isDefensiveReturnTouchdown, isDefensiveReturnTry, returnScored } from '../domain/sim/returns';
 import { GameDataIntegrityError } from './gameDataIntegrityError';
 
-const DETAIL_KEYS = ['gameId', 'year', 'drives', 'playerStats'] as const;
+const DETAIL_KEYS = ['gameId', 'year', 'drives', 'teamStats', 'playerStats'] as const;
+const TEAM_COUNT_KEYS = [
+  'firstDowns', 'turnovers', 'plays', 'runAttempts', 'passAttempts',
+  'sacksAllowed', 'explosivePlays', 'timeOfPossessionSeconds',
+] as const;
+const TEAM_STAT_KEYS = [
+  ...TEAM_COUNT_KEYS, 'passYards', 'rushYards', 'thirdDown', 'fourthDown', 'redZone',
+] as const;
 const DRIVE_KEYS = [
   'driveNum',
   'offenseId',
@@ -41,6 +48,7 @@ const PLAY_KEYS = [
   'yardsLeft',
   'playType',
   'yardsGained',
+  'puntYards',
   'return',
   'result',
   'text',
@@ -51,7 +59,7 @@ const PLAY_KEYS = [
   'participants',
   'timing',
 ] as const;
-const LOG_KEYS = ['playerId', ...PLAYER_SEASON_STAT_KEYS] as const;
+const LOG_KEYS = ['playerId', ...PLAYER_STAT_KEYS] as const;
 const PLAY_TYPES: readonly PlayType[] = [
   'run',
   'pass',
@@ -117,12 +125,6 @@ const CLOCK_EVENTS = [
   'halftime',
   'end_of_regulation',
 ] as const;
-const SIGNED_STAT_KEYS = new Set<string>([
-  'pass_yards',
-  'rush_yards',
-  'receiving_yards',
-]);
-
 function fail(message: string): never {
   throw new GameDataIntegrityError('INVALID_GAME_DETAIL_RECORD', message);
 }
@@ -145,6 +147,23 @@ const isNonnegativeInteger = (value: unknown): value is number =>
   Number.isInteger(value) && Number(value) >= 0;
 
 const isInteger = (value: unknown): value is number => Number.isInteger(value);
+
+const isConversionCount = (value: unknown, made: string, attempts: string) =>
+  isRecord(value)
+  && hasExactKeys(value, [made, attempts])
+  && isNonnegativeInteger(value[made])
+  && isNonnegativeInteger(value[attempts])
+  && value[made] <= value[attempts];
+
+const isTeamGameStats = (value: unknown) =>
+  isRecord(value)
+  && hasExactKeys(value, TEAM_STAT_KEYS)
+  && TEAM_COUNT_KEYS.every(key => isNonnegativeInteger(value[key]))
+  && isInteger(value.passYards)
+  && isInteger(value.rushYards)
+  && isConversionCount(value.thirdDown, 'made', 'attempts')
+  && isConversionCount(value.fourthDown, 'made', 'attempts')
+  && isConversionCount(value.redZone, 'tds', 'trips');
 
 const isNonemptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0;
@@ -304,10 +323,14 @@ function assertDetailShape(value: unknown): asserts value is GameDetailRecord {
     !isPositiveInteger(detail.gameId)
     || !isPositiveInteger(detail.year)
     || !Array.isArray(detail.drives)
-    || detail.drives.length === 0
     || !Array.isArray(detail.playerStats)
     || detail.playerStats.length === 0
   ) fail('Saved game detail contains an invalid top-level value.');
+  const { teamStats } = detail;
+  if (!isRecord(teamStats) || !hasExactKeys(teamStats, ['teamA', 'teamB'])
+    || !isTeamGameStats(teamStats.teamA) || !isTeamGameStats(teamStats.teamB)) {
+    fail('Saved game detail has invalid team box scores.');
+  }
 
   let previousDriveNum = -1;
   for (const rawDrive of detail.drives as unknown[]) {
@@ -348,6 +371,7 @@ function assertDetailShape(value: unknown): asserts value is GameDetailRecord {
         || Number(rawPlay.yardsLeft) > 99
         || !PLAY_TYPES.includes(rawPlay.playType as PlayType)
         || !isInteger(rawPlay.yardsGained)
+        || (rawPlay.puntYards !== null && !isPositiveInteger(rawPlay.puntYards))
         || !isBallReturn(rawPlay.return)
         || !PLAY_RESULTS.includes(rawPlay.result as PlayResult)
         || !isNonemptyString(rawPlay.text)
@@ -370,8 +394,8 @@ function assertDetailShape(value: unknown): asserts value is GameDetailRecord {
       fail('Saved player-game rows contain an invalid or duplicate player ID.');
     }
     playerIds.add(rawLog.playerId);
-    for (const key of PLAYER_SEASON_STAT_KEYS) {
-      if (!isInteger(rawLog[key]) || (!SIGNED_STAT_KEYS.has(key) && Number(rawLog[key]) < 0)) {
+    for (const key of PLAYER_STAT_KEYS) {
+      if (!isPlayerStatValue(key, rawLog[key])) {
         fail('Saved player-game row contains an invalid statistic.');
       }
     }
@@ -469,6 +493,15 @@ const assertDetailSemantics = (detail: GameDetailRecord) => {
       if (play.return !== null && !(play.call.kind === 'kickoff'
         || play.result === 'punt' || play.result === 'interception')) {
         fail('Saved game detail has a return on a play without a change of possession.');
+      }
+      if (play.result === 'punt') {
+        if (play.puntYards === null || play.startingFP + play.puntYards > 100
+          || play.yardsGained !== 0
+          || (play.return !== null && play.return.startFP !== 100 - play.startingFP - play.puntYards)) {
+          fail('Saved game detail has an incoherent punt distance or return spot.');
+        }
+      } else if (play.puntYards !== null) {
+        fail('Saved game detail has a punt distance on a non-punt play.');
       }
       if (play.call.kind === 'kickoff'
         && (play !== firstPlay || play.down !== 1 || play.yardsGained !== 0
@@ -655,7 +688,7 @@ export function assertCurrentGameDetailRecord(
   value: unknown,
 ): asserts value is GameDetailRecord {
   assertDetailShape(value);
-  assertDetailSemantics(value);
+  if (value.drives.length > 0) assertDetailSemantics(value);
 }
 
 export function assertCurrentGameDetailRecords(
@@ -768,6 +801,6 @@ export const assertGameDetailReferences = ({
         fail(`Saved game detail ${detail.gameId} has an invalid player-game identity.`);
       }
     }
-    scoreDetail(detail, game);
+    if (detail.drives.length > 0) scoreDetail(detail, game);
   }
 };

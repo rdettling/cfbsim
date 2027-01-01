@@ -230,6 +230,12 @@ omissions are stated explicitly.
   automatic defensive choices therefore do not shift the outcome random stream.
 - Every required participant ID is persisted once and is the sole source for
   play text, game logs, UI projections, and news-derived player performances.
+- Player game logs count sacks taken and yards lost separately from pass
+  attempts. Spikes count as attempts with no receiver target. Completions,
+  incompletions, and interceptions credit the intended receiver with a target.
+- Punts persist the gross kick distance separately from scrimmage yards and
+  any return. A punt reaching the receiving goal line is a touchback. The
+  game log credits the punter with gross yards, punts, and touchbacks.
 - Every play persists one exact `PlayCall` and `PlayTiming`; `playType` is the
   corresponding coarse statistical category and `yardsLeft` is always the
   pre-snap distance.

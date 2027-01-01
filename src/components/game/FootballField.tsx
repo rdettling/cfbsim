@@ -17,6 +17,7 @@ type FootballFieldProps = {
   isOffenseLeftToRight: boolean;
   down: number;
   yardsToGo: number;
+  kickoffPending?: boolean;
   previousPlayYards?: number;
 };
 
@@ -187,6 +188,7 @@ const FootballField = ({
   isOffenseLeftToRight,
   down,
   yardsToGo,
+  kickoffPending = false,
   previousPlayYards = 0,
 }: FootballFieldProps) => {
   const displayYardLine = isOffenseLeftToRight
@@ -355,7 +357,7 @@ const FootballField = ({
       <FieldLine left={yardToPercent(0)} color="common.white" />
       <FieldLine left={yardToPercent(100)} color="common.white" />
       <FieldLine left={ballPosition} color="primary.light" width={3} />
-      <FieldLine left={firstDownPosition} color="warning.main" width={3} />
+      {!kickoffPending && <FieldLine left={firstDownPosition} color="warning.main" width={3} />}
 
       <Box
         sx={{
@@ -385,7 +387,7 @@ const FootballField = ({
             fontWeight: 700,
           }}
         >
-          {formatDown(down)} &amp; {yardsToGo}
+          {kickoffPending ? 'Kickoff' : `${formatDown(down)} & ${yardsToGo}`}
         </Typography>
       </Box>
 

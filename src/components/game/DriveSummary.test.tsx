@@ -53,6 +53,17 @@ describe('drive scores', () => {
     expect(markup).toContain('>0-7<');
     expect(markup).toContain('>14-21<');
   });
+
+  it('shows the upcoming drive and kickoff time before a play is recorded', () => {
+    const activeDrive = { ...scoringDrive, driveNum: 2, result: '', points: 0 };
+    const markup = renderToStaticMarkup(
+      <DriveSummary drives={[activeDrive]} variant="modal" matchup={liveMatchup} kickoffPending />,
+    );
+
+    expect(markup).toContain('>Kickoff pending<');
+    expect(markup).toContain('>Q3 10:00<');
+    expect(markup).not.toContain('Expand drive 3');
+  });
 });
 
 describe('drive timing presentation', () => {

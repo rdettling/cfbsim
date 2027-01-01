@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildTestGameBoxScore,
   buildTestPlayCall,
   buildTestPlayer,
   buildTestPlayParticipants,
@@ -13,6 +14,7 @@ import {
 } from './generate';
 import { sortNewsItems } from './ordering';
 import { scoreGameNewsworthiness } from './newsworthiness';
+import { EMPTY_PLAYER_STAT_TOTALS } from '../utils/playerStatTotals';
 
 const teamA = buildTestTeam({ id: 1, name: 'Test State', ranking: 0 });
 const teamB = buildTestTeam({ id: 2, name: 'Other State', ranking: 0 });
@@ -56,27 +58,7 @@ const stats = (
   overrides: Partial<GameDetailRecord['playerStats'][number]> = {},
 ): GameDetailRecord['playerStats'][number] => ({
   playerId,
-  pass_yards: 0,
-  pass_attempts: 0,
-  pass_completions: 0,
-  pass_touchdowns: 0,
-  pass_interceptions: 0,
-  rush_yards: 0,
-  rush_attempts: 0,
-  rush_touchdowns: 0,
-  receiving_yards: 0,
-  receiving_catches: 0,
-  receiving_touchdowns: 0,
-  fumbles: 0,
-  tackles: 0,
-  sacks: 0,
-  interceptions: 0,
-  fumbles_forced: 0,
-  fumbles_recovered: 0,
-  field_goals_made: 0,
-  field_goals_attempted: 0,
-  extra_points_made: 0,
-  extra_points_attempted: 0,
+  ...EMPTY_PLAYER_STAT_TOTALS,
   ...overrides,
 });
 
@@ -109,6 +91,7 @@ const scoringDrive = ({
     yardsLeft: 0,
     playType: 'run',
     yardsGained: 25,
+    puntYards: null,
     return: null,
     result: 'touchdown',
     text: 'Touchdown',
@@ -142,6 +125,7 @@ const comebackDetail = (): GameDetailRecord => ({
     scoringDrive({ driveNum: 4, offenseId: 1, scoreA: 14, scoreB: 14, quarter: 4, secondsLeft: 300 }),
     scoringDrive({ driveNum: 5, offenseId: 1, scoreA: 21, scoreB: 14, quarter: 4, secondsLeft: 95 }),
   ],
+  teamStats: buildTestGameBoxScore(),
   playerStats: [],
 });
 
@@ -202,6 +186,7 @@ describe('league news game facts', () => {
       gameId: 10,
       year: 2025,
       drives: [],
+      teamStats: buildTestGameBoxScore(),
       playerStats: [stats(7, { [field]: value })],
     });
     expect(factsFor(game(), detail(threshold - 1), [player]).featuredPerformance).toBeNull();
@@ -218,6 +203,7 @@ describe('league news game facts', () => {
       gameId: 10,
       year: 2025,
       drives: [],
+      teamStats: buildTestGameBoxScore(),
       playerStats: [stats(7, { tackles: 1, interceptions: 2 })],
     };
     expect(factsFor(game(), detail, [player]).featuredPerformance?.summary)
@@ -233,6 +219,7 @@ describe('league news game facts', () => {
         { ...scoringDrive({ driveNum: 2, offenseId: 2, scoreA: 0, scoreB: 0, quarter: 2, secondsLeft: 400 }), result: 'fumble', points: 0, plays: [] },
         { ...scoringDrive({ driveNum: 3, offenseId: 2, scoreA: 0, scoreB: 0, quarter: 3, secondsLeft: 300 }), result: 'interception', points: 0, plays: [] },
       ],
+      teamStats: buildTestGameBoxScore(),
       playerStats: [],
     };
     const facts = factsFor(game({ scoreA: 24, scoreB: 0 }), detail);
@@ -249,7 +236,7 @@ describe('league news editorial selection', () => {
   it('preserves copy while exposing a complete non-persisted editorial trace', () => {
     const generated = generateGameNews(factsFor(
       game(),
-      { gameId: 10, year: 2025, drives: [], playerStats: [] },
+      { gameId: 10, year: 2025, drives: [], teamStats: buildTestGameBoxScore(), playerStats: [] },
     ));
     expect(generated.item).toMatchObject({ primaryAngle: 'routine_result', importance: 10 });
     expect(generated.item.headline).toContain('Test State');
@@ -282,7 +269,7 @@ describe('league news editorial selection', () => {
   it('combines championship consequence with verified overtime context', () => {
     const { item: story } = generateGameNews(factsFor(
       game({ gameType: 'national_championship', name: 'National Championship', overtime: 2, scoreA: 28, scoreB: 21 }),
-      { gameId: 10, year: 2025, drives: [], playerStats: [] },
+      { gameId: 10, year: 2025, drives: [], teamStats: buildTestGameBoxScore(), playerStats: [] },
     ));
     expect(story.primaryAngle).toBe('championship');
     expect(story.storylines).toContain('overtime');
@@ -297,14 +284,14 @@ describe('league news editorial selection', () => {
 
     const oddsOnly = generateGameNews(factsFor(
       game({ winProbA: 0.1 }),
-      { gameId: 10, year: 2025, drives: [], playerStats: [] },
+      { gameId: 10, year: 2025, drives: [], teamStats: buildTestGameBoxScore(), playerStats: [] },
     ));
     expect(oddsOnly.trace.headlineFacts).toContain('odds_upset');
     expect(oddsOnly.trace.deckRuleId).toBe('major_upset_probability');
   });
 
   it('places the final score in the deck whenever a headline omits it', () => {
-    const detail = { gameId: 10, year: 2025, drives: [], playerStats: [] } satisfies GameDetailRecord;
+    const detail = { gameId: 10, year: 2025, drives: [], teamStats: buildTestGameBoxScore(), playerStats: [] } satisfies GameDetailRecord;
     const generated = Array.from({ length: 30 }, (_, index) => {
       const record = game({ id: index + 1, winProbA: 0.1 });
       return generateGameNews(factsFor(record, { ...detail, gameId: record.id }));
@@ -318,7 +305,7 @@ describe('league news editorial selection', () => {
   it('describes a ranked favorite accurately when the loser is unranked', () => {
     const { item: story } = generateGameNews(factsFor(
       game({ rankATOG: 5, rankBTOG: 0, winProbA: 0.75 }),
-      { gameId: 10, year: 2025, drives: [], playerStats: [] },
+      { gameId: 10, year: 2025, drives: [], teamStats: buildTestGameBoxScore(), playerStats: [] },
     ));
     expect(story.primaryAngle).toBe('ranked_result');
     expect(story.headline).toContain('No. 5 Test State');
@@ -327,7 +314,7 @@ describe('league news editorial selection', () => {
   });
 
   it('uses top-25 identity and separates ranking upsets from betting upsets', () => {
-    const detail = { gameId: 10, year: 2025, drives: [], playerStats: [] } satisfies GameDetailRecord;
+    const detail = { gameId: 10, year: 2025, drives: [], teamStats: buildTestGameBoxScore(), playerStats: [] } satisfies GameDetailRecord;
     const rankingOnly = factsFor(
       game({ rankATOG: 26, rankBTOG: 12, winProbA: 0.7 }),
       detail,
@@ -374,7 +361,7 @@ describe('league news editorial selection', () => {
   });
 
   it('keeps postseason consequence ahead of conflicting game contexts', () => {
-    const detail = { gameId: 10, year: 2025, drives: [], playerStats: [] } satisfies GameDetailRecord;
+    const detail = { gameId: 10, year: 2025, drives: [], teamStats: buildTestGameBoxScore(), playerStats: [] } satisfies GameDetailRecord;
     const bowl = generateGameNews(factsFor(
       game({ gameType: 'bowl', name: 'Citrus Bowl', overtime: 2 }),
       detail,
@@ -387,7 +374,7 @@ describe('league news editorial selection', () => {
   it('uses the complete regular-season editorial hierarchy', () => {
     const base = factsFor(
       game({ rankATOG: 8, rankBTOG: 0 }),
-      { gameId: 10, year: 2025, drives: [], playerStats: [] },
+      { gameId: 10, year: 2025, drives: [], teamStats: buildTestGameBoxScore(), playerStats: [] },
     );
     const late = {
       driveNum: 9,
@@ -428,7 +415,7 @@ describe('league news editorial selection', () => {
   });
 
   it('is deterministic while allowing seeded variants between games', () => {
-    const detail = { gameId: 10, year: 2025, drives: [], playerStats: [] } satisfies GameDetailRecord;
+    const detail = { gameId: 10, year: 2025, drives: [], teamStats: buildTestGameBoxScore(), playerStats: [] } satisfies GameDetailRecord;
     const first = generateGameNews(factsFor(game(), detail));
     expect(generateGameNews(factsFor(game(), detail))).toEqual(first);
     const variants = new Set(
@@ -441,7 +428,7 @@ describe('league news editorial selection', () => {
   });
 
   it('produces the same copy regardless of generation order', () => {
-    const detail = { gameId: 10, year: 2025, drives: [], playerStats: [] } satisfies GameDetailRecord;
+    const detail = { gameId: 10, year: 2025, drives: [], teamStats: buildTestGameBoxScore(), playerStats: [] } satisfies GameDetailRecord;
     const records = [game({ id: 21 }), game({ id: 22, winProbA: 0.1 })];
     const generate = (record: GameRecord) => generateGameNews(factsFor(
       record,

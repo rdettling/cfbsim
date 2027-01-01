@@ -1,26 +1,26 @@
 import { loadLeaguePlayersSnapshot } from '../../../../db/leagueRepo';
 import { getAllSeasonMemories } from '../../../../db/seasonMemoryRepo';
 import {
-  getAllGameLogs,
-  getAllGames,
   getAllHistoricalPlayers,
-  getAllPlays,
+  getGameDetailsByYear,
+  getGamesByYear,
   getPlayerSeasonsByYearTeam,
 } from '../../../../db/simRepo';
-import type { PlayerRecord } from '../../../../types/db';
+import type { PlayerRecord, PlayerStatTotals } from '../../../../types/db';
 import type { Team } from '../../../../types/domain';
 import type { TeamStatsPageResult } from '../../../../types/stats';
+import { EMPTY_PLAYER_STAT_TOTALS } from '../../../utils/playerStatTotals';
+import { flattenGameDetail } from '../../gameDetails';
 import { resolveStatisticsSeason } from '../stats/seasonContext';
 import {
   buildDefenseStats,
   buildKickingStats,
   buildPassingStats,
   buildPlayerSeasonTotals,
+  buildPuntingStats,
   buildReceivingStats,
   buildRushingStats,
   currentSeasonGameIds,
-  emptyPlayerSeasonTotals,
-  type PlayerSeasonTotals,
 } from '../../utils/stats/playerAggregates';
 import {
   buildTeamAggregateRanks,
@@ -34,7 +34,7 @@ interface PlayerStatsCandidate {
   first: string;
   last: string;
   pos: string;
-  total: PlayerSeasonTotals;
+  total: PlayerStatTotals;
 }
 
 const buildTeamPlayerStats = (
@@ -47,6 +47,7 @@ const buildTeamPlayerStats = (
     receiving: [],
     defense: [],
     kicking: [],
+    punting: [],
   };
 
   candidates.forEach(player => {
@@ -57,7 +58,7 @@ const buildTeamPlayerStats = (
       pos: player.pos,
     };
     const total = player.total;
-    if (total.pass_attempts > 0) {
+    if (total.pass_attempts > 0 || total.sacks_taken > 0) {
       playerStats.passing.push({
         ...identity,
         stats: buildPassingStats(total, gamesPlayed),
@@ -69,7 +70,7 @@ const buildTeamPlayerStats = (
         stats: buildRushingStats(total, gamesPlayed),
       });
     }
-    if (total.receiving_catches > 0) {
+    if (total.receiving_targets > 0) {
       playerStats.receiving.push({
         ...identity,
         stats: buildReceivingStats(total, gamesPlayed),
@@ -86,6 +87,9 @@ const buildTeamPlayerStats = (
     }
     if (total.field_goals_attempted > 0 || total.extra_points_attempted > 0) {
       playerStats.kicking.push({ ...identity, stats: buildKickingStats(total) });
+    }
+    if (total.punts > 0) {
+      playerStats.punting.push({ ...identity, stats: buildPuntingStats(total) });
     }
   });
   return playerStats;
@@ -164,20 +168,21 @@ export const loadTeamStats = async (
   } else {
     team = resolveTeam(league, teamName);
     teams = listTeamNames(league);
-    const [games, plays, gameLogs] = await Promise.all([
-      getAllGames(),
-      getAllPlays(),
-      getAllGameLogs(),
+    const currentYear = league.info.currentYear;
+    const [games, details] = await Promise.all([
+      getGamesByYear(currentYear),
+      getGameDetailsByYear(currentYear),
     ]);
+    const flattenedDetails = details.map(flattenGameDetail);
     aggregateTables = buildTeamAggregateTables(
       league.teams,
       games,
-      plays,
-      league.info.currentYear,
+      flattenedDetails.flatMap(detail => detail.plays),
+      currentYear,
     );
     const totals = buildPlayerSeasonTotals(
-      gameLogs,
-      currentSeasonGameIds(games, league.info.currentYear),
+      flattenedDetails.flatMap(detail => detail.logs),
+      currentSeasonGameIds(games, currentYear),
     );
     candidates = players
       .filter(player => player.teamId === team.id)
@@ -186,7 +191,7 @@ export const loadTeamStats = async (
         first: player.first,
         last: player.last,
         pos: player.pos,
-        total: totals.get(player.id) ?? emptyPlayerSeasonTotals(player.id),
+        total: totals.get(player.id) ?? EMPTY_PLAYER_STAT_TOTALS,
       }));
   }
 

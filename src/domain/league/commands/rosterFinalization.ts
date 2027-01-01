@@ -1,13 +1,12 @@
 import { ROUTES } from '../../../constants/routes';
 import { normalizeRivalriesData } from '../../rivalryData';
-import { getDb } from '../../../db/db';
+import { abortTransaction, getDb } from '../../../db/db';
 import {
   assertCurrentLeagueState,
   assertCurrentRosterState,
 } from '../../../db/leagueStateValidation';
 import { assertLeagueGameRecords } from '../../../db/gameRecordValidation';
 import {
-  abortTransaction,
   assertCurrentRecruitingState,
   RECRUITING_KEY,
   toRecruitingRecord,
@@ -432,6 +431,7 @@ export const finalizeRoster = async (
     });
     assertLeagueGameRecords(league, reset.gamesToSave);
     league.info.stage = 'set_starters';
+    league.rosterProgression = null;
 
     const playerStore = tx.objectStore('players');
     const historicalStore = tx.objectStore('historicalPlayers');

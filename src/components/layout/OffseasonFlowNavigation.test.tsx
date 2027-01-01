@@ -41,14 +41,30 @@ describe('OffseasonFlowNavigation', () => {
 
     expect(markup).toContain('2026 Offseason');
     expect(markup).toContain('aria-label="Offseason stages"');
-    expect(markup).toContain('aria-label="Summary, complete"');
-    expect(markup).toContain('aria-label="Setup, complete"');
-    expect(markup).toContain('aria-label="Progression, complete"');
+    expect(markup).toContain('aria-label="Review Summary"');
+    expect(markup).toContain('aria-label="Review Setup"');
+    expect(markup).toContain('aria-label="Review Progression"');
     expect(markup).toContain('aria-current="step" aria-label="Recruiting"');
     expect(markup).toContain('aria-label="Sim to Signing Day"');
     expect(markup).toContain('aria-label="Sim to Roster Cuts"');
     expect(markup).toContain('Begin 2027 Preseason');
     expect(markup).not.toContain('View stages');
+  });
+
+  it('allows reviewing Signing Day from Roster Cuts and keeps completed Recruiting closed', () => {
+    const markup = renderToStaticMarkup(
+      <OffseasonFlowNavigation
+        calendar={{ kind: 'offseason', year: 2026, currentStage: 'roster_cuts', steps: buildOffseasonFlowModel('roster_cuts') }}
+        advancing={false}
+        disabled={false}
+        onSelectStage={vi.fn()}
+        onEnterPreseason={vi.fn()}
+      />,
+    );
+
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Recruiting, complete"/);
+    expect(markup).toMatch(/<button[^>]*tabindex="0"[^>]*aria-label="Review Signing Day"/);
+    expect(markup).toContain('aria-current="step" aria-label="Roster Cuts"');
   });
 });
 

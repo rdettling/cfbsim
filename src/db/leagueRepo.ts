@@ -1,6 +1,6 @@
 import type { LeagueState } from '../types/league';
-import type { PlayerRecord } from '../types/db';
 import { getDb } from './db';
+import { isHistoricalPlayer } from './historyRepo';
 import {
   assertCurrentLeagueState,
   assertCurrentPlayerRecords,
@@ -46,22 +46,25 @@ export const loadLeaguePlayersSnapshot = async () => {
   return { league: record.value, players };
 };
 
-export const getPlayersByIds = async (
+export const getPlayerIdentitiesByIds = async (
   league: LeagueState,
   playerIds: number[],
 ) => {
   const ids = [...new Set(playerIds)];
   if (!ids.length) return [];
   const db = await getDb();
-  const tx = db.transaction('players', 'readonly');
-  const players = await Promise.all(
-    ids.map(playerId => tx.objectStore('players').get(playerId)),
-  );
+  const tx = db.transaction(['players', 'historicalPlayers'], 'readonly');
+  const identities = await Promise.all(ids.map(id => Promise.all([
+    tx.objectStore('players').get(id),
+    tx.objectStore('historicalPlayers').get(id),
+  ])));
   await tx.done;
-  if (players.some(player => player === undefined)) {
-    throw new Error('Finalized awards reference a missing current player.');
-  }
-  const resolved = players as PlayerRecord[];
-  assertCurrentPlayerRecords(league, resolved);
-  return resolved;
+  return identities.map(([current, historical]) => {
+    if (current && historical === undefined) {
+      assertCurrentPlayerRecords(league, [current]);
+      return current;
+    }
+    if (current === undefined && isHistoricalPlayer(historical)) return historical;
+    throw new Error('Finalized awards reference a missing, duplicate, or invalid player identity.');
+  });
 };

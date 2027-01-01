@@ -7,32 +7,13 @@ import type {
 } from '../../types/db';
 import type { Team } from '../../types/domain';
 import type { SimGame, StartersCache } from '../../types/sim';
+import { EMPTY_PLAYER_STAT_TOTALS } from '../utils/playerStatTotals';
 import { isRushingFumble } from './fumbles';
 
 const createEmptyLog = (player: PlayerRecord, gameId: number): GameLogRecord => ({
   playerId: player.id,
   gameId,
-  pass_yards: 0,
-  pass_attempts: 0,
-  pass_completions: 0,
-  pass_touchdowns: 0,
-  pass_interceptions: 0,
-  rush_yards: 0,
-  rush_attempts: 0,
-  rush_touchdowns: 0,
-  receiving_yards: 0,
-  receiving_catches: 0,
-  receiving_touchdowns: 0,
-  fumbles: 0,
-  tackles: 0,
-  sacks: 0,
-  interceptions: 0,
-  fumbles_forced: 0,
-  fumbles_recovered: 0,
-  field_goals_made: 0,
-  field_goals_attempted: 0,
-  extra_points_made: 0,
-  extra_points_attempted: 0,
+  ...EMPTY_PLAYER_STAT_TOTALS,
 });
 
 const requiredParticipantId = (
@@ -101,14 +82,21 @@ export const createGameLogsFromPlays = (
 
     if (play.playType === 'pass') {
       const passer = requiredLog(play, 'passerId');
-      passer.pass_attempts += 1;
       if (play.result === 'sack') {
+        passer.sacks_taken += 1;
+        passer.sack_yards_lost -= play.yardsGained;
         requiredLog(play, 'sackerId').sacks += 1;
-      } else if (play.result === 'interception') {
+        continue;
+      }
+      passer.pass_attempts += 1;
+      if (play.call.kind === 'clock_management') continue;
+
+      const target = requiredLog(play, 'targetId');
+      target.receiving_targets += 1;
+      if (play.result === 'interception') {
         passer.pass_interceptions += 1;
         requiredLog(play, 'interceptorId').interceptions += 1;
       } else if (play.result === 'pass' || play.result === 'touchdown') {
-        const target = requiredLog(play, 'targetId');
         passer.pass_completions += 1;
         passer.pass_yards += play.yardsGained;
         target.receiving_catches += 1;
@@ -127,6 +115,14 @@ export const createGameLogsFromPlays = (
       const kicker = requiredLog(play, 'kickerId');
       kicker.field_goals_attempted += 1;
       if (play.result === 'made field goal') kicker.field_goals_made += 1;
+    }
+
+    if (play.playType === 'punt') {
+      if (play.puntYards === null) throw new Error(`Punt ${play.id} is missing its distance.`);
+      const punter = requiredLog(play, 'punterId');
+      punter.punts += 1;
+      punter.punt_yards += play.puntYards;
+      if (play.startingFP + play.puntYards === 100) punter.punt_touchbacks += 1;
     }
   }
 

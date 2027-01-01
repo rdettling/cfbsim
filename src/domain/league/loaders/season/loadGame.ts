@@ -2,7 +2,7 @@ import {
   getGamesByTeam,
   getGamesByYear,
   getAllHistoricalPlayers,
-  getAllPlayerSeasons,
+  getPlayerSeasonsByYear,
   getGameDetail,
   getGameDetailsByYear,
   getGameById,
@@ -12,9 +12,9 @@ import {
   getHistoricalGamesForTeam,
   getHistoricalGamesIndex,
 } from '../../../../db/baseData';
-import type { PlayerRecord } from '../../../../types/db';
+import type { GameRecord, PlayerRecord } from '../../../../types/db';
 import type { Team } from '../../../../types/domain';
-import type { Drive } from '../../../../types/game';
+import { GameDataIntegrityError } from '../../../../db/gameDataIntegrityError';
 import { loadLeaguePlayersSnapshot } from '../../../../db/leagueRepo';
 import { buildDriveResponse } from '../../../sim/engine';
 import { canStartLiveGame } from '../../../sim/liveGameEligibility';
@@ -28,40 +28,37 @@ import { buildLeagueNavigationEnvelope } from '../navigationEnvelope';
 import { flattenGameDetail } from '../../gameDetails';
 
 const loadResultDetail = async (
-  game: { id: number; teamA: Team; teamB: Team; scoreA: number; scoreB: number },
+  game: GameRecord,
   teamsById: Map<number, Team>,
   players: PlayerRecord[],
-): Promise<{
-  resultSummary: ReturnType<typeof buildGameResultSummary> | null;
-  drives: Drive[];
-  detailUnavailable: boolean;
-}> => {
+) => {
   const detail = await getGameDetail(game.id);
-  if (!detail) return { resultSummary: null, drives: [], detailUnavailable: true };
+  if (!detail || detail.year !== game.year) {
+    throw new GameDataIntegrityError(
+      'INVALID_GAME_DETAIL_RECORD',
+      `Completed game ${game.id} has no matching box score.`,
+    );
+  }
 
   const { drives, plays, logs } = flattenGameDetail(detail);
   const [historicalPlayers, playerSeasons] = await Promise.all([
     getAllHistoricalPlayers(),
-    getAllPlayerSeasons(),
+    getPlayerSeasonsByYear(game.year),
   ]);
-  const latestSeasonByPlayer = new Map<number, (typeof playerSeasons)[number]>();
-  for (const season of playerSeasons) {
-    const previous = latestSeasonByPlayer.get(season.playerId);
-    if (!previous || season.year > previous.year) {
-      latestSeasonByPlayer.set(season.playerId, season);
-    }
-  }
+  const seasonsByPlayer = new Map(playerSeasons.map(season => [season.playerId, season]));
   const resultPlayers = [
-    ...players,
-    ...historicalPlayers.map(player => ({
-      ...player,
-      teamId: latestSeasonByPlayer.get(player.id)?.teamId ?? 0,
-    })),
+    ...players.map(player => {
+      const season = seasonsByPlayer.get(player.id);
+      return season ? { ...player, teamId: season.teamId, pos: season.position } : player;
+    }),
+    ...historicalPlayers.flatMap(player => {
+      const season = seasonsByPlayer.get(player.id);
+      return season ? [{ ...player, teamId: season.teamId, pos: season.position }] : [];
+    }),
   ];
   return {
-    resultSummary: buildGameResultSummary(game, plays, logs, resultPlayers, teamsById),
+    resultSummary: buildGameResultSummary(game, detail.teamStats, logs, resultPlayers),
     drives: buildDriveResponse(drives, plays, teamsById),
-    detailUnavailable: false,
   };
 };
 
@@ -165,5 +162,5 @@ export const loadGame = async (gameId: number) => {
     };
   }
 
-  return { ...common, kind: 'result' as const, ...await loadResultDetail(game, teamsById, players) };
+  return { ...common, kind: 'result' as const, ...await loadResultDetail(record, teamsById, players) };
 };
