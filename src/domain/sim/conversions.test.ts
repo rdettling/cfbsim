@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlayCall } from '../../types/db';
 import type { Team } from '../../types/domain';
 import type { SimGame } from '../../types/sim';
+import { SIM_TUNING, withSimTuning } from './config';
 import {
   buildTryTiming,
   buildTryTimingFromTouchdown,
@@ -49,23 +50,44 @@ describe('try scoring', () => {
     expect(makeExtraPoint()).toBe(false);
   });
 
-  it.each([-10, -8, -5, -2, 1])(
-    'selects two points at the configured late margin %i',
-    margin => {
-      const game = buildGame({
-        quarter: 4,
-        clockSecondsLeft: 300,
-        scoreA: 20 + margin,
-        scoreB: 20,
-      });
+  it.each([
+    { quarter: 1, seconds: 600, margin: -8, expected: 'extra_point' },
+    { quarter: 3, seconds: 300, margin: -2, expected: 'two_point' },
+    { quarter: 3, seconds: 1, margin: -2, expected: 'two_point' },
+    { quarter: 4, seconds: 900, margin: -2, expected: 'two_point' },
+    { quarter: 4, seconds: 360, margin: -8, expected: 'two_point' },
+    { quarter: 4, seconds: 360, margin: -7, expected: 'extra_point' },
+    { quarter: 4, seconds: 301, margin: -8, expected: 'two_point' },
+    { quarter: 4, seconds: 299, margin: -8, expected: 'two_point' },
+    { quarter: 4, seconds: 0, margin: -2, expected: 'two_point' },
+    { quarter: 4, seconds: 0, margin: -1, expected: 'extra_point' },
+    { quarter: 4, seconds: 0, margin: 0, expected: 'extra_point' },
+  ])(
+    'chooses $expected at margin $margin in Q$quarter with $seconds seconds left',
+    ({ quarter, seconds, margin, expected }) => {
       expect(chooseAutomaticTryAttempt({
-        game,
+        game: buildGame({ quarter, clockSecondsLeft: seconds, scoreA: 20 + margin, scoreB: 20 }),
         offense: teamA,
         origin: 'touchdown',
         overtimePossession: null,
-      })).toBe('two_point');
+      })).toBe(expected);
     },
   );
+
+  it('rebuilds the lookahead for an in-memory try tuning change and restores the original calls', () => {
+    const input = {
+      game: buildGame({ quarter: 4, clockSecondsLeft: 360, scoreA: 12, scoreB: 20 }),
+      offense: teamA,
+      origin: 'touchdown',
+      overtimePossession: null,
+    } as const;
+    const tuning = structuredClone(SIM_TUNING);
+    tuning.conversions.regulationStrategy.twoPointMakeProbability = 0;
+
+    expect(chooseAutomaticTryAttempt(input)).toBe('two_point');
+    expect(withSimTuning(tuning, () => chooseAutomaticTryAttempt(input))).toBe('extra_point');
+    expect(chooseAutomaticTryAttempt(input)).toBe('two_point');
+  });
 
   it('normally kicks and enforces the overtime conversion structure', () => {
     expect(chooseAutomaticTryAttempt({

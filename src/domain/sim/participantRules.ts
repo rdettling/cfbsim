@@ -57,7 +57,10 @@ const participantPositionsForPlay = (
 export const participantRuleForPlay = (
   play: Pick<PlayRecord, 'call' | 'result'>,
   role: ParticipantRole,
-) => {
+): { side: 'offense' | 'defense'; positions: readonly string[] } => {
+  if (play.call.kind === 'kickoff' && role === 'kickerId') {
+    return { side: 'defense', positions: ['k'] } as const;
+  }
   if (role === 'fumbleRecoveryById' && play.result === 'fumble recovered by offense') {
     return { side: 'offense', positions: participantPositionsForPlay(play.call, 'rusherId') };
   }
@@ -109,7 +112,7 @@ export const requiredParticipantRoles = (
     if (result === 'pass') roles.push('tacklerId');
     return new Set(roles);
   }
-  if (playType === 'field goal') return new Set(['kickerId']);
+  if (playType === 'field goal' || playType === 'kickoff') return new Set(['kickerId']);
   if (playType === 'punt') return new Set(['punterId']);
   return new Set();
 };

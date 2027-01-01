@@ -69,6 +69,7 @@ describe('game detail persistence projections', () => {
       yardsLeft: 10,
       playType: 'run',
       yardsGained: 75,
+      return: null,
       result: 'touchdown',
       text: 'Touchdown',
       header: '1st & 10',
@@ -112,7 +113,7 @@ describe('game detail persistence projections', () => {
     const scores = [[14, 0], [21, 7], [21, 14], [21, 21]];
     const detail = buildGameDetail(10, 2025, [drive], scores.map(([scoreA, scoreB], index) => ({
       id: 1000 + index, driveId: drive.id, gameId: drive.gameId, offenseId: 2, defenseId: 1,
-      startingFP: 85, down: 1, yardsLeft: 10, playType: 'run', yardsGained: 15,
+      startingFP: 85, down: 1, yardsLeft: 10, playType: 'run', yardsGained: 15, return: null,
       result: 'touchdown', text: 'Touchdown', header: '1st & 10', scoreA, scoreB,
       call: buildTestPlayCall(),
       participants: buildTestPlayParticipants(),

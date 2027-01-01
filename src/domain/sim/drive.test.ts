@@ -239,7 +239,7 @@ describe('drive resolution', () => {
   });
 
   it.each([
-    [0, 20, 30, '50 net yards'],
+    [0, 20, 26, '54 yards' ],
     [1, 55, 20, 'a touchback'],
   ] as const)('resolves punt %i from field position %i to the receiving %i', (
     driveNum,
@@ -295,7 +295,7 @@ describe('drive resolution', () => {
     turnoverSpot,
   ) => {
     vi.spyOn(outcomes, resolveOutcome).mockReturnValue(outcome === 'interception'
-      ? { outcome, yards: 0, turnoverSpot, returnYards: 12, touchback: false }
+      ? { outcome, yards: 0, turnoverSpot, return: { startFP: 88 - turnoverSpot, yards: 12 }, touchback: false }
       : { outcome, yards, turnoverSpot });
     const context = buildContext(null);
     const state = startInteractiveDrive(context, 30, 0);

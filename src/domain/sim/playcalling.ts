@@ -26,8 +26,10 @@ import { chooseDefensiveIntent } from './defensiveIntents';
 import { fieldGoalDistance, fieldGoalInRange, fieldGoalProbability } from './fieldGoals';
 import { simPass, simRun, type SimOutcomeContext } from './outcomes';
 import { startingSpecialist } from './participants';
-import { startingYardsLeft } from './plays';
+import { nextPlayId, startingYardsLeft } from './plays';
 import { getOffenseLead } from './score';
+
+const SECONDS_PER_DRIVE = 180;
 
 export type AutomaticOffenseSituation = ManagementSituation & Pick<
   PlaySituation,
@@ -36,24 +38,29 @@ export type AutomaticOffenseSituation = ManagementSituation & Pick<
   overtimePossession: SimContext['overtimePossession'];
   kickerRating: number;
   automaticOffenseIntent: InteractiveDriveState['automaticOffenseIntent'];
+  playId: number;
 };
 
 export const buildAutomaticOffenseSituation = (
   { game, offense, defense, starters, overtimePossession }: SimContext,
-  { down, yardsLeft, fieldPosition, automaticOffenseIntent }: InteractiveDriveState,
-): AutomaticOffenseSituation => ({
-  game,
-  offense,
-  defense,
-  offenseLead: getOffenseLead(game, offense),
-  down,
-  yardsLeft: down === 1 ? startingYardsLeft(fieldPosition) : yardsLeft,
-  fieldPosition,
-  overtimePossession,
-  kickerRating: startingSpecialist(starters, offense.id, 'k').rating,
-  clock: createClockState(game),
-  automaticOffenseIntent,
-});
+  state: InteractiveDriveState,
+): AutomaticOffenseSituation => {
+  const { down, yardsLeft, fieldPosition, automaticOffenseIntent } = state;
+  return {
+    game,
+    offense,
+    defense,
+    offenseLead: getOffenseLead(game, offense),
+    down,
+    yardsLeft: down === 1 ? startingYardsLeft(fieldPosition) : yardsLeft,
+    fieldPosition,
+    overtimePossession,
+    kickerRating: startingSpecialist(starters, offense.id, 'k').rating,
+    clock: createClockState(game),
+    automaticOffenseIntent,
+    playId: nextPlayId(state),
+  };
+};
 
 type AutomaticOffenseAction =
   | { kind: 'scrimmage'; offense: OffensiveConcept | 'auto' }
@@ -68,7 +75,7 @@ type AutomaticOffensePlan = {
 
 export const pointsNeeded = (lead: number, timeLeftSeconds: number) => {
   if (lead >= 0) return 0;
-  const drivesLeft = Math.max(1, Math.round(timeLeftSeconds / 180));
+  const drivesLeft = Math.max(1, Math.round(timeLeftSeconds / SECONDS_PER_DRIVE));
   const deficit = Math.abs(lead);
   const possibleScores = [3, 6, 7, 8];
   const maxScore = Math.max(...possibleScores);
@@ -91,8 +98,13 @@ export const choosePlayType = (
   clock: ClockState
 ) => {
   let passWeight = SIM_TUNING.playcalling.passWeightBase;
-  if (down >= 3 && yardsLeft >= 7) passWeight += SIM_TUNING.playcalling.passWeightThirdAndLong;
-  if (down <= 2 && yardsLeft <= 3) passWeight += SIM_TUNING.playcalling.passWeightShortYards;
+  if (down >= 3) {
+    const downType = down === 3 ? 'thirdDown' : 'fourthDown';
+    const { midpointYards, transitionYards, maxWeight } = SIM_TUNING.playcalling.lateDownPass[downType];
+    passWeight = maxWeight / (1 + Math.exp((midpointYards - yardsLeft) / transitionYards));
+  } else if (yardsLeft <= 3) {
+    passWeight += SIM_TUNING.playcalling.passWeightShortYards;
+  }
   if (clock.quarter === 4 && clock.secondsLeft <= 300 && lead < 0) {
     passWeight += SIM_TUNING.playcalling.passWeightLateTrailing;
   }
@@ -106,21 +118,32 @@ export const choosePlayType = (
   return Math.random() < passWeight ? 'pass' : 'run';
 };
 
-const baseFourthDownDecision = (fieldPosition: number, yardsLeft: number, inFieldGoalRange: boolean) => {
+const prefersFourthDownKick = (situation: AutomaticOffenseSituation, fieldGoalChance: number) => {
+  const { playId, yardsLeft, offenseLead, clock } = situation;
   const tuning = SIM_TUNING.playcalling.fourthDown;
-  let decision: 'punt' | 'go' | 'field_goal' = 'punt';
-  if (fieldPosition <= tuning.puntTerritoryMaxFieldPosition) decision = 'punt';
-  else if (fieldPosition <= tuning.midfieldMaxFieldPosition) {
-    decision = yardsLeft <= tuning.midfieldGoMaxYards ? 'go' : 'punt';
-  } else if (!inFieldGoalRange) {
-    decision = yardsLeft <= tuning.opponentTerritoryGoMaxYards ? 'go' : 'punt';
-  } else {
-    decision = yardsLeft <= tuning.fieldGoalTerritoryGoMaxYards
-      ? 'go'
-      : 'field_goal';
-  }
+  const drivesLeft = 1 + totalSecondsLeft(clock) / SECONDS_PER_DRIVE;
+  const deficitPerDrive = Math.max(0, -offenseLead) / drivesLeft;
+  const midpoint = tuning.kickMidpointYards
+    + tuning.yardsPerMissProbability * (1 - fieldGoalChance)
+    + tuning.yardsPerDeficitPerDrive * deficitPerDrive;
+  const kickWeight = 1 / (1 + Math.exp((midpoint - yardsLeft) / tuning.kickTransitionYards));
+  // The preview and snap resolution use the same draw without consuming gameplay randomness.
+  return createSeededRandom(playId).fork('fourth-down-kick').next() < kickWeight;
+};
 
-  return decision;
+const baseFourthDownDecision = (
+  situation: AutomaticOffenseSituation,
+  fieldGoalChance: number,
+  inFieldGoalRange: boolean,
+) => {
+  const { fieldPosition, yardsLeft } = situation;
+  const tuning = SIM_TUNING.playcalling.fourthDown;
+  if (fieldPosition <= tuning.puntTerritoryMaxFieldPosition) return 'punt';
+  if (fieldPosition <= tuning.midfieldMaxFieldPosition) {
+    return yardsLeft <= tuning.midfieldGoMaxYards ? 'go' : 'punt';
+  }
+  if (!inFieldGoalRange) return yardsLeft <= tuning.opponentTerritoryGoMaxYards ? 'go' : 'punt';
+  return prefersFourthDownKick(situation, fieldGoalChance) ? 'field_goal' : 'go';
 };
 
 const fieldGoalChangesFinalOutcome = (offenseLead: number) =>
@@ -144,7 +167,7 @@ const chooseFinalSnap = (
   situation: AutomaticOffenseSituation,
   kickProbability: number,
 ): AutomaticOffenseAction => {
-  const { fieldPosition, down, offenseLead, offense, defense, game } = situation;
+  const { fieldPosition, down, yardsLeft, offenseLead, offense, defense, game } = situation;
   let bestConcept: typeof FINAL_SNAP_CONCEPTS[number] = 'deep_pass';
   let bestTouchdowns = -1;
 
@@ -153,7 +176,7 @@ const chooseFinalSnap = (
     for (let sample = 0; sample < FINAL_SNAP_SAMPLES; sample++) {
       // Each call faces the same sampled defenses and starts from the same independent draws.
       const random = createSeededRandom(sample).fork('final-snap');
-      const context: SimOutcomeContext = { kind: 'scrimmage', playId: sample, down: down as 1 | 2 | 3 | 4 };
+      const context: SimOutcomeContext = { kind: 'scrimmage', playId: sample, down: down as 1 | 2 | 3 | 4, yardsLeft };
       const intent = chooseDefensiveIntent(sample, situation);
       const result = isRunConcept(concept)
         ? simRun(concept, intent, fieldPosition, context, offense, defense, game, random.next)
@@ -183,7 +206,6 @@ export const chooseAutomaticOffensePlan = (
     offenseLead,
     fieldPosition,
     down,
-    yardsLeft,
     offense,
     game,
     kickerRating,
@@ -195,7 +217,7 @@ export const chooseAutomaticOffensePlan = (
     // The reply can end the game or force another round with a field goal.
     const kickOnFourthDown = down === 4 && inFieldGoalRange
       && (overtimePossession === 0
-        ? yardsLeft > SIM_TUNING.playcalling.fourthDown.fieldGoalTerritoryGoMaxYards
+        ? prefersFourthDownKick(situation, fieldGoalChance)
         : offenseLead >= -3);
     return {
       action: kickOnFourthDown
@@ -265,7 +287,7 @@ export const chooseAutomaticOffensePlan = (
     return standardPlan(situation, { kind: 'special_teams', concept: 'field_goal' });
   }
 
-  const decision = baseFourthDownDecision(fieldPosition, yardsLeft, inFieldGoalRange);
+  const decision = baseFourthDownDecision(situation, fieldGoalChance, inFieldGoalRange);
   if (needed > 0 && (decision === 'punt' || (decision === 'field_goal' && needed > 3))) {
     return standardPlan(situation, { kind: 'scrimmage', offense: 'auto' });
   }

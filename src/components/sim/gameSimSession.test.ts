@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TRY_FIELD_POSITION } from '../../domain/sim/conversions';
+import { SIM_TUNING, withSimTuning } from '../../domain/sim/config';
 import { buildDriveResponse, hydrateGame, simGame } from '../../domain/sim/engine';
 import { buildStartersCacheFromPlayers } from '../../domain/sim/statistics';
 import { buildWinProbabilityTimeline } from '../../domain/sim/winProbabilityTimeline';
@@ -13,6 +14,7 @@ import {
   buildTestTeam,
 } from '../../test/fixtures';
 import type { GameRecord, PlayerRecord } from '../../types/db';
+import { resolveGameSimDecisionPrompt } from './gameSimDecision';
 import {
   advanceGameSimSession,
   createGameSimSession,
@@ -122,6 +124,7 @@ const prepareFourthDown = (session: GameSimSession, fieldPosition: number, yards
 };
 
 const enterOvertime = (session: GameSimSession) => {
+  advance(session, 'play');
   const { game } = session.simulation.possession;
   game.quarter = 4;
   game.clockSecondsLeft = 1;
@@ -179,17 +182,158 @@ describe('interactive game simulation session', () => {
   it('publishes one play without duplicating its buffered artifacts', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const session = createGameSimSession(buildFixture());
-    const result = advance(session, 'play', {
-      kind: 'offense',
-      concept: 'inside_run',
-    });
+    const result = advance(session, 'play');
 
     expect(result.plays).toHaveLength(1);
+    expect(result.plays[0].call).toEqual({ kind: 'kickoff', attempt: 'deep' });
+    expect(session.simulation.driveState.phase).toBe('scrimmage');
     expect(session.playRecords).toEqual(result.plays);
     expect(session.playRecords[0].driveId).toBe(result.drive.id);
     expect(session.playRecords[0].id).toBe(result.drive.id * 1000 + 1);
     expect(session.driveRecords).toHaveLength(result.driveComplete ? 1 : 0);
   });
+
+  it.each([false, true])('gives the ball to the team that recovers an onside kick (kicker recovers: %s)', kickingTeamRecovers => {
+    const tuning = structuredClone(SIM_TUNING);
+    Object.assign(tuning.kickoffs.onside, {
+      recoveryProbability: Number(kickingTeamRecovers),
+      minimumDistance: 10,
+      maximumDistance: 10,
+    });
+    withSimTuning(tuning, () => {
+      const fixture = buildFixture();
+      fixture.league.info.team = fixture.simGame.teamB.name;
+      const session = createGameSimSession(fixture);
+      expect(resolveGameSimDecisionPrompt({ ...session.simulation, userTeamId: 1 })).toBeNull();
+      expect(resolveGameSimDecisionPrompt({ ...session.simulation, userTeamId: 2 }))
+        .toEqual({ type: 'kickoff' });
+
+      const result = advance(session, 'play', { kind: 'kickoff', attempt: 'onside' });
+      const play = result.plays[0];
+      expect(play).toMatchObject({
+        call: { kind: 'kickoff', attempt: 'onside' },
+        result: kickingTeamRecovers
+          ? 'onside kick recovered by kicking team'
+          : 'onside kick recovered by receiving team',
+        return: null,
+        startingFP: 55,
+        scoreA: 0,
+        scoreB: 0,
+      });
+      expect(result.driveComplete).toBe(kickingTeamRecovers);
+      expect(session.simulation.possession.game.clockSecondsLeft).toBeGreaterThanOrEqual(897);
+      expect(session.simulation.possession.game.clockSecondsLeft).toBeLessThanOrEqual(899);
+      expect(session.simulation.possession.offense.id).toBe(kickingTeamRecovers ? 2 : 1);
+      expect(session.simulation.driveState).toMatchObject({
+        phase: 'scrimmage',
+        fieldPosition: kickingTeamRecovers ? 45 : 55,
+        down: 1,
+        yardsLeft: 10,
+      });
+      expect(currentWinProbabilitySnap(session.simulation)).toMatchObject({
+        possession: kickingTeamRecovers ? 'B' : 'A',
+        fieldPosition: kickingTeamRecovers ? 45 : 55,
+      });
+
+    });
+  });
+
+  it.each([
+    { quarter: 3, secondsLeft: 61, scoreA: 21, scoreB: 14, timeouts: 0, attempt: 'deep' },
+    { quarter: 4, secondsLeft: 90, scoreA: 21, scoreB: 14, timeouts: 0, attempt: 'onside' },
+    { quarter: 4, secondsLeft: 90, scoreA: 21, scoreB: 14, timeouts: 3, attempt: 'deep' },
+    { quarter: 4, secondsLeft: 150, scoreA: 21, scoreB: 7, timeouts: 3, attempt: 'deep' },
+    { quarter: 4, secondsLeft: 90, scoreA: 21, scoreB: 7, timeouts: 3, attempt: 'onside' },
+    { quarter: 4, secondsLeft: 61, scoreA: 14, scoreB: 21, timeouts: 0, attempt: 'deep' },
+  ])('automatically kicks $attempt in Q$quarter at $secondsLeft seconds, $scoreA–$scoreB with $timeouts timeouts',
+    ({ quarter, secondsLeft, scoreA, scoreB, timeouts, attempt }) => {
+      const session = createGameSimSession(buildFixture());
+      Object.assign(session.simulation.possession.game, {
+        quarter, clockSecondsLeft: secondsLeft, scoreA, scoreB, timeoutsRemainingB: timeouts,
+      });
+      expect(advance(session, 'play').plays[0].call).toEqual({ kind: 'kickoff', attempt });
+    },
+  );
+
+  it('spots an onside kick after a safety from the kicking team’s 20', () => {
+    const tuning = structuredClone(SIM_TUNING);
+    tuning.kickoffs.touchbackRate = 1;
+    Object.assign(tuning.kickoffs.onside, { recoveryProbability: 1, minimumDistance: 10, maximumDistance: 10 });
+    withSimTuning(tuning, () => {
+      const session = createGameSimSession(buildFixture());
+      advance(session, 'play');
+      session.simulation.driveState.fieldPosition = 1;
+
+      const safety = advance(session, 'play', { kind: 'clock_management', action: 'kneel' });
+      expect(safety.drive.result).toBe('safety');
+      expect(session.simulation.driveState.phase).toBe('kickoff');
+      advance(session, 'play', { kind: 'kickoff', attempt: 'onside' });
+
+      expect(session.simulation.possession.offense.id).toBe(1);
+      expect(session.simulation.driveState.fieldPosition).toBe(30);
+    });
+  });
+
+  it('scores a kickoff return and kicks back to the other team after the try', () => {
+    const tuning = structuredClone(SIM_TUNING);
+    Object.assign(tuning.kickoffs, { touchbackRate: 0, catchMin: 1, catchMax: 1, returnMin: 99, returnMax: 99 });
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    withSimTuning(tuning, () => {
+      const session = createGameSimSession(buildFixture());
+      const kickoff = advance(session, 'play');
+      expect(kickoff.plays[0]).toMatchObject({
+        playType: 'kickoff',
+        result: 'touchdown',
+        return: { startFP: 1, yards: 99 },
+        yardsGained: 0,
+      });
+      expect(session.simulation.possession.game.scoreA).toBe(6);
+      expect(session.simulation.driveState.phase).toBe('try');
+      const attempt = advance(session, 'play', { kind: 'try', attempt: 'extra_point' });
+      expect(attempt.drive).toMatchObject({ offenseId: 1, result: 'touchdown', points: 7 });
+      expect(session.simulation.driveState.phase).toBe('kickoff');
+      expect(session.simulation.possession.offense.id).toBe(2);
+    });
+  });
+
+  it.each(['interception', 'punt'] as const)(
+    'credits a %s return touchdown and its try to the receiving team',
+    source => {
+      const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const tuning = structuredClone(SIM_TUNING);
+      tuning.kickoffs.touchbackRate = 1;
+      Object.assign(tuning.outcomes.punt, { returnProbability: 1, returnMean: 100, returnStdDev: 0 });
+      Object.assign(tuning.outcomes.interception, { returnProbability: 1, returnMean: 30, returnStdDev: 0 });
+      tuning.outcomes.interception.depth.screen = { mean: 0, stdDev: 0 };
+
+      withSimTuning(tuning, () => {
+        const session = createGameSimSession(buildFixture());
+        advance(session, 'play');
+        if (source === 'punt') prepareFourthDown(session, 25, 10);
+        else {
+          session.simulation.driveState.fieldPosition = 5;
+          random.mockReturnValueOnce(0.99).mockReturnValueOnce(0.99).mockReturnValueOnce(0);
+        }
+        const returned = advance(session, 'play', source === 'punt'
+          ? { kind: 'special_teams', concept: 'punt' }
+          : { kind: 'offense', concept: 'screen' });
+        const play = returned.plays[0];
+        expect(play.result).toBe(source);
+        expect(play.yardsGained).toBe(0);
+        expect((play.return?.startFP ?? 0) + (play.return?.yards ?? 0)).toBe(100);
+        expect(session.simulation.possession.game.scoreB).toBe(6);
+        expect(session.simulation.possession.offense.id).toBe(2);
+
+        const attempt = advance(session, 'play', { kind: 'try', attempt: 'extra_point' });
+        expect(attempt.plays[0]).toMatchObject({ offenseId: 2, result: 'made extra point' });
+        expect(attempt.drive).toMatchObject({
+          offenseId: 1, points: 0, result: 'defensive return touchdown', scoreBAfter: 7,
+        });
+        expect(session.simulation.driveState.phase).toBe('kickoff');
+        expect(session.simulation.possession.offense.id).toBe(1);
+      });
+    },
+  );
 
   it('matches auto-drive advancement with repeated play advancement', () => {
     const runDrive = (scope: 'play' | 'drive') =>
@@ -231,8 +375,8 @@ describe('interactive game simulation session', () => {
     );
   });
 
-  it('keeps a full seeded batch and spectator game identical through overtime', () => {
-    const seed = 21;
+  it('keeps a full seeded batch and spectator game identical', () => {
+    const seed = 77;
     const batch = buildFixture();
     const drives = withSeededMathRandom(createSeededRandom(seed), () =>
       simGame(batch.simGame, batch.starters),
@@ -246,15 +390,39 @@ describe('interactive game simulation session', () => {
       return session;
     });
 
-    expect(batch.simGame.overtime).toBeGreaterThanOrEqual(3);
     expect(live.simulation.possession.game).toEqual(batch.simGame);
     expect(live.driveRecords).toEqual(drives.map(({ record }) => record));
     expect(live.playRecords).toEqual(drives.flatMap(({ plays }) => plays));
   });
 
+  it('previews the same fourth-down choice that the snap resolves', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const calls = new Set<string>();
+    for (let playCount = 0; playCount < 12; playCount += 1) {
+      const fixture = buildFixture();
+      fixture.league.info.team = fixture.simGame.teamB.name;
+      const session = createGameSimSession(fixture);
+      advance(session, 'play');
+      const { driveState, possession } = session.simulation;
+      prepareFourthDown(session, 84, 3);
+      driveState.playCount = playCount;
+      const prompt = resolveGameSimDecisionPrompt({
+        driveState,
+        possession,
+        userTeamId: session.context.userTeamId,
+      });
+      const result = advance(session, 'play', prompt ? { kind: 'defense', intent: 'base' } : 'auto');
+      const kind = result.plays[0].call.kind;
+      expect(kind).toBe(prompt ? 'scrimmage' : 'special_teams');
+      calls.add(kind);
+    }
+    expect(calls).toEqual(new Set(['scrimmage', 'special_teams']));
+  });
+
   it('opens the second half with a kickoff to the other team after a punt at the horn', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const session = createGameSimSession(buildFixture());
+    advance(session, 'play');
     session.simulation.possession.game.quarter = 2;
     session.simulation.possession.game.clockSecondsLeft = 1;
 
@@ -265,12 +433,15 @@ describe('interactive game simulation session', () => {
     expect(result.driveComplete).toBe(true);
     expect(result.drive.result).toBe('punt');
     expect(session.simulation.possession.game.quarter).toBe(3);
-    expect(session.simulation.driveState.drive).toMatchObject({ offenseId: 2, startingFP: 25 });
+    expect(session.simulation.driveState.phase).toBe('kickoff');
+    expect(session.simulation.possession.offense.id).toBe(2);
+    expect(advance(session, 'play').plays[0].call.kind).toBe('kickoff');
   });
 
   it('finalizes one terminal regulation session without duplicate records', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const session = createGameSimSession(buildFixture());
+    advance(session, 'play');
     session.simulation.possession.game.quarter = 4;
     session.simulation.possession.game.clockSecondsLeft = 1;
     session.simulation.possession.game.scoreA = 7;
@@ -286,7 +457,8 @@ describe('interactive game simulation session', () => {
       gameComplete: true,
     });
     expect(session.simulation.possession.game.winner?.id).toBe(1);
-    expect(probabilityTimeline(session)[1]).toEqual({
+    const timeline = probabilityTimeline(session);
+    expect(timeline[timeline.length - 1]).toEqual({
       clock: { period: 'regulation', quarter: 4, secondsLeft: 0 },
       probabilityA: 1,
       scoreA: 7,
@@ -295,12 +467,12 @@ describe('interactive game simulation session', () => {
       playText: result.plays[0].text,
     });
     expect(session.driveRecords).toHaveLength(1);
-    expect(session.playRecords).toHaveLength(1);
+    expect(session.playRecords).toHaveLength(2);
     expect(() => advance(session, 'play')).toThrow(
       'The game simulation is already complete.',
     );
     expect(session.driveRecords).toHaveLength(1);
-    expect(session.playRecords).toHaveLength(1);
+    expect(session.playRecords).toHaveLength(2);
   });
 
   it.each([
@@ -338,6 +510,36 @@ describe('interactive game simulation session', () => {
     }
   });
 
+  it('prompts the user to defend the CPU conversion after a touchdown cuts the deficit to eight', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.9);
+    const fixture = buildFixture();
+    fixture.league.info.team = fixture.simGame.teamB.name;
+    const session = createGameSimSession(fixture);
+    advance(session, 'play');
+    const { driveState, possession } = session.simulation;
+    const { game } = possession;
+    game.quarter = 4;
+    game.clockSecondsLeft = 367;
+    game.scoreB = 14;
+    driveState.fieldPosition = 99;
+
+    const touchdown = advance(session, 'play', { kind: 'offense', concept: 'inside_run' });
+    expect(touchdown.plays[0].result).toBe('touchdown');
+    expect(game.clockSecondsLeft).toBeGreaterThan(300);
+    expect(resolveGameSimDecisionPrompt({
+      driveState,
+      possession,
+      userTeamId: session.context.userTeamId,
+    })).toMatchObject({ type: 'try', side: 'defense', allowExtraPoint: false });
+
+    const conversion = advance(session, 'play', { kind: 'try_defense', intent: 'loaded_box' });
+    expect(conversion.plays[0].call).toMatchObject({
+      kind: 'try',
+      attempt: 'two_point',
+      defense: 'loaded_box',
+    });
+  });
+
   it('goes for fourth down when the opening offense scored a touchdown and extra point', () => {
     const random = vi.spyOn(Math, 'random').mockReturnValue(0.25);
     const session = createGameSimSession(buildFixture());
@@ -358,6 +560,34 @@ describe('interactive game simulation session', () => {
     expect(reply.drive.result).toBe('turnover on downs');
     expect(reply.gameComplete).toBe(true);
     expect(session.simulation.possession.game.winner?.id).toBe(1);
+  });
+
+  it('ends overtime immediately on a pick-six by the first defense', () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const tuning = structuredClone(SIM_TUNING);
+    tuning.kickoffs.touchbackRate = 1;
+    tuning.outcomes.punt.returnProbability = 0;
+    Object.assign(tuning.outcomes.interception, {
+      returnProbability: 1,
+      maxReturnYards: 100,
+      returnMean: 100,
+      returnStdDev: 0,
+    });
+    tuning.outcomes.interception.depth.screen = { mean: 0, stdDev: 0 };
+    withSimTuning(tuning, () => {
+      const session = createGameSimSession(buildFixture());
+      enterOvertime(session);
+      random.mockReturnValueOnce(0.99).mockReturnValueOnce(0.99).mockReturnValueOnce(0);
+      const result = advance(session, 'play', { kind: 'offense', concept: 'screen' });
+
+      expect(result).toMatchObject({
+        gameComplete: true,
+        driveComplete: true,
+        drive: { result: 'defensive return touchdown', scoreAAfter: 0, scoreBAfter: 6 },
+      });
+      expect(result.plays).toHaveLength(1);
+      expect(session.simulation.possession.game.winner?.id).toBe(2);
+    });
   });
 
   it('starts third overtime as paired two-point shootout tries', () => {

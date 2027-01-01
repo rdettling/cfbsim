@@ -11,6 +11,7 @@ import type {
 import type { Team } from '../../types/domain';
 import type { OffenseTimeoutRequest, TimeoutRequest } from './clock';
 import { SIM_TUNING } from './config';
+import { isKickoffAttempt } from './kickoffs';
 
 export const CLOCK_MANAGEMENT_LABELS: Record<ClockManagementAction, string> = {
   spike: 'Spike',
@@ -71,6 +72,9 @@ export const isInteractiveStepInstruction = (
   if (callRecord.kind === 'special_teams') {
     return exactKeys(callRecord, ['kind', 'concept'])
       && (callRecord.concept === 'punt' || callRecord.concept === 'field_goal');
+  }
+  if (callRecord.kind === 'kickoff') {
+    return exactKeys(callRecord, ['kind', 'attempt']) && isKickoffAttempt(callRecord.attempt);
   }
   if (callRecord.kind === 'try') {
     return exactKeys(callRecord, ['kind', 'attempt'])

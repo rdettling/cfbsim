@@ -10,7 +10,7 @@ describe('punts', () => {
   });
 
   it('can pin an opponent or produce a touchback from the same short field', () => {
-    expect(resolvePunt(1, 55, 75)).toEqual({ nextFieldPosition: 6, touchback: false });
-    expect(resolvePunt(2, 55, 75)).toEqual({ nextFieldPosition: 20, touchback: true });
+    expect(resolvePunt(1, 55, 75)).toMatchObject({ nextFieldPosition: 6, touchback: false });
+    expect(resolvePunt(2, 55, 75)).toMatchObject({ nextFieldPosition: 20, touchback: true });
   });
 });

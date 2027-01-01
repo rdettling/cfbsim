@@ -1,4 +1,5 @@
-import { getPlayStartClock, SECONDS_PER_QUARTER } from '../../../src/domain/sim/clock';
+import { SECONDS_PER_QUARTER } from '../../../src/domain/sim/clock';
+import { winProbabilitySnapForPlay } from '../../../src/domain/sim/winProbability';
 import type { GameDetailRecord, GameRecord } from '../../../src/types/db';
 
 export const buildWinProbabilityGame = (game: GameRecord, detail: GameDetailRecord) => {
@@ -14,17 +15,7 @@ export const buildWinProbabilityGame = (game: GameRecord, detail: GameDetailReco
     if (drive.offenseId !== teamAId && drive.offenseId !== teamBId) {
       throw new Error(`Game ${id} has an invalid possession in drive ${drive.driveNum}.`);
     }
-    const possession = drive.offenseId === teamAId ? 'A' as const : 'B' as const;
-    return drive.plays.map(play => ({
-      phase: play.timing.kind === 'try' ? 'try' as const : 'scrimmage' as const,
-      clock: getPlayStartClock(play.timing),
-      scoreA: play.scoreA,
-      scoreB: play.scoreB,
-      possession,
-      fieldPosition: play.startingFP,
-      down: play.down,
-      yardsToGo: play.yardsLeft,
-    }));
+    return drive.plays.map(play => winProbabilitySnapForPlay(teamAId, drive, play));
   });
   const opening = states[0];
   const finalDrive = detail.drives.at(-1);

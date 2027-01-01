@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SIM_CALIBRATION_BENCHMARK } from './calibrationBenchmark';
 import {
   measureCalibration,
   scoreProductionMeasurements,
 } from './calibrationMetrics';
-import { SIM_TUNING } from '../../../src/domain/sim/config';
+import { SIM_TUNING, withSimTuning } from '../../../src/domain/sim/config';
 import {
   buildDriveConsistencyTuningCandidate,
   evaluateTuningCandidate,
@@ -84,14 +84,27 @@ describe('simulation tuner', () => {
     expect(candidate.outcomes.run.baseMean).toBeGreaterThan(
       SIM_TUNING.outcomes.run.baseMean,
     );
-    expect(candidate.outcomes.redZone.passPositiveYardsMultiplier).toBeLessThan(
-      SIM_TUNING.outcomes.redZone.passPositiveYardsMultiplier,
+    expect(candidate.outcomes.run.positiveMultiplier).toBe(
+      SIM_TUNING.outcomes.run.positiveMultiplier * 0.5,
+    );
+    expect(candidate.outcomes.goalLine.passPositiveYardsMultiplier).toBeLessThan(
+      SIM_TUNING.outcomes.goalLine.passPositiveYardsMultiplier,
     );
     expect(candidate.outcomes.drive.thirdDownPositiveYardsMultiplier).toBeLessThan(
       SIM_TUNING.outcomes.drive.thirdDownPositiveYardsMultiplier,
     );
-    expect(SIM_TUNING.outcomes.redZone.passPositiveYardsMultiplier)
-      .toBe(0.7682293723292196);
+    expect(SIM_TUNING.outcomes.goalLine.passPositiveYardsMultiplier).toBe(0.48);
+  });
+
+  it('rejects committed tuning outside the search bounds before simulating games', () => {
+    const tuning = structuredClone(SIM_TUNING);
+    tuning.outcomes.run.positiveMultiplier = 0.00005;
+    const evaluate = vi.fn();
+
+    expect(() => withSimTuning(tuning, () => (
+      searchSimulationTuning({ seed: 1, gamesPerSeed: 1 }, evaluate)
+    ))).toThrow('outcomes.run.positiveMultiplier');
+    expect(evaluate).not.toHaveBeenCalled();
   });
 
   it('evaluates real games without leaking candidate tuning', () => {

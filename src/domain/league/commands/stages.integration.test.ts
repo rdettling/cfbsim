@@ -151,6 +151,7 @@ const seedFullCycle = async () => {
         yardsLeft: 6,
         playType: 'run',
         yardsGained: 6,
+        return: null,
         result: 'touchdown',
         text: 'Test State scored.',
         header: '1st and goal',

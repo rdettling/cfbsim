@@ -1,7 +1,7 @@
 import type { PlayRecord } from '../../types/db';
 import type { PlayClock, WinProbabilitySnap } from '../../types/sim';
-import { getPlayStartClock, SECONDS_PER_QUARTER } from './clock';
-import { estimateWinProbability } from './winProbability';
+import { SECONDS_PER_QUARTER } from './clock';
+import { estimateWinProbability, winProbabilitySnapForPlay } from './winProbability';
 import coefficients from './winProbabilityCoefficients.json';
 
 export type WinProbabilityPoint = {
@@ -15,11 +15,12 @@ export type WinProbabilityPoint = {
 
 type TimelinePlay = Pick<
   PlayRecord,
-  'timing' | 'scoreA' | 'scoreB' | 'startingFP' | 'down' | 'yardsLeft' | 'header' | 'text'
+  'call' | 'timing' | 'scoreA' | 'scoreB' | 'startingFP' | 'down' | 'yardsLeft' | 'header' | 'text'
 >;
 
 type TimelineDrive = {
   offenseId: number;
+  result: string;
   plays: readonly TimelinePlay[];
 };
 
@@ -54,20 +55,8 @@ export const buildWinProbabilityTimeline = (
   };
 
   for (const drive of drives) {
-    const possession = drive.offenseId === game.teamAId ? 'A' : 'B';
     for (const play of drive.plays) {
-      if (previousPlay) {
-        addPoint({
-          phase: play.timing.kind === 'try' ? 'try' : 'scrimmage',
-          clock: getPlayStartClock(play.timing),
-          scoreA: play.scoreA,
-          scoreB: play.scoreB,
-          possession,
-          fieldPosition: play.startingFP,
-          down: play.down,
-          yardsToGo: play.yardsLeft,
-        });
-      }
+      if (previousPlay) addPoint(winProbabilitySnapForPlay(game.teamAId, drive, play));
       previousPlay = play;
     }
   }

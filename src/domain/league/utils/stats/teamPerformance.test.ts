@@ -19,6 +19,7 @@ const play = (overrides: Partial<DetailPlay> = {}): DetailPlay => ({
   yardsLeft: 10,
   playType: 'run',
   yardsGained: 5,
+  return: null,
   result: 'run',
   text: '',
   header: '',

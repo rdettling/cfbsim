@@ -86,6 +86,22 @@ describe('GameSimCoachPanel', () => {
     expect(markup).not.toContain('Tempo');
   });
 
+  it('shows both kickoff choices when the coach is kicking', () => {
+    const markup = renderToStaticMarkup(
+      <GameSimCoachPanel
+        {...baseProps}
+        decisionPrompt={{ type: 'kickoff' }}
+        managementSide={null}
+      />,
+    );
+
+    expect(markup).toContain('aria-label="Kickoff calls"');
+    expect(markup).toContain('Kick Deep');
+    expect(markup).toContain('Onside Kick');
+    expect(markup).not.toContain('Game management');
+    expect(markup).not.toContain('Run play calls');
+  });
+
   it('shows kick and two-point concepts for an optional offensive try', () => {
     const markup = renderToStaticMarkup(
       <GameSimCoachPanel

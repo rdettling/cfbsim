@@ -43,6 +43,7 @@ describe('participant audit', () => {
       yardsLeft: 10,
       playType: 'run',
       yardsGained: 5,
+      return: null,
       result: 'run',
       text: '',
       header: '',

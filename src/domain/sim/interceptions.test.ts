@@ -12,11 +12,11 @@ describe('interception placement', () => {
 
       expect(deep).toEqual(resolveInterception(1, 'deep_pass', 40));
       expect(deep.turnoverSpot).toBeGreaterThan(quick.turnoverSpot);
-      expect(quick.returnYards).toBe(0);
+      expect(quick.return).toBeNull();
     });
   });
 
-  it('ends a long return at the opponent’s 1 without crediting offensive yards', () => {
+  it('lets a long return reach the end zone without crediting offensive yards', () => {
     const tuning = structuredClone(SIM_TUNING);
     Object.assign(tuning.outcomes.interception, {
       returnProbability: 1,
@@ -26,7 +26,8 @@ describe('interception placement', () => {
     tuning.outcomes.interception.depth.screen = { mean: 0, stdDev: 0 };
 
     expect(withSimTuning(tuning, () => resolveInterception(1, 'screen', 5))).toEqual({
-      outcome: 'interception', yards: 0, turnoverSpot: 1, returnYards: 4, touchback: false,
+      outcome: 'interception', yards: 0, turnoverSpot: 0,
+      return: { startFP: 95, yards: 5 }, touchback: false,
     });
   });
 });

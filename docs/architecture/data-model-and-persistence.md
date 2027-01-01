@@ -6,7 +6,7 @@ and transaction ownership. IndexedDB is the runtime source of truth.
 ## IndexedDB Schema
 
 `DB_VERSION` in `src/db/db.ts` defines the single current destructive schema
-epoch for every authoritative persisted shape. The current epoch is 33.
+epoch for every authoritative persisted shape.
 
 | Store | Key | Value |
 | --- | --- | --- |

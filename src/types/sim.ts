@@ -1,10 +1,12 @@
 import type { Team } from './domain';
 import type {
+  BallReturn,
   ClockManagementAction,
   ClockTempo,
   DefensiveIntent,
   DriveRecord,
   OffensiveConcept,
+  PlayCall,
   PlayRecord,
   PlayerRecord,
 } from './db';
@@ -80,7 +82,7 @@ export type InterceptionOutcome = {
   yards: 0;
   // Measured from the original offense's goal line.
   turnoverSpot: number;
-  returnYards: number;
+  return: BallReturn | null;
   touchback: boolean;
 };
 
@@ -92,7 +94,7 @@ export type ScrimmageOutcome =
 export interface SimDrive {
   record: DriveRecord;
   plays: PlayRecord[];
-  nextFieldPosition: number;
+  nextFieldPosition: number | null;
 }
 
 export interface StartersCache {
@@ -119,6 +121,7 @@ export type InteractivePlayInstruction =
   | { kind: 'defense'; intent: DefensiveIntent }
   | { kind: 'clock_management'; action: ClockManagementAction }
   | { kind: 'special_teams'; concept: 'punt' | 'field_goal' }
+  | Extract<PlayCall, { kind: 'kickoff' }>
   | { kind: 'try'; attempt: 'extra_point' }
   | { kind: 'try_offense'; concept: OffensiveConcept }
   | { kind: 'try_defense'; intent: DefensiveIntent };
@@ -138,7 +141,7 @@ export interface InteractiveStepInstruction {
 
 export interface InteractiveDriveState {
   drive: DriveRecord;
-  phase: 'scrimmage' | 'try';
+  phase: 'kickoff' | 'scrimmage' | 'try';
   tryOrigin: 'touchdown' | 'overtime_shootout' | null;
   tryTiming: Extract<import('./db').PlayTiming, { kind: 'try' }> | null;
   automaticOffenseIntent: 'standard' | 'field_goal_kick_next';
@@ -153,5 +156,6 @@ export type InteractiveStepResult = {
   play: PlayRecord;
 } & (
   | { driveComplete: false; nextFieldPosition: null }
-  | { driveComplete: true; nextFieldPosition: number }
+  // A completed drive with no next field position schedules a kickoff.
+  | { driveComplete: true; nextFieldPosition: number | null }
 );

@@ -1,3 +1,4 @@
+import { isKickoffOnlyDrive } from '../../../sim/returns';
 import type { GameDetailRecord, GameRecord } from '../../../../types/db';
 import type { Team } from '../../../../types/domain';
 import type { AdvancedUnitStats } from '../../../../types/stats';
@@ -141,6 +142,7 @@ export const buildTeamPerformance = (
 
   details.filter(detail => completedGameIds.has(detail.gameId)).forEach(detail => {
     detail.drives.forEach(drive => {
+      if (isKickoffOnlyDrive(drive.plays)) return;
       const offense = byTeamId.get(drive.offenseId)?.offense;
       const defense = byTeamId.get(drive.defenseId)?.defense;
       if (!offense || !defense) return;

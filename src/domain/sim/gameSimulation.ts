@@ -8,8 +8,8 @@ import type {
 } from '../../types/sim';
 import { SECONDS_PER_QUARTER } from './clock';
 import { AUTO_STEP_INSTRUCTION } from './clockManagement';
-import { startInteractiveDrive, startOvertimeShootoutDrive, stepInteractiveDrive } from './drive';
-import { kickoffStartFieldPosition } from './kickoffs';
+import { startInteractiveDrive, startKickoffDrive, startOvertimeShootoutDrive, stepInteractiveDrive } from './drive';
+import { isDefensiveReturnTouchdown } from './returns';
 
 const OT_START_YARD_LINE = 75;
 
@@ -51,7 +51,7 @@ export const startGameSimulation = (game: SimGame, starters: StartersCache): Gam
   return {
     openingIsTeamA,
     possession,
-    driveState: startInteractiveDrive(possession, kickoffStartFieldPosition(), 0),
+    driveState: startKickoffDrive(possession, 0),
   };
 };
 
@@ -69,9 +69,21 @@ const startOvertimePossession = (
     : startInteractiveDrive(possession, OT_START_YARD_LINE, driveNum);
 };
 
-const advancePossession = (simulation: GameSimulation, nextFieldPosition: number) => {
+const finishGame = (game: SimGame) => {
+  const teamAWon = game.scoreA > game.scoreB;
+  game.winner = teamAWon ? game.teamA : game.teamB;
+  game.resultA = teamAWon ? 'W' : 'L';
+  game.resultB = teamAWon ? 'L' : 'W';
+};
+
+const advancePossession = (simulation: GameSimulation, nextFieldPosition: number | null) => {
   const { game, offense, starters, overtimePossession } = simulation.possession;
   const nextDriveNum = simulation.driveState.drive.driveNum + 1;
+
+  if (overtimePossession !== null && simulation.driveState.drive.result === 'defensive return touchdown') {
+    finishGame(game);
+    return;
+  }
 
   if (overtimePossession === 0) {
     startOvertimePossession(simulation, 1, nextDriveNum);
@@ -85,23 +97,19 @@ const advancePossession = (simulation: GameSimulation, nextFieldPosition: number
       const overtimeDriveNum = overtimePossession === null ? nextDriveNum + 1 : nextDriveNum;
       startOvertimePossession(simulation, 0, overtimeDriveNum);
     } else {
-      const teamAWon = game.scoreA > game.scoreB;
-      game.winner = teamAWon ? game.teamA : game.teamB;
-      game.resultA = teamAWon ? 'W' : 'L';
-      game.resultB = teamAWon ? 'L' : 'W';
+      finishGame(game);
     }
     return;
   }
 
   const halftime = game.quarter === 3 && game.clockSecondsLeft === SECONDS_PER_QUARTER;
+  const afterSafety = !halftime && simulation.driveState.drive.result === 'safety';
   const offenseIsTeamA = halftime ? !simulation.openingIsTeamA : offense.id !== game.teamA.id;
   const possession = createPossession(game, starters, offenseIsTeamA, null);
   simulation.possession = possession;
-  simulation.driveState = startInteractiveDrive(
-    possession,
-    halftime ? kickoffStartFieldPosition() : nextFieldPosition,
-    nextDriveNum,
-  );
+  simulation.driveState = halftime || nextFieldPosition === null
+    ? startKickoffDrive(possession, nextDriveNum, afterSafety)
+    : startInteractiveDrive(possession, nextFieldPosition, nextDriveNum);
 };
 
 export const stepGameSimulation = (
@@ -114,7 +122,12 @@ export const stepGameSimulation = (
 
   const result = stepInteractiveDrive(simulation.possession, simulation.driveState, instruction);
   simulation.driveState = result.state;
-  if (result.driveComplete) advancePossession(simulation, result.nextFieldPosition);
+  if (result.driveComplete) {
+    advancePossession(simulation, result.nextFieldPosition);
+  } else if (isDefensiveReturnTouchdown(result.play)) {
+    const { game, starters, defense } = simulation.possession;
+    simulation.possession = createPossession(game, starters, defense.id === game.teamA.id, null);
+  }
   return result;
 };
 

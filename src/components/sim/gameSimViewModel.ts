@@ -42,8 +42,9 @@ export const buildGameSimViewModel = ({
     down,
     yardsLeft,
     fieldPosition,
-    label: driveState?.phase === 'try'
-      ? 'Try'
+    label: driveState?.phase === 'kickoff' ? 'Kickoff'
+      : driveState?.phase === 'try'
+        ? 'Try'
       : !driveState && lastPlay
         ? lastPlay.header
         : buildNextHeader(fieldPosition, down, yardsLeft),
@@ -55,7 +56,7 @@ export const buildGameSimViewModel = ({
   };
   const isTeamAOnOffense = Boolean(possession && possession.offense.id === possession.game.teamA.id);
   const isBusy = phase === 'preparing' || phase === 'advancing' || phase === 'finalizing';
-  const userSide: GameSimUserSide = driveState?.phase === 'try'
+  const userSide: GameSimUserSide = driveState?.phase === 'try' || driveState?.phase === 'kickoff'
     ? null
     : context?.userTeamId && possession?.offense.id === context.userTeamId
       ? 'offense'

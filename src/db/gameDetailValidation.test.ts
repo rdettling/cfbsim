@@ -11,11 +11,15 @@ import {
   assertGameDetailReferences,
 } from './gameDetailValidation';
 import { buildGameDetail } from '../domain/league/gameDetails';
+import { AUTO_STEP_INSTRUCTION } from '../domain/sim/clockManagement';
+import { SIM_TUNING, withSimTuning } from '../domain/sim/config';
 import { hydrateGame, simGame } from '../domain/sim/engine';
+import { advanceSimulationDrive, startGameSimulation } from '../domain/sim/gameSimulation';
 import {
   buildStartersCacheFromPlayers,
   createGameLogsFromPlays,
 } from '../domain/sim/statistics';
+import { createSeededRandom, withSeededMathRandom } from '../domain/utils/random';
 
 const zeroStats = (playerId: number) => ({
   playerId,
@@ -76,6 +80,33 @@ const completedGame = (overrides: Partial<GameRecord> = {}): GameRecord => ({
   ...overrides,
 });
 
+const buildSimulationFixture = () => {
+  const teamA = buildTestTeam({ id: 1, name: 'Alpha' });
+  const teamB = buildTestTeam({ id: 2, name: 'Beta', abbreviation: 'BET' });
+  const positions = ['qb', 'rb', 'wr', 'te', 'k', 'p', 'dl', 'lb', 'cb', 's'];
+  const roster = [teamA, teamB].flatMap((team, teamIndex) =>
+    positions.map((pos, index) => buildTestPlayer({
+      id: teamIndex * 100 + index + 1,
+      teamId: team.id,
+      pos,
+      starter: true,
+    })),
+  );
+  const starters = buildStartersCacheFromPlayers(roster);
+  const upcoming = completedGame({
+    winnerId: null,
+    resultA: null,
+    resultB: null,
+    overtime: 0,
+    quarter: 1,
+    clockSecondsLeft: 900,
+    scoreA: null,
+    scoreB: null,
+  });
+  const simulated = hydrateGame(upcoming, new Map([[1, teamA], [2, teamB]]));
+  return { roster, starters, simulated };
+};
+
 const regulationDetail = (): GameDetailRecord => ({
   gameId: 1,
   year: 2026,
@@ -94,6 +125,7 @@ const regulationDetail = (): GameDetailRecord => ({
       yardsLeft: 6,
       playType: 'run',
       yardsGained: 6,
+      return: null,
       result: 'touchdown',
       text: 'Runner scored on an inside run.',
       header: '1st and goal',
@@ -135,6 +167,7 @@ const overtimeDetail = (): GameDetailRecord => ({
         yardsLeft: 3,
         playType: 'run',
         yardsGained: 3,
+        return: null,
         result: 'made two point run',
         text: 'Alpha converted the two-point try.',
         header: 'Two-Point Try',
@@ -165,6 +198,7 @@ const overtimeDetail = (): GameDetailRecord => ({
         yardsLeft: 3,
         playType: 'run',
         yardsGained: 1,
+        return: null,
         result: 'failed two point run',
         text: 'Beta was stopped on the two-point try.',
         header: 'Two-Point Try',
@@ -191,6 +225,13 @@ const players = [
 ];
 
 describe('current game-detail validation', () => {
+  it('rejects a return attached to an offensive touchdown', () => {
+    const detail = regulationDetail();
+    detail.drives[0].plays[0].return = { startFP: 25, yards: 75 };
+
+    expect(() => assertCurrentGameDetailRecord(detail)).toThrow(/return on a play/);
+  });
+
   it('accepts exact regulation and overtime details with current references', () => {
     expect(() => assertGameDetailReferences({
       details: [regulationDetail()],
@@ -205,29 +246,7 @@ describe('current game-detail validation', () => {
   });
 
   it('accepts a complete detail emitted by the production simulation path', () => {
-    const teamA = buildTestTeam({ id: 1, name: 'Alpha' });
-    const teamB = buildTestTeam({ id: 2, name: 'Beta', abbreviation: 'BET' });
-    const positions = ['qb', 'rb', 'wr', 'te', 'k', 'p', 'dl', 'lb', 'cb', 's'];
-    const roster = [teamA, teamB].flatMap((team, teamIndex) =>
-      positions.map((pos, index) => buildTestPlayer({
-        id: teamIndex * 100 + index + 1,
-        teamId: team.id,
-        pos,
-        starter: true,
-      })),
-    );
-    const starters = buildStartersCacheFromPlayers(roster);
-    const upcoming = completedGame({
-      winnerId: null,
-      resultA: null,
-      resultB: null,
-      overtime: 0,
-      quarter: 1,
-      clockSecondsLeft: 900,
-      scoreA: null,
-      scoreB: null,
-    });
-    const simulated = hydrateGame(upcoming, new Map([[1, teamA], [2, teamB]]));
+    const { roster, starters, simulated } = buildSimulationFixture();
     let randomState = 0x9e3779b9;
     const random = vi.spyOn(Math, 'random').mockImplementation(() => {
       randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
@@ -265,6 +284,40 @@ describe('current game-detail validation', () => {
     } finally {
       random.mockRestore();
     }
+  });
+
+  it.each([false, true])('validates saved possession after an onside kick (kicker recovers: %s)', kickingTeamRecovers => {
+    const tuning = structuredClone(SIM_TUNING);
+    tuning.kickoffs.onside.recoveryProbability = Number(kickingTeamRecovers);
+    const { starters, simulated } = buildSimulationFixture();
+    const simulation = startGameSimulation(simulated, starters);
+    const drives = withSimTuning(tuning, () => withSeededMathRandom(createSeededRandom(925), () => {
+      const firstDrive = advanceSimulationDrive(simulation, firstPlay => firstPlay
+        ? { ...AUTO_STEP_INSTRUCTION, call: { kind: 'kickoff', attempt: 'onside' } }
+        : AUTO_STEP_INSTRUCTION);
+      const drives = [firstDrive];
+      while (!simulated.winner) drives.push(advanceSimulationDrive(simulation));
+      return drives;
+    }));
+    const plays = drives.flatMap(drive => drive.plays);
+    const detail = buildGameDetail(
+      simulated.id, simulated.year, drives.map(drive => drive.record), plays,
+      createGameLogsFromPlays(simulated, plays, starters),
+    );
+    assertCurrentGameDetailRecord(detail);
+
+    const kickoff = detail.drives[0].plays[0];
+    kickoff.call = { kind: 'kickoff', attempt: 'deep' };
+    expect(() => assertCurrentGameDetailRecord(detail)).toThrow(/result that disagrees with its play call/);
+    kickoff.call = { kind: 'kickoff', attempt: 'onside' };
+
+    if (kickingTeamRecovers) {
+      detail.drives[1].startingFP += 1;
+      detail.drives[1].plays[0].startingFP += 1;
+    } else {
+      detail.drives[0].plays[1].startingFP += 1;
+    }
+    expect(() => assertCurrentGameDetailRecord(detail)).toThrow(/incoherent onside recovery/);
   });
 
   it('rejects missing, unknown, unfinished, and malformed nested fields', () => {
@@ -377,6 +430,7 @@ describe('current game-detail validation', () => {
       yardsLeft: 3,
       playType: 'extra point',
       yardsGained: 0,
+      return: null,
       result: 'made extra point',
       text: 'The extra point was good.',
       header: 'Extra Point',
@@ -398,6 +452,7 @@ describe('current game-detail validation', () => {
       yardsLeft: 10,
       playType: 'run' as const,
       yardsGained: 1,
+      return: null,
       result: 'run' as const,
       text: 'Runner gained one yard.',
       header: '1st and 10',

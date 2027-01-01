@@ -150,6 +150,7 @@ describe('loadSuperlatives', () => {
     expect(getGameDetailsByYear).toHaveBeenCalledWith(2025);
 
     const play = {
+      call: { kind: 'scrimmage', offense: 'inside_run', defense: 'base' },
       timing: { kind: 'overtime', period: 1 },
       startingFP: 75,
       down: 1,
@@ -161,8 +162,8 @@ describe('loadSuperlatives', () => {
       gameId: 1,
       year: 2025,
       drives: [
-        { offenseId: teamB.id, plays: [{ ...play, scoreA: 0, scoreB: 0 }] },
-        { offenseId: teamA.id, plays: [{ ...play, scoreA: 0, scoreB: 14 }] },
+        { offenseId: teamB.id, result: 'touchdown', plays: [{ ...play, scoreA: 0, scoreB: 0 }] },
+        { offenseId: teamA.id, result: 'touchdown', plays: [{ ...play, scoreA: 0, scoreB: 14 }] },
       ],
     } as unknown as GameDetailRecord;
     vi.mocked(getGameDetailsByYear).mockResolvedValue([detail]);
@@ -199,7 +200,9 @@ describe('loadSuperlatives', () => {
       year: 2025,
       drives: [{
         offenseId: teamA.id,
+        result: 'touchdown',
         plays: [0, deficit].map(scoreB => ({
+          call: { kind: 'scrimmage', offense: 'inside_run', defense: 'base' },
           timing,
           startingFP: 25,
           down: 1,

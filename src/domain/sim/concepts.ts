@@ -3,6 +3,7 @@ import type { PlaySituation } from '../../types/sim';
 import { SIM_TUNING } from './config';
 import { isDefensiveIntent } from './defensiveIntents';
 import { isClockManagementAction } from './clockManagement';
+import { isKickoffAttempt } from './kickoffs';
 
 export const RUN_CONCEPTS = ['inside_run', 'outside_run', 'option'] as const;
 export const PASS_CONCEPTS = [
@@ -34,6 +35,7 @@ export const isOffensiveConcept = (value: unknown): value is OffensiveConcept =>
   typeof value === 'string' && OFFENSIVE_CONCEPTS.includes(value as OffensiveConcept);
 
 export const playTypeForCall = (call: PlayCall) => {
+  if (call.kind === 'kickoff') return 'kickoff';
   if (call.kind === 'try') {
     if (call.attempt === 'extra_point') return 'extra point';
     return RUN_SET.has(call.offense) ? 'run' : 'pass';
@@ -48,6 +50,9 @@ export const playTypeForCall = (call: PlayCall) => {
 export const isPlayCall = (value: unknown): value is PlayCall => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const record = value as Record<string, unknown>;
+  if (record.kind === 'kickoff') {
+    return Object.keys(record).length === 2 && isKickoffAttempt(record.attempt);
+  }
   if (record.kind === 'scrimmage') {
     return Object.keys(record).length === 3
       && isOffensiveConcept(record.offense)

@@ -9,7 +9,7 @@ import { defensiveProfile } from './defensiveIntents';
 import { resolveInterception } from './interceptions';
 
 export type SimOutcomeContext =
-  | { kind: 'scrimmage'; playId: number; down: 1 | 2 | 3 | 4 }
+  | { kind: 'scrimmage'; playId: number; down: 1 | 2 | 3 | 4; yardsLeft: number }
   | { kind: 'try' };
 
 const gaussian = (mean: number, stdDev: number, random: () => number) => {
@@ -42,6 +42,19 @@ const executionFactor = (offense: Team, defense: Team, game?: SimGame) => {
   return ratingDiff / SIM_TUNING.outcomes.executionDiffDivisor;
 };
 
+const goalLinePressure = (fieldPosition: number) => {
+  const distance = (100 - fieldPosition) / SIM_TUNING.outcomes.goalLine.halfEffectYards;
+  return 1 / (1 + distance ** 4);
+};
+
+const goalLineMultiplier = (fieldPosition: number, multiplierAtGoalLine: number, matchupMultiplier: number) => {
+  const evenMatchup = 1 - (1 - multiplierAtGoalLine) * goalLinePressure(fieldPosition);
+  return evenMatchup ** (1 / matchupMultiplier);
+};
+
+// A small loss that rounds to zero is recorded as zero yards.
+const roundYards = (yards: number) => Math.round(yards) + 0;
+
 const passYards = (
   concept: PassConcept,
   intent: DefensiveIntent,
@@ -64,28 +77,43 @@ const passYards = (
       * defenseProfile.stdDevMultiplier,
     random,
   );
-  if (rawYardage < 0) return Math.round(rawYardage);
+  if (rawYardage < 0) return roundYards(rawYardage);
   const multiplied = rawYardage + SIM_TUNING.outcomes.pass.positiveMultiplier
     * profile.positiveMultiplier
     * defenseProfile.positiveMultiplier
     * (rawYardage ** SIM_TUNING.outcomes.passPositivePower);
-  const redZoneMultiplier = context.kind === 'scrimmage' && fieldPosition >= 80
-    ? SIM_TUNING.outcomes.redZone.passPositiveYardsMultiplier
-    : 1;
+  const ratingMult = ratingMultiplier(offense, defense, game);
+  const goalLine = goalLineMultiplier(
+    fieldPosition, SIM_TUNING.outcomes.goalLine.passPositiveYardsMultiplier, ratingMult,
+  );
   const driveMultiplier = context.kind === 'scrimmage' && context.down === 3
     ? SIM_TUNING.outcomes.drive.thirdDownPositiveYardsMultiplier
     : 1;
-  const ratingMult = ratingMultiplier(offense, defense, game);
   const adjusted = multiplied > 0
-    ? multiplied * redZoneMultiplier * driveMultiplier * ratingMult
+    ? multiplied * goalLine * driveMultiplier * ratingMult
     : multiplied;
-  return Math.min(Math.round(adjusted), 99);
+  return Math.min(roundYards(adjusted), 99);
 };
 
 const sackYards = (random: () => number) => Math.min(
   Math.round(gaussian(SIM_TUNING.outcomes.sack.baseMean, SIM_TUNING.outcomes.sack.stdDev, random)),
   0
 );
+
+const shapeShortYardageRun = (yards: number, fieldPosition: number, context: SimOutcomeContext) => {
+  if (context.kind !== 'scrimmage' || context.down < 3) return yards;
+
+  const {
+    halfEffectYards, stuffedGainMultiplier, oneYardGainMultiplier, breakawayYards, breakawayGainMultiplier,
+  } = SIM_TUNING.outcomes.drive.shortYardageRun;
+  const pressure = (1 - goalLinePressure(fieldPosition)) / (1 + (context.yardsLeft / halfEffectYards) ** 6);
+  // The front contests the last yards to the sticks. Bigger gains escape that traffic.
+  const yardsPastStop = Math.max(0, yards - (context.yardsLeft - 1));
+  const contestedGain = stuffedGainMultiplier + (oneYardGainMultiplier - stuffedGainMultiplier) / context.yardsLeft ** 2;
+  const breakaway = (yardsPastStop / breakawayYards) ** 4;
+  const multiplier = (contestedGain + breakaway * breakawayGainMultiplier) / (1 + breakaway);
+  return yards + yardsPastStop * pressure * (multiplier - 1);
+};
 
 const runYards = (
   concept: RunConcept,
@@ -99,31 +127,28 @@ const runYards = (
 ) => {
   const profile = SIM_TUNING.concepts.run[concept];
   const defenseProfile = defensiveProfile(intent, concept);
+  const ratingMult = ratingMultiplier(offense, defense, game);
   const meanYardage = SIM_TUNING.outcomes.run.baseMean
     * profile.meanMultiplier
-    * defenseProfile.meanMultiplier;
+    * defenseProfile.meanMultiplier
+    * goalLineMultiplier(fieldPosition, SIM_TUNING.outcomes.goalLine.runMeanMultiplier, ratingMult);
   const rawYardage = sampleYards(
     meanYardage,
     SIM_TUNING.outcomes.run.stdDev
       * profile.stdDevMultiplier
       * defenseProfile.stdDevMultiplier,
   );
-  if (rawYardage < 0) return Math.round(rawYardage);
+  if (rawYardage < 0) return roundYards(rawYardage);
   const multiplied = rawYardage + SIM_TUNING.outcomes.run.positiveMultiplier
     * profile.positiveMultiplier
     * defenseProfile.positiveMultiplier
     * (rawYardage ** SIM_TUNING.outcomes.runPositivePower);
-  const redZoneMultiplier = context.kind === 'scrimmage' && fieldPosition >= 80
-    ? SIM_TUNING.outcomes.redZone.runPositiveYardsMultiplier
-    : 1;
   const driveMultiplier = context.kind === 'scrimmage' && context.down === 3
     ? SIM_TUNING.outcomes.drive.thirdDownPositiveYardsMultiplier
     : 1;
-  const ratingMult = ratingMultiplier(offense, defense, game);
-  const adjusted = multiplied > 0
-    ? multiplied * redZoneMultiplier * driveMultiplier * ratingMult
-    : multiplied;
-  return Math.min(Math.round(adjusted), 99);
+  const shaped = shapeShortYardageRun(multiplied * driveMultiplier, fieldPosition, context);
+  const adjusted = shaped > 0 ? shaped * ratingMult : shaped;
+  return Math.min(roundYards(adjusted), 99);
 };
 
 const clamp = (value: number, minimum: number, maximum: number) =>
@@ -179,14 +204,14 @@ export const simPass = (
     return { outcome: 'pass', yards };
   }
   if (randInterception < intRate) {
-    if (context.kind === 'scrimmage' && (game?.overtime ?? 0) === 0) {
+    if (context.kind === 'scrimmage') {
       return resolveInterception(context.playId, concept, fieldPosition);
     }
     return {
       outcome: 'interception',
       yards: 0,
       turnoverSpot: fieldPosition,
-      returnYards: 0,
+      return: null,
       touchback: false,
     };
   }

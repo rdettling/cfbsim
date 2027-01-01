@@ -9,11 +9,12 @@ import type {
 import { OFFENSIVE_CONCEPTS } from '../../../src/domain/sim/concepts';
 import { DEFENSIVE_INTENTS } from '../../../src/domain/sim/defensiveIntents';
 import { twoPointSucceeded } from '../../../src/domain/sim/conversions';
+import { pointsForPlayResult } from '../../../src/domain/sim/driveScoring';
+import { isDefensiveReturnTouchdown, isKickoffOnlyDrive, returnScored } from '../../../src/domain/sim/returns';
 import {
   percentile,
   populationStandardDeviation,
   SIM_CALIBRATION_BENCHMARK,
-  type CalibrationTarget,
 } from './calibrationBenchmark';
 import {
   measureCalibration,
@@ -45,15 +46,55 @@ type MetricPlay = Pick<
   | 'down'
   | 'yardsLeft'
   | 'yardsGained'
+  | 'return'
   | 'playType'
   | 'result'
   | 'startingFP'
   | 'timing'
 >;
 
+const isScrimmageSnap = (play: MetricPlay) => play.call.kind !== 'try'
+  && (play.playType === 'run' || play.playType === 'pass');
+
 export type MetricDrive = {
   record: Pick<DriveRecord, 'result' | 'points' | 'startingFP'>;
   plays: readonly MetricPlay[];
+};
+
+type GoalToGoCounts = {
+  yardsToGoal: number;
+  run: { attempts: number; touchdowns: number };
+  pass: { attempts: number; touchdowns: number };
+};
+
+type ShortYardageCounts = {
+  down: 3 | 4;
+  yardsLeft: number;
+  run: { attempts: number; conversions: number };
+  pass: { attempts: number; conversions: number };
+};
+
+type OpenFieldRushingCounts = {
+  attempts: number;
+  zeroOrNegative: number;
+  gainsAtLeast10: number;
+  gainsAtLeast20: number;
+  gainsAtLeast40: number;
+  gainsAtLeast60: number;
+  touchdowns: number;
+};
+
+type FourthDownKickCounts = {
+  yardsLeft: number;
+  snaps: number;
+  attempts: number;
+};
+
+type RedZoneKickingCounts = {
+  trips: number;
+  attempts: number;
+  makes: number;
+  earlyFourthDown: FourthDownKickCounts[];
 };
 
 type EqualTeamMetrics = {
@@ -79,6 +120,8 @@ type EqualTeamMetrics = {
   madeFieldGoalsPerGame: number;
   fieldGoalMakeRate: number;
   touchdownsPerGame: number;
+  returnTouchdownsPerGame: { kickoff: number; punt: number; interception: number };
+  onsideKicks: { attempts: number; recoveries: number; perGame: number; recoveryRate: number };
   turnoversPerGame: number;
   fumblesLostPerGame: number;
   thirdDownAttemptsPerGame: number;
@@ -88,6 +131,10 @@ type EqualTeamMetrics = {
   redZoneTripsPerGame: number;
   redZoneScoringRate: number;
   redZoneTouchdownRate: number;
+  redZoneKicking: RedZoneKickingCounts;
+  goalToGo: GoalToGoCounts[];
+  openFieldShortYardage: ShortYardageCounts[];
+  openFieldRushing: OpenFieldRushingCounts;
   overtimeGameRate: number;
   fieldPosition: {
     minimum: number;
@@ -200,7 +247,7 @@ type TryMetrics = {
   skippedTries: number;
   automaticDecisionReasons: {
     ordinaryExtraPoint: number;
-    lateRegulationTwoPoint: number;
+    regulationTwoPoint: number;
     firstOvertimeTieTwoPoint: number;
     mandatorySecondOvertimeTwoPoint: number;
     shootoutTwoPoint: number;
@@ -254,6 +301,8 @@ type EqualTeamTotals = {
   fieldGoals: number;
   madeFieldGoals: number;
   touchdowns: number;
+  returnTouchdowns: { kickoff: number; punt: number; interception: number };
+  onsideKicks: { attempts: number; recoveries: number };
   thirdDownAttempts: number;
   thirdDownConversions: number;
   fourthDownAttempts: number;
@@ -261,6 +310,10 @@ type EqualTeamTotals = {
   redZoneTrips: number;
   redZoneScores: number;
   redZoneTouchdowns: number;
+  redZoneKicking: RedZoneKickingCounts;
+  goalToGo: GoalToGoCounts[];
+  openFieldShortYardage: ShortYardageCounts[];
+  openFieldRushing: OpenFieldRushingCounts;
   overtimeGames: number;
   minimumFieldPosition: number;
   maximumFieldPosition: number;
@@ -303,7 +356,7 @@ type EqualTeamTotals = {
   twoPointsMade: number;
   skippedTries: number;
   ordinaryExtraPointDecisions: number;
-  lateRegulationTwoPointDecisions: number;
+  regulationTwoPointDecisions: number;
   firstOvertimeTieTwoPointDecisions: number;
   mandatorySecondOvertimeTwoPointDecisions: number;
   shootoutTwoPointDecisions: number;
@@ -371,6 +424,8 @@ export const createEqualTeamTotals = (): EqualTeamTotals => ({
   fieldGoals: 0,
   madeFieldGoals: 0,
   touchdowns: 0,
+  returnTouchdowns: { kickoff: 0, punt: 0, interception: 0 },
+  onsideKicks: { attempts: 0, recoveries: 0 },
   thirdDownAttempts: 0,
   thirdDownConversions: 0,
   fourthDownAttempts: 0,
@@ -378,6 +433,36 @@ export const createEqualTeamTotals = (): EqualTeamTotals => ({
   redZoneTrips: 0,
   redZoneScores: 0,
   redZoneTouchdowns: 0,
+  redZoneKicking: {
+    trips: 0,
+    attempts: 0,
+    makes: 0,
+    earlyFourthDown: Array.from({ length: 4 }, (_, index) => ({
+      yardsLeft: index + 1,
+      snaps: 0,
+      attempts: 0,
+    })),
+  },
+  goalToGo: Array.from({ length: 10 }, (_, index) => ({
+    yardsToGoal: index + 1,
+    run: { attempts: 0, touchdowns: 0 },
+    pass: { attempts: 0, touchdowns: 0 },
+  })),
+  openFieldShortYardage: ([3, 4] as const).flatMap(down => Array.from({ length: 3 }, (_, index) => ({
+    down,
+    yardsLeft: index + 1,
+    run: { attempts: 0, conversions: 0 },
+    pass: { attempts: 0, conversions: 0 },
+  }))),
+  openFieldRushing: {
+    attempts: 0,
+    zeroOrNegative: 0,
+    gainsAtLeast10: 0,
+    gainsAtLeast20: 0,
+    gainsAtLeast40: 0,
+    gainsAtLeast60: 0,
+    touchdowns: 0,
+  },
   overtimeGames: 0,
   minimumFieldPosition: Number.POSITIVE_INFINITY,
   maximumFieldPosition: Number.NEGATIVE_INFINITY,
@@ -415,7 +500,7 @@ export const createEqualTeamTotals = (): EqualTeamTotals => ({
   twoPointsMade: 0,
   skippedTries: 0,
   ordinaryExtraPointDecisions: 0,
-  lateRegulationTwoPointDecisions: 0,
+  regulationTwoPointDecisions: 0,
   firstOvertimeTieTwoPointDecisions: 0,
   mandatorySecondOvertimeTwoPointDecisions: 0,
   shootoutTwoPointDecisions: 0,
@@ -502,15 +587,13 @@ export const recordGameMetrics = (
   drives: readonly MetricDrive[],
 ) => {
   const plays = drives.flatMap(drive => drive.plays);
-  const ordinaryPlays = plays.filter(play => play.call.kind !== 'try');
-  const scrimmagePlays = ordinaryPlays.filter(play => (
-    play.playType === 'run' || play.playType === 'pass'
-  ));
+  const ordinaryPlays = plays.filter(play => play.call.kind !== 'try' && play.call.kind !== 'kickoff');
+  const scrimmagePlays = plays.filter(isScrimmageSnap);
   const gameOffensiveYards = scrimmagePlays.reduce(
     (total, play) => total + play.yardsGained,
     0,
   );
-  const gameTouchdowns = ordinaryPlays.filter(play => play.result === 'touchdown').length;
+  const gameTouchdowns = scrimmagePlays.filter(play => play.result === 'touchdown').length;
   const gameTurnovers = ordinaryPlays.filter(play => (
     play.result === 'interception' || play.result === 'fumble'
   )).length;
@@ -529,6 +612,7 @@ export const recordGameMetrics = (
   totals.samples.punts.push(gamePunts);
   if (game.scoreA === 0 || game.scoreB === 0) totals.samples.shutouts += 1;
   const ordinaryDrives = drives.filter(drive => {
+    if (isKickoffOnlyDrive(drive.plays)) return false;
     const timing = drive.plays[0]?.timing;
     return !(timing?.kind === 'try'
       && timing.context === 'overtime'
@@ -551,11 +635,9 @@ export const recordGameMetrics = (
                 ? 'period_end'
                 : 'other';
     totals.driveEndings[category] += 1;
-    const scrimmagePlays = drive.plays.filter(play => (
-      play.call.kind !== 'try'
-      && (play.playType === 'run' || play.playType === 'pass')
-    ));
-    if (result === 'punt' && scrimmagePlays.length === 3) totals.threeAndOuts += 1;
+    if (result === 'punt' && drive.plays.filter(isScrimmageSnap).length === 3) {
+      totals.threeAndOuts += 1;
+    }
   }
   if (game.overtime > 0) {
     totals.overtimeGames += 1;
@@ -565,22 +647,29 @@ export const recordGameMetrics = (
     );
   }
   for (const drive of drives) {
-    const touchdown = drive.plays.find(play => play.result === 'touchdown');
+    const scoredTouchdown = drive.plays.some(play => play.result === 'touchdown');
+    const defensiveTouchdown = drive.record.result === 'defensive return touchdown';
     const tryPlay = drive.plays.find(play => play.call.kind === 'try');
-    if (touchdown) {
-      if (drive.record.points === 6) totals.touchdownDriveSixes += 1;
-      if (drive.record.points === 7) totals.touchdownDriveSevens += 1;
-      if (drive.record.points === 8) totals.touchdownDriveEights += 1;
+    if (scoredTouchdown || defensiveTouchdown) {
+      const points = defensiveTouchdown ? 6 + pointsForPlayResult(tryPlay?.result ?? '') : drive.record.points;
+      if (points === 6) totals.touchdownDriveSixes += 1;
+      if (points === 7) totals.touchdownDriveSevens += 1;
+      if (points === 8) totals.touchdownDriveEights += 1;
       if (!tryPlay) totals.skippedTries += 1;
     }
     const redZoneTrip = drive.plays.some(play => (
-      play.call.kind !== 'try'
-      && (play.playType === 'run' || play.playType === 'pass')
-      && play.startingFP >= 80
+      isScrimmageSnap(play) && play.startingFP >= 80
     ));
     if (redZoneTrip) {
       totals.redZoneTrips += 1;
-      if (drive.plays.some(play => play.result === 'touchdown')) {
+      if (drive.plays[0]?.timing.kind === 'regulation') {
+        const kicking = totals.redZoneKicking;
+        kicking.trips += 1;
+        const made = drive.record.result === 'made field goal';
+        kicking.attempts += Number(made || drive.record.result === 'missed field goal');
+        kicking.makes += Number(made);
+      }
+      if (scoredTouchdown) {
         totals.redZoneTouchdowns += 1;
         totals.redZoneScores += 1;
       } else if (drive.plays.some(play => play.result === 'made field goal')) {
@@ -598,7 +687,7 @@ export const recordGameMetrics = (
     if (twoPointSucceeded(tryPlay.result)) totals.twoPointsMade += 1;
     if (tryPlay.timing.kind !== 'try') continue;
     if (tryPlay.timing.context === 'regulation') {
-      totals.lateRegulationTwoPointDecisions += 1;
+      totals.regulationTwoPointDecisions += 1;
     } else if (tryPlay.timing.period === 1) {
       totals.firstOvertimeTieTwoPointDecisions += 1;
     } else if (tryPlay.timing.period === 2) {
@@ -631,22 +720,62 @@ export const recordGameMetrics = (
       totals.fieldGoals += 1;
       if (play.result === 'made field goal') totals.madeFieldGoals += 1;
     }
-    if (play.result === 'touchdown') totals.touchdowns += 1;
-    if (play.down === 3 && (play.playType === 'run' || play.playType === 'pass')) {
-      totals.thirdDownAttempts += 1;
-      if (play.result !== 'interception' && play.result !== 'fumble'
-        && (play.result === 'touchdown' || play.yardsGained >= play.yardsLeft)) {
-        totals.thirdDownConversions += 1;
+    if (play.result === 'touchdown' && play.call.kind === 'scrimmage') totals.touchdowns += 1;
+    if (play.call.kind === 'kickoff' && returnScored(play.return)) totals.returnTouchdowns.kickoff += 1;
+    if (play.call.kind === 'kickoff' && play.call.attempt === 'onside') {
+      totals.onsideKicks.attempts += 1;
+      totals.onsideKicks.recoveries += Number(play.result === 'onside kick recovered by kicking team');
+    }
+    if (play.timing.kind === 'regulation' && isDefensiveReturnTouchdown(play)) {
+      if (play.result === 'interception') totals.returnTouchdowns.interception += 1;
+      if (play.result === 'punt') totals.returnTouchdowns.punt += 1;
+    }
+    if (play.down === 4 && play.startingFP >= 80 && play.timing.kind === 'regulation'
+      && play.timing.start.quarter < 4
+      && (play.call.kind === 'scrimmage' || play.call.kind === 'special_teams')) {
+      const row = totals.redZoneKicking.earlyFourthDown[play.yardsLeft - 1];
+      if (row) {
+        row.snaps += 1;
+        row.attempts += Number(play.playType === 'field goal');
       }
     }
-    if (play.down === 4 && (play.playType === 'run' || play.playType === 'pass')) {
-      totals.fourthDownAttempts += 1;
-      if (play.result !== 'interception' && play.result !== 'fumble'
-        && (play.result === 'touchdown' || play.yardsGained >= play.yardsLeft)) {
-        totals.fourthDownConversions += 1;
+    if ((play.down === 3 || play.down === 4) && (play.playType === 'run' || play.playType === 'pass')) {
+      const converted = play.result !== 'interception' && play.result !== 'fumble'
+        && (play.result === 'touchdown' || play.yardsGained >= play.yardsLeft);
+      if (play.down === 3) {
+        totals.thirdDownAttempts += 1;
+        totals.thirdDownConversions += Number(converted);
+      } else {
+        totals.fourthDownAttempts += 1;
+        totals.fourthDownConversions += Number(converted);
+      }
+      if (play.call.kind === 'scrimmage' && play.timing.kind === 'regulation'
+        && play.startingFP < 80 && play.yardsLeft >= 1 && play.yardsLeft <= 3) {
+        const row = totals.openFieldShortYardage[(play.down - 3) * 3 + play.yardsLeft - 1][play.playType];
+        row.attempts += 1;
+        row.conversions += Number(converted);
       }
     }
     if (play.call.kind === 'scrimmage') {
+      const yardsToGoal = 100 - play.startingFP;
+      if (play.timing.kind === 'regulation' && play.playType === 'run' && yardsToGoal > 20) {
+        const counts = totals.openFieldRushing;
+        counts.attempts += 1;
+        counts.zeroOrNegative += Number(play.yardsGained <= 0);
+        counts.gainsAtLeast10 += Number(play.yardsGained >= 10);
+        counts.gainsAtLeast20 += Number(play.yardsGained >= 20);
+        counts.gainsAtLeast40 += Number(play.yardsGained >= 40);
+        counts.gainsAtLeast60 += Number(play.yardsGained >= 60);
+        counts.touchdowns += Number(play.result === 'touchdown');
+      }
+      const goalToGo = play.timing.kind === 'regulation' && play.yardsLeft === yardsToGoal
+        ? totals.goalToGo[yardsToGoal - 1]
+        : undefined;
+      if (goalToGo && (play.playType === 'run' || play.playType === 'pass')) {
+        const counts = goalToGo[play.playType];
+        counts.attempts += 1;
+        if (play.result === 'touchdown') counts.touchdowns += 1;
+      }
       const concept = conceptTotals.get(play.call.offense)!;
       recordPlayMetric(concept, play);
       recordPlayMetric(defensiveTotals.get(play.call.defense)!, play);
@@ -754,6 +883,16 @@ export const summarizeEqualTeams = (totals: EqualTeamTotals): EqualTeamMetrics =
   madeFieldGoalsPerGame: average(totals.madeFieldGoals, totals.games),
   fieldGoalMakeRate: average(totals.madeFieldGoals, totals.fieldGoals),
   touchdownsPerGame: average(totals.touchdowns, totals.games),
+  returnTouchdownsPerGame: {
+    kickoff: average(totals.returnTouchdowns.kickoff, totals.games),
+    punt: average(totals.returnTouchdowns.punt, totals.games),
+    interception: average(totals.returnTouchdowns.interception, totals.games),
+  },
+  onsideKicks: {
+    ...totals.onsideKicks,
+    perGame: average(totals.onsideKicks.attempts, totals.games),
+    recoveryRate: average(totals.onsideKicks.recoveries, totals.onsideKicks.attempts),
+  },
   turnoversPerGame: average(totals.interceptions + totals.fumblesLost, totals.games),
   fumblesLostPerGame: average(totals.fumblesLost, totals.games),
   thirdDownAttemptsPerGame: average(totals.thirdDownAttempts, totals.games),
@@ -769,6 +908,10 @@ export const summarizeEqualTeams = (totals: EqualTeamTotals): EqualTeamMetrics =
   redZoneTripsPerGame: average(totals.redZoneTrips, totals.games),
   redZoneScoringRate: average(totals.redZoneScores, totals.redZoneTrips),
   redZoneTouchdownRate: average(totals.redZoneTouchdowns, totals.redZoneTrips),
+  redZoneKicking: totals.redZoneKicking,
+  goalToGo: totals.goalToGo,
+  openFieldShortYardage: totals.openFieldShortYardage,
+  openFieldRushing: totals.openFieldRushing,
   overtimeGameRate: average(totals.overtimeGames, totals.games),
   fieldPosition: {
     minimum: totals.minimumFieldPosition,
@@ -856,20 +999,23 @@ export const buildCalibrationSummary = (
     combinedAtMostThirtyShare: distributions.resultShares.combinedAtMostThirty,
   };
   const buildGroup = (
+    group: keyof typeof SIM_CALIBRATION_BENCHMARK.targets,
     values: Record<string, number>,
-    targets: Record<string, CalibrationTarget>,
-  ) => Object.fromEntries(Object.keys(targets).sort().map(key => [
-    key,
-    measureCalibration(values[key], targets[key]),
-  ]));
+  ) => {
+    const targets = SIM_CALIBRATION_BENCHMARK.targets[group];
+    return Object.fromEntries(Object.keys(targets).sort().map(key => {
+      const value = values[key];
+      if (!Number.isFinite(value)) {
+        throw new Error(`Simulation metric ${group}.${key} must be finite. Received ${value}.`);
+      }
+      return [key, measureCalibration(value, targets[key])];
+    }));
+  };
   const { targets: _targets, ...benchmark } = SIM_CALIBRATION_BENCHMARK;
   const calibration: CalibrationSummary = {
     benchmark,
-    production: buildGroup(productionValues, SIM_CALIBRATION_BENCHMARK.targets.production),
-    scoreDistribution: buildGroup(
-      scoreValues,
-      SIM_CALIBRATION_BENCHMARK.targets.scoreDistribution,
-    ),
+    production: buildGroup('production', productionValues),
+    scoreDistribution: buildGroup('scoreDistribution', scoreValues),
   };
   const gaps = (['production', 'scoreDistribution'] as const).flatMap(group => (
     Object.entries(calibration[group])
@@ -898,7 +1044,7 @@ export const summarizeTries = (totals: EqualTeamTotals): TryMetrics => ({
   skippedTries: totals.skippedTries,
   automaticDecisionReasons: {
     ordinaryExtraPoint: totals.ordinaryExtraPointDecisions,
-    lateRegulationTwoPoint: totals.lateRegulationTwoPointDecisions,
+    regulationTwoPoint: totals.regulationTwoPointDecisions,
     firstOvertimeTieTwoPoint: totals.firstOvertimeTieTwoPointDecisions,
     mandatorySecondOvertimeTwoPoint: totals.mandatorySecondOvertimeTwoPointDecisions,
     shootoutTwoPoint: totals.shootoutTwoPointDecisions,

@@ -1,12 +1,33 @@
+import type { KickoffAttempt } from '../../types/db';
+import { createSeededRandom } from '../utils/random';
 import { SIM_TUNING } from './config';
+import { resolveBallReturn } from './returns';
 
-const randomInt = (min: number, max: number) => {
-  const range = Math.max(0, max - min);
-  return min + Math.floor(Math.random() * (range + 1));
+export const kickoffYardLine = (afterSafety: boolean) => afterSafety ? 20 : 35;
+
+export const isKickoffAttempt = (attempt: unknown): attempt is KickoffAttempt =>
+  attempt === 'deep' || attempt === 'onside';
+
+export const isOnsideKickResult = (result: string) =>
+  result === 'onside kick recovered by kicking team' || result === 'onside kick recovered by receiving team';
+
+export const resolveOnsideKick = (playId: number, kickFrom: number) => {
+  const { recoveryProbability, minimumDistance, maximumDistance } = SIM_TUNING.kickoffs.onside;
+  const random = createSeededRandom(playId).fork('onside-kick');
+  return {
+    spotFromKickingGoal: kickFrom + random.int(minimumDistance, maximumDistance),
+    recoveredByKickingTeam: random.next() < recoveryProbability,
+  };
 };
 
-export const kickoffStartFieldPosition = () => {
-  const touchback = Math.random() < SIM_TUNING.kickoffs.touchbackRate;
-  if (touchback) return SIM_TUNING.kickoffs.touchbackSpot;
-  return randomInt(SIM_TUNING.kickoffs.returnMin, SIM_TUNING.kickoffs.returnMax);
+export const resolveKickoffReturn = (playId: number) => {
+  const tuning = SIM_TUNING.kickoffs;
+  const random = createSeededRandom(playId).fork('kickoff');
+  if (random.next() < tuning.touchbackRate) return null;
+  return resolveBallReturn(
+    random.int(tuning.catchMin, tuning.catchMax),
+    random.int(tuning.returnMin, tuning.returnMax),
+    random,
+    tuning,
+  );
 };

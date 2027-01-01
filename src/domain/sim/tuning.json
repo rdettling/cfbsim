@@ -1,9 +1,12 @@
 {
   "conversions": {
     "extraPointMakeProbability": 0.955,
-    "automaticTwoPoint": {
-      "lateRegulationSeconds": 300,
-      "postTouchdownMargins": [-10, -8, -5, -2, 1]
+    "regulationStrategy": {
+      "averageDriveSeconds": 150,
+      "touchdownPerDrive": 0.26,
+      "fieldGoalMakePerDrive": 0.09,
+      "twoPointMakeProbability": 0.45,
+      "openingKickPreference": 0.022
     }
   },
   "defense": {
@@ -238,16 +241,30 @@
   "kickoffs": {
     "touchbackRate": 0.65,
     "touchbackSpot": 25,
-    "returnMin": 15,
-    "returnMax": 35
+    "catchMin": 1,
+    "catchMax": 8,
+    "returnMin": 12,
+    "returnMax": 29,
+    "breakawayProbability": 0.037,
+    "breakawayMean": 75,
+    "onside": {
+      "recoveryProbability": 0.16,
+      "minimumDistance": 10,
+      "maximumDistance": 16,
+      "liveBallSeconds": { "min": 1, "max": 3 },
+      "secondsPerScoringDrive": 45
+    }
   },
   "playcalling": {
     "passWeightBase": 0.4734526815382582,
-    "passWeightThirdAndLong": 0.25,
     "passWeightShortYards": -0.2,
+    "lateDownPass": {
+      "thirdDown": { "midpointYards": 2.39, "transitionYards": 0.83, "maxWeight": 0.775 },
+      "fourthDown": { "midpointYards": 1.75, "transitionYards": 0.49, "maxWeight": 0.8 }
+    },
     "passWeightLateTrailing": 0.15,
     "passWeightLateLeading": -0.15,
-    "passWeightMin": 0.15,
+    "passWeightMin": 0.11,
     "passWeightMax": 0.85,
     "fourthDown": {
       "puntTerritoryMaxFieldPosition": 40,
@@ -255,12 +272,15 @@
       "minimumFieldGoalProbability": 0.53,
       "midfieldGoMaxYards": 2,
       "opponentTerritoryGoMaxYards": 3,
-      "fieldGoalTerritoryGoMaxYards": 3
+      "kickMidpointYards": 1.55,
+      "kickTransitionYards": 0.78,
+      "yardsPerMissProbability": 8,
+      "yardsPerDeficitPerDrive": 0.17
     }
   },
   "outcomes": {
     "passPositivePower": 3.2,
-    "runPositivePower": 4.2,
+    "runPositivePower": 6,
     "baseCompPercent": 0.6250795138400037,
     "baseSackRate": 0.07157443123381925,
     "baseIntRate": 0.0747175291627576,
@@ -269,12 +289,20 @@
     "minimumFumbleRunProgress": 0.5,
     "executionDiffDivisor": 180,
     "yardsDiffDivisor": 172.8,
-    "redZone": {
-      "runPositiveYardsMultiplier": 0.8757814844553103,
-      "passPositiveYardsMultiplier": 0.7682293723292196
+    "goalLine": {
+      "halfEffectYards": 8,
+      "runMeanMultiplier": 0.44,
+      "passPositiveYardsMultiplier": 0.48
     },
     "drive": {
-      "thirdDownPositiveYardsMultiplier": 1.050859941885666
+      "thirdDownPositiveYardsMultiplier": 1.050859941885666,
+      "shortYardageRun": {
+        "halfEffectYards": 5,
+        "stuffedGainMultiplier": 0.16,
+        "oneYardGainMultiplier": 0.3,
+        "breakawayYards": 3.6,
+        "breakawayGainMultiplier": 1.05
+      }
     },
     "pass": {
       "baseMean": 10,
@@ -284,7 +312,7 @@
     "run": {
       "baseMean": 4.62415681627947,
       "stdDev": 3.994593054512268,
-      "positiveMultiplier": 0.00017780213466361488
+      "positiveMultiplier": 0.00000325
     },
     "sack": {
       "baseMean": -6,
@@ -301,14 +329,21 @@
       "returnProbability": 0.6,
       "returnMean": 12,
       "returnStdDev": 8,
-      "maxReturnYards": 35
+      "maxReturnYards": 35,
+      "breakawayProbability": 0.28,
+      "breakawayMean": 52
     },
     "specialistReferenceRating": 75,
     "punt": {
-      "netYardsMean": 41,
-      "netYardsStdDev": 8,
+      "grossYardsMean": 45,
+      "grossYardsStdDev": 8,
       "pinTarget": 9,
-      "yardsPerRatingPoint": 0.12
+      "yardsPerRatingPoint": 0.12,
+      "returnProbability": 0.48,
+      "returnMean": 8,
+      "returnStdDev": 5,
+      "breakawayProbability": 0.025,
+      "breakawayMean": 75
     },
     "fieldGoal": {
       "shortMaxDistance": 30,

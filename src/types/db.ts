@@ -31,7 +31,7 @@ export interface GameRecord {
   watchability: number;
 }
 
-export type PlayType = 'run' | 'pass' | 'field goal' | 'punt' | 'extra point';
+export type PlayType = 'run' | 'pass' | 'field goal' | 'punt' | 'kickoff' | 'extra point';
 
 export type PlayResult =
   | 'run'
@@ -45,6 +45,10 @@ export type PlayResult =
   | 'made field goal'
   | 'missed field goal'
   | 'punt'
+  | 'kickoff return'
+  | 'touchback'
+  | 'onside kick recovered by kicking team'
+  | 'onside kick recovered by receiving team'
   | 'spike'
   | 'kneel'
   | 'made extra point'
@@ -60,6 +64,8 @@ export type PlayResult =
 
 export type DriveResult =
   | 'touchdown'
+  | 'defensive return touchdown'
+  | 'onside kick recovered by kicking team'
   | 'interception'
   | 'fumble'
   | 'safety'
@@ -116,6 +122,7 @@ export type DefensiveIntent =
 export type ClockTempo = 'normal' | 'hurry_up' | 'chew_clock';
 
 export type ClockManagementAction = 'spike' | 'kneel';
+export type KickoffAttempt = 'deep' | 'onside';
 
 export type PlayCall =
   | {
@@ -125,6 +132,7 @@ export type PlayCall =
     }
   | { kind: 'clock_management'; action: ClockManagementAction }
   | { kind: 'special_teams'; concept: 'punt' | 'field_goal' }
+  | { kind: 'kickoff'; attempt: KickoffAttempt }
   | { kind: 'try'; attempt: 'extra_point' }
   | {
       kind: 'try';
@@ -175,6 +183,12 @@ export type PlayTiming =
       period: number;
     };
 
+export interface BallReturn {
+  // Measured from the receiving team's goal line.
+  startFP: number;
+  yards: number;
+}
+
 export interface PlayRecord {
   id: number;
   gameId: number;
@@ -186,6 +200,7 @@ export interface PlayRecord {
   yardsLeft: number;
   playType: PlayType;
   yardsGained: number;
+  return: BallReturn | null;
   result: PlayResult | '';
   text: string;
   header: string;

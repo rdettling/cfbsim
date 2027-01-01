@@ -13,15 +13,14 @@ The benchmark pools completed 2023, 2024, and 2025 FBS seasons. Team production
 comes from NCAA team-statistics tables. Score distributions use final
 FBS-versus-FBS scoreboard contests deduplicated by contest ID.
 
-Field-goal accuracy comes from 429 qualified-kicker rows in the NCAA Field
-Goals Per Game tables: 5,745 makes in 7,483 attempts (`76.77%`). Those rows
-cover 94.8% of field goals in the complete team-scoring tables, so accuracy is
-authoritative but their attempt count is not a volume target.
+Field-goal accuracy comes from qualified-kicker rows in the NCAA Field Goals
+Per Game tables. The complete team-scoring tables supply made field goals
+per game.
 
-The compact tracked snapshot represents 5,083 FBS team-games and 2,329
-FBS-versus-FBS games. It stores aggregate targets, sample metadata, source
-templates, and normalized source checksum `01fba155`; raw NCAA rows and games
-are not tracked.
+The [benchmark snapshot](../../scripts/evaluation/sim/calibration_benchmark.json)
+owns production targets, score and margin distributions, tolerances, sample
+counts, source templates, and the normalized source checksum. The snapshot
+stores aggregate results.
 
 `npm run generate:sim-benchmark` refreshes the snapshot from the network.
 `npm run generate:sim-benchmark -- --check` regenerates it in memory and
@@ -30,51 +29,65 @@ compares it without writing. Routine simulation audits are offline.
 ## Metric Denominators
 
 - Scrimmage snaps include runs, pass attempts, sacks, spikes, and kneels. They
-  exclude punts, field goals, and tries.
+  exclude kickoffs, punts, field goals, and tries.
+- The resolved-play volume guardrail also excludes kickoff records. Regulation
+  return touchdowns are reported separately from offensive touchdowns.
+- Onside kicks are reported as combined attempts per game and kicking-team
+  recoveries per attempt. The recovery rate is a single tuning parameter.
 - Completion rate uses pass attempts excluding sacks. Sack rate uses all
   dropbacks. Interception rate uses pass attempts.
 - NCAA rushing totals include sacks, so comparable rushing average includes
   sack attempts and losses even though pass share treats sacks as dropbacks.
 - Offensive yards and yards per play include every scrimmage result and
   exclude special teams and tries.
-- A red-zone trip begins when a drive first snaps from the opponent's 20 or
-  closer. A touchdown or made field goal is a score; a touchdown is a touchdown
-  trip.
+- A red-zone trip begins with the drive's first scrimmage snap from the
+  opponent's 20 or closer. A touchdown or made field goal is a score. Touchdown
+  trips are also counted separately.
+- Red-zone kicking counts regulation trips, field goal attempts, and makes.
+  Fourth-down decision counts measure kicks and snaps from the opponent's 20
+  or closer in quarters 1–3 with one through four yards to go.
+- Goal-to-go snap counts break out regulation touchdowns and attempts by exact
+  distance from the 1 through the 10 and by run or pass, including sacks in the
+  pass denominator. The three-yard rate is a separate check on goal-line
+  outcomes from the drive-level red-zone measure.
 - Third- and fourth-down conversions use pre-snap yards to go. Attempt volume
   is combined team attempts per game.
+- Open-field short-yardage counts break out regulation third- and fourth-down
+  scrimmage snaps with one through three yards to go outside the opponent's 20.
+  Run and pass attempt shares and conversion rates are checked separately.
+- Open-field rushing counts regulation rushing calls outside the opponent's 20.
+  The audit counts touchdowns, gains of zero or less, and gains of at least
+  10, 20, 40, and 60 yards.
 - Turnovers are interceptions plus lost fumbles. The rushing fumble rate
   counts both retained and lost fumbles. The production comparison counts
   only fumbles lost.
 
-## Production Targets
+## Play-by-Play Reference
 
-| Metric | Target |
-|---|---:|
-| Scrimmage snaps | 133.697 |
-| Offensive yards / yards per play | 771.197 / 5.768 |
-| Offensive touchdowns | 6.557 |
-| Punts / made field goals | 8.179 / 2.384 |
-| Field-goal make rate | 76.77% |
-| Turnovers / lost fumbles | 2.685 / 1.080 |
-| Pass-play share | 49.00% |
-| Completion / sack / interception | 61.75% / 6.14% / 2.61% |
-| Rush average | 4.393 |
-| Pass yards per attempt / completion | 7.383 / 11.957 |
-| Third-down attempts / conversion | 26.971 / 40.04% |
-| Fourth-down attempts / conversion | 3.872 / 53.39% |
-| Red-zone scoring / touchdown | 84.01% / 61.85% |
+These diagnostic comparisons use regulation snaps in 2023–25 FBS-versus-FBS
+regular-season games. Run `eval:box-scores` for the corresponding simulation
+counts. [CFBD play-by-play release](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/cfbfastR_cfb_pbp)
 
-Production volume and efficiency use ±5% tolerances. Punts, turnovers, lost
-fumbles, and made field goals use ±10%. Rate tolerances are stored explicitly
-in the snapshot: pass share, completion, and third downs use ±2 percentage
-points; fourth downs and red-zone rates use ±3; sack rate uses ±1; interception
-and field-goal make rates use ±0.5 and ±3 points respectively.
+- Goal-to-go snaps from the 3 produced touchdowns on 42.2% of 1,717 snaps.
+  Offenses favored by at least seven points scored on 46.1% of runs from the
+  3, compared with 33.2% for underdogs of at least seven points.
+- Outside the opponent's 20, runs accounted for 87.6% of third-and-1 snaps
+  and converted 79.4% of the time. On third-and-3 the run share was 47.5%
+  and the run conversion rate was 56.5%.
+- Drives with a red-zone scrimmage snap attempted field goals on 25.6% of
+  15,429 trips and made 86.1% of those attempts. In quarters 1–3 inside the
+  20, teams kicked on 8.6% of fourth-and-1 snaps, 36.9% on fourth-and-2,
+  67.3% on fourth-and-3, and 81.6% on fourth-and-4.
+- Across 2,264 games, there were 322 interception, 101 kickoff, and 82 punt
+  return touchdowns. Compare their rates per game in `eval:box-scores`.
 
-The FBS-versus-FBS scoring reference is 53.126 combined points with standard
-deviation 16.740 and P10/P25/P50/P75/P90/P95 of 33/41/52/64/75/83. Margin mean
-and deviation are 16.304/12.802 with P25/P50/P75/P90/P95 of 6/14/24/34/41.
-These reflect real matchup-strength variation and are not direct equal-team
-acceptance gates.
+| Open-field rushing gain (125,073 attempts) | FBS |
+| --- | ---: |
+| 0 or fewer yards | 16.75% |
+| 10 or more yards | 15.62% |
+| 20 or more yards | 4.67% |
+| 40 or more yards | 1.15% |
+| 60 or more yards | 0.37% |
 
 ## Commands and Acceptance
 
@@ -155,38 +168,19 @@ The command supports `smoke`, `iterate`, and `acceptance` profiles containing
 seed. Structural or replay failures exit `1`; balance gaps are diagnostic in
 smoke and iterate, while acceptance gaps exit `2` with `needs_tuning`.
 
-Season-level elite-balance targets intentionally sit between the committed
-model and bundled FBS-only history because every simulated team plays twelve
-FBS opponents. The modern comparison uses completed 2022, 2023, and 2025,
-the available post-NIL non-COVID seasons with bundled game history. Those
-seasons average `11.23` FBS games per eligible team, `2.33` undefeated teams,
-`7.0` zero-or-one-loss teams, and `0.80` Top 5 losses. Scaling each ranked
-team's loss pace to twelve FBS games raises the Top 5 figure only to `0.83`.
-The acceptance ranges therefore already allow materially more elite attrition
-than the modern reference and should not be loosened in response to conference
-consolidation or NIL:
+The [season-balance evaluator](../../scripts/evaluation/seasonBalance/evaluation.ts)
+owns the accepted ranges and diagnostic targets. The
+[historical reference](../../scripts/evaluation/seasonBalance/historicalReference.ts)
+supplies the modern FBS-only comparison. Every simulated team plays twelve
+FBS opponents, so the acceptance ranges allow more elite losses than the
+historical sample. Ranked-cohort losses, the No. 1 loss distribution, and the
+strongest preseason team's expected losses are diagnostics.
 
-| Metric | Accepted range |
-|---|---:|
-| Undefeated teams / season | 0.9–1.6 |
-| Seasons with no undefeated team | 0–35% |
-| Teams with zero or one loss | 5.0–6.5 |
-| Top 5 average losses (diagnostic) | 1.1–1.45 |
-
-Top 10 average losses of `1.6–1.9` and Top 25 average losses of `2.4–2.7` are
-also contextual diagnostics rather than acceptance gates. This separation
-prevents a preferred independent ranking philosophy from forcing unrelated
-simulation changes.
-
-The strongest preseason team's schedule-implied expected losses are reported
-against an intended `1.0–1.5` range but remain diagnostic. The No. 1 loss
-distribution is also diagnostic so the evaluation cannot prescribe ranking
-behavior. The audit also reports odds-implied undefeated and clean-team counts
-plus Prestige 7 rating mean, rating deviation, loss mean, loss deviation, and
-clean-team share. These distinguish schedule difficulty from realized results
-and tier averages from within-tier roster-cycle dispersion. Representative-
-season margin mean, deviation, and P25/P50/P75/P90 must retain the frozen
-score-distribution tolerances above.
+Odds-implied records and Prestige 7 rating and record distributions help
+distinguish schedule difficulty from realized results and tier averages from
+roster-cycle variation within a tier. Representative-season margin mean,
+deviation, and P25/P50/P75/P90 must stay within the frozen score-distribution
+tolerances.
 
 The historical report also retains the broader 2014–2025 non-COVID reference
 and per-season rows. Historical undefeated and zero-or-one-loss counts are raw
@@ -207,26 +201,14 @@ candidate tuning over five disjoint 1,000-game held-out blocks, and evaluates
 all ±5% parameter perturbations on three shared 200-game seeds. Each parameter
 is labeled with the same causal stage used by the tuner. Production and rating
 gaps are findings; malformed data, invariants, nondeterminism, seed overlap, or
-leaked tuning fail the command.
+leaked tuning fail the command. The tuner and sensitivity audit reject starting
+values outside their configured bounds before simulating games.
 
-Team-rating preservation targets are:
-
-| Rating difference | Win rate | Average margin |
-|---:|---:|---:|
-| 0 | 5.54 | 5.54 | 0.00 | 52.1% | 0.71 |
-| +7 | 5.81 | 5.25 | 0.56 | 66.6% | 6.32 |
-| +14 | 6.10 | 4.89 | 1.20 | 82.4% | 13.02 |
-| +21 | 6.43 | 4.61 | 1.83 | 91.0% | 19.89 |
-
-Win rates allow ±4 percentage points; positive margins allow ±2.5 points and
-must remain strictly increasing by rating difference.
-
-These are behavioral regression baselines for the current rating model, not an
-empirical mapping from rating difference to modern FBS results. Their win-rate
-and margin tolerances are calibration acceptance bands. The representative
-box-score corpus supplies the mixed-rating comparison needed to interpret the
-frozen national score and margin distributions, but it does not turn those
-diagnostics into hard gates.
+The [rating preservation check](../../scripts/evaluation/sim/calibrationMetrics.ts)
+owns the win-rate and margin bands for the current rating model and requires
+win rates to increase strictly with rating difference. The representative
+box-score corpus supplies the mixed-rating comparison for national score and
+margin diagnostics.
 
 ## Calibration Order
 
@@ -239,73 +221,15 @@ and season-balance acceptance. For a near-boundary season result, use
 independent seeds and the observed gameplay effects to judge the change.
 Keep the historical targets fixed during gameplay tuning.
 
-### Extended Rating Response
-
-The diagnostic response grid uses the same resolver without turning granular
-gap results into new acceptance targets. A 1,000-game-per-gap audit at seed
-`20260809` produced checksum `cf9f95af` and the following positive-gap results:
-
-| Rating gap | Stronger YPP | Weaker YPP | YPP difference | Stronger win rate | Average margin |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 5.51 | 5.51 | 0.00 | 48.7% | -0.12 |
-| +7 | 5.85 | 5.28 | 0.58 | 66.5% | 6.30 |
-| +14 | 6.14 | 4.93 | 1.21 | 81.2% | 13.30 |
-| +21 | 6.40 | 4.63 | 1.77 | 88.8% | 19.12 |
-| +28 | 6.70 | 4.29 | 2.41 | 96.7% | 27.25 |
-| +35 | 7.01 | 3.97 | 3.04 | 98.1% | 34.14 |
-
-The signed negative gaps closely mirror the positive response. The smooth YPP
-separation and nonzero extreme upset rate are current product findings, not
-granular win-probability promises. Full-season competitive balance remains the
-authoritative outcome-level contract.
-
 ## Accepted Baseline
 
-The current runtime tuning is the accepted baseline. The simulation checksum
-is `fa63cac6`, and the default `eval:sim` run has zero violations.
-The simulation checksum includes complete drive artifacts, so an intentional
-persisted-record shape change advances it even when football metrics and random
-sampling remain unchanged.
+The [committed tuning](../../src/domain/sim/tuning.json) is the accepted
+runtime baseline. The [simulation evaluator](../../scripts/evaluation/sim/evaluation.ts)
+owns its replay checksum. It hashes complete drive artifacts, so changes to
+the persisted record shape can change the checksum even when gameplay stays
+the same.
 
-This is an intentional good-enough baseline, not a claim of exact NCAA
-reproduction. Production differences remain visible diagnostics rather than
-release failures. Change the baseline only for a concrete game-behavior problem
-or a deliberate benchmark refresh, with the stability audit preserving the
-rating-model acceptance bands.
-
-A fixed-seed roster comparison found that 112 of 138 programs (`81.1594%`)
-have at least one upperclass prestige different from their current tier. The
-historical-class model produces the intended roster lag: rising programs carry
-weaker older classes, declining programs retain stronger older classes, and
-freshmen remain identical to a current-prestige control.
-
-The 120-season acceptance profile at seed `20260822` passes with checksum
-`8dd5744e`, an exact replay (`49cc3df8`), and zero structural violations.
-It averages `1.5` undefeated teams and `5.975` teams with at most one loss.
-National margin mean is `15.488839` against a `15.4888` minimum. Its standard
-deviation is `12.246135`, and P25/P50/P75/P90 are `6/13/22/32`.
-
-The previous engine on the same 120 seeds averaged a margin of `15.558303`
-and `1.666667` undefeated teams. On the final-snap engine, the three
-consecutive 40-season blocks averaged margins of `15.450966`, `15.577959`,
-and `15.437591`. The expanded profile uses this complete fixed seed family
-for acceptance. A paired bootstrap over seasons estimates the margin change
-at `-0.069` points with a 95% interval from `-0.167` to `+0.026` points.
-
-The 2,484-game representative box-score corpus has checksum `6eb72ab4` and
-passes its structural checks. Combined scoring averages `49.29`, with a
-standard deviation of `16.25` and P10/P25/P50/P75/P90/P95 of
-`29/37/48/59/71/78`. The final-snap policy applied 148 times and attempted
-14 field goals below ordinary range. In those situations the CPU attempted
-no zero-probability kicks and called no punts. The earlier rushing-fumble
-corpus (`bbb40837`) measured `49.5%` offensive recoveries and `1.16` lost
-fumbles per game. Spotting defensive recoveries where the ball came loose
-left the new offense about four yards farther from the end zone on average.
-
-The representative recruiting evaluation remains structurally valid and
-exactly reproducible with checksum `184d5057`. Base capacity and per-team
-capacity pass; walk-ons are `0.20098` per team-season against a `0.2` ceiling.
-The `30.2696%` prestige-mobility finding is deferred to the separate
-prestige-model pass rather than treated as a roster or simulation tuning
-control. These remaining findings do not justify looser evaluator targets,
-rating noise, ranking changes, or another outcome modifier.
+Use audit output for current results. Change the baseline for a concrete
+gameplay problem or a deliberate benchmark refresh and verify the rating
+preservation bands. [League News](league-news.md#offline-audit) owns the
+downstream news-content check.

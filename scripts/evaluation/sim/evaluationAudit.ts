@@ -16,6 +16,8 @@ import {
 import { validatePlayCall } from '../../../src/domain/sim/concepts';
 import { SIM_TUNING } from '../../../src/domain/sim/config';
 import { tryResultMatchesCall, twoPointSucceeded } from '../../../src/domain/sim/conversions';
+import { scoredOnPlay } from '../../../src/domain/sim/driveScoring';
+import { isDefensiveReturnTouchdown } from '../../../src/domain/sim/returns';
 import { fieldGoalDistance, fieldGoalInRange, fieldGoalProbability } from '../../../src/domain/sim/fieldGoals';
 import { startingSpecialist } from '../../../src/domain/sim/participants';
 import type { simGame } from '../../../src/domain/sim/engine';
@@ -243,7 +245,7 @@ const evaluateGameTiming = (
       addViolation(violations, 'Simulation produced an invalid regulation timestamp.');
     }
 
-    const terminal = [
+    const terminal = play.call.kind === 'kickoff' || [
       'incomplete pass',
       'interception',
       'fumble',
@@ -262,7 +264,7 @@ const evaluateGameTiming = (
       && !['touchdown', 'interception', 'fumble'].includes(play.result);
     const clockAction = play.call.kind === 'clock_management' ? play.call.action : null;
     const liveBallSeconds = Math.min(
-      samplePlayLiveBallSeconds(play.id, play.playType, clockAction),
+      samplePlayLiveBallSeconds(play.id, play.playType, clockAction, play.result),
       timing.start.secondsLeft,
     );
     const afterLiveSeconds = timing.start.secondsLeft - liveBallSeconds;
@@ -445,7 +447,7 @@ export const auditSimulatedGame = (
       addViolation(violations, 'Simulation produced a drive without a result.');
     }
     recordFieldPosition(totals, record.startingFP, violations);
-    recordFieldPosition(totals, drive.nextFieldPosition, violations);
+    if (drive.nextFieldPosition !== null) recordFieldPosition(totals, drive.nextFieldPosition, violations);
     if ([
       record.points,
       record.scoreAAfter,
@@ -482,7 +484,7 @@ export const auditSimulatedGame = (
     }
 
     const touchdownIndexes = drive.plays.flatMap((play, index) => (
-      play.result === 'touchdown' ? [index] : []
+      play.result === 'touchdown' || isDefensiveReturnTouchdown(play) ? [index] : []
     ));
     const tryIndexes = drive.plays.flatMap((play, index) => (
       play.call.kind === 'try' ? [index] : []
@@ -494,6 +496,8 @@ export const auditSimulatedGame = (
     const tryIndex = tryIndexes[0] ?? null;
     if (touchdownIndex !== null) {
       const touchdown = drive.plays[touchdownIndex];
+      const defensive = isDefensiveReturnTouchdown(touchdown);
+      const scoringTeamIsA = offenseIsA !== defensive;
       const tryPlay = tryIndex === null ? null : drive.plays[tryIndex];
       if (tryPlay && (tryIndex !== touchdownIndex + 1 || tryIndex !== drive.plays.length - 1)) {
         addViolation(
@@ -518,24 +522,24 @@ export const auditSimulatedGame = (
         addViolation(violations, 'A second-overtime touchdown used an extra point.');
       }
       if (!tryPlay) {
-        const offenseScoreAfterTouchdown = offenseIsA
+        const offenseScoreAfterTouchdown = scoringTeamIsA
           ? touchdown.scoreA + 6
           : touchdown.scoreB + 6;
-        const defenseScoreAfterTouchdown = offenseIsA
+        const defenseScoreAfterTouchdown = scoringTeamIsA
           ? touchdown.scoreB
           : touchdown.scoreA;
         const leadAfterTouchdown = offenseScoreAfterTouchdown - defenseScoreAfterTouchdown;
         const terminalRegulation = touchdown.timing.kind === 'regulation'
           && touchdown.timing.end.quarter === 4
           && touchdown.timing.end.secondsLeft === 0;
-        const terminalOvertime = overtimePeriod !== null && overtimePossession === 1;
+        const terminalOvertime = overtimePeriod !== null && (overtimePossession === 1 || defensive);
         if (!(terminalRegulation || terminalOvertime)
           || (leadAfterTouchdown <= 0 && leadAfterTouchdown >= -2)) {
           addViolation(violations, 'A touchdown is missing its required try.');
         }
       }
-      if (![6, 7, 8].includes(record.points)) {
-        addViolation(violations, 'A touchdown drive did not finish with 6, 7, or 8 points.');
+      if (defensive ? record.points !== 0 : ![6, 7, 8].includes(record.points)) {
+        addViolation(violations, 'A touchdown drive has an incorrect offensive point total.');
       }
     } else if (tryIndex !== null) {
       const tryPlay = drive.plays[tryIndex];
@@ -565,12 +569,9 @@ export const auditSimulatedGame = (
       if (play.scoreA !== playScoreA || play.scoreB !== playScoreB) {
         addViolation(violations, 'A play contains incoherent pre-play score fields.');
       }
-      let offenseScore = 0;
-      let defenseScore = 0;
-      if (play.result === 'touchdown') offenseScore = 6;
-      if (play.result === 'made field goal') offenseScore = 3;
-      if (play.result === 'made extra point') offenseScore = 1;
-      if (twoPointSucceeded(play.result)) offenseScore = 2;
+      const { points, defense } = scoredOnPlay(record.result, play);
+      const offenseScore = defense ? 0 : points;
+      const defenseScore = defense ? points : 0;
       offensePoints += offenseScore;
       if (offenseIsA) {
         playScoreA += offenseScore;
@@ -610,9 +611,7 @@ export const auditSimulatedGame = (
         : deltaA === 2 && deltaB === 0;
       if (!valid) addViolation(violations, 'Simulation produced inconsistent safety scoring.');
     } else {
-      const valid = offenseIsA
-        ? deltaA === record.points && deltaB === 0
-        : deltaA === 0 && deltaB === record.points;
+      const valid = deltaA === playScoreA - priorA && deltaB === playScoreB - priorB;
       if (!valid) addViolation(violations, 'Simulation produced inconsistent drive scoring.');
     }
     for (const play of drive.plays) {
@@ -630,7 +629,9 @@ export const auditSimulatedGame = (
     }
   }
   for (let period = 1; period <= game.overtime; period += 1) {
-    if (overtimePossessions.get(period) !== 2) {
+    const terminalReturn = period === game.overtime
+      && drives[drives.length - 1].record.result === 'defensive return touchdown';
+    if (overtimePossessions.get(period) !== 2 && !(terminalReturn && overtimePossessions.get(period) === 1)) {
       addViolation(
         violations,
         'An overtime period does not contain a paired possession or try.',

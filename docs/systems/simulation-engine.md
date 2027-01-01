@@ -6,7 +6,10 @@ Explains how a single game is simulated in CFB Sim, from possession initializati
 
 ## Simulation Model
 
-The engine models football as a sequence of drives, and each drive as a sequence of plays. A drive has a single offense/defense pairing, a start field position, and an end condition (score, turnover, punt, half/game end, etc.).
+The engine models football as a sequence of drives and plays. A drive records
+its opening offense and defense, starting field position, and result. A try
+after a defensive touchdown uses the scoring team as the offense. The drive's
+offensive point total belongs to the team that began the drive.
 
 A play combines:
 
@@ -40,9 +43,13 @@ rejected by persistence.
 - `stepGameSimulation` advances one play. Drive resolution dispatches to
   scrimmage, kicking, clock management, or an untimed try. It resolves the
   call, timing, scoring, participants, and play text.
-- Regulation fourth downs use the field-position/distance policy from tuning
-  and the late-game points-needed override. Ordinary third-down outcomes can
-  scale positive gains independently of fourth downs and two-point tries.
+- In field-goal range, the CPU weighs yards to go, the chance of making the
+  kick, and the deficit relative to time remaining. The decision uses a draw
+  keyed to the snap so the live preview and resolver agree. The late-game
+  points-needed override still applies. Outside range, field position and
+  distance determine whether the CPU punts or goes for it.
+- Ordinary third-down outcomes can scale positive gains independently of
+  fourth downs and two-point tries.
 - A touchdown awards six points and opens a try in the same drive. Terminal
   touchdowns may skip a try when one or two points cannot tie or decide the game.
 - `advanceSimulationDrive` repeats the same step until the drive and any try
@@ -111,11 +118,20 @@ omissions are stated explicitly.
   as an approximation. A tied offense uses the comparison when a field goal
   is possible. The defensive calls and play outcomes are sampled separately
   from the game, so the comparison consumes no gameplay randomness.
-- **Punts**: net distance is sampled from a play-keyed distribution using the
-  starting punter's rating and the available field. On a short field, the
-  punter aims to pin the opponent inside the 10. A punt that reaches the end
-  zone is a touchback at the receiving 20. The punt text describes the net gain
-  or touchback, and punt yardage is excluded from offensive production.
+- **Kickoffs**: the kicking team's coach can choose Kick Deep or Onside Kick.
+  The CPU normally kicks deep. When trailing in the fourth quarter, it
+  budgets time for a defensive stop and the scoring drives it still needs,
+  accounting for timeouts and the two-minute stoppage. It tries an onside kick
+  when the clock is too short for that plan
+  and enough time remains to score after a recovery. Deep kicks resolve as
+  touchbacks or returns, including return touchdowns. Onside kicks travel at
+  least ten yards in the model and end at the recovery spot, where the team
+  that recovers starts its offense. The kickoff spot is the kicking team's
+  35-yard line or its 20 after a safety. Live kickoffs consume regulation time.
+- **Punts**: gross distance depends on the starting punter's rating and field
+  position. Punts to the end zone are touchbacks at the receiving 20.
+  Returnable punts can gain yards or score a touchdown. The punt and its return
+  share a play record and clock timing.
 - **Field goals**: the starting kicker's rating shifts accuracy and effective
   distance on the make-probability curve. Very long attempts reach a zero
   chance of scoring. The CPU treats a kick as in range when that same probability
@@ -125,7 +141,17 @@ omissions are stated explicitly.
   Concepts and intent adjust rate and yardage shape while individual player
   ratings on scrimmage plays affect attribution through the participant selector.
   Interceptions and lost fumbles carry a turnover spot separately from credited
-  yards.
+  offensive yards. An interception return can score when it reaches the goal
+  line. The passer and interceptor keep their ordinary statistics.
+- **Goal-line outcomes**: distance to the goal line smoothly reduces average
+  rush yardage and positive pass gains. An offense with a rating advantage
+  retains more of those gains. The same adjustment applies to ordinary
+  scrimmage and two-point tries.
+- **Late-down short yardage**: the CPU's pass tendency rises smoothly with
+  yards to go, with separate third- and fourth-down curves. Runs that reach
+  the last yard before the sticks face more resistance on third and fourth
+  down. Gains that break through the front retain their yardage. The effect
+  fades as the distance to go grows and as the goal-line adjustment takes over.
 - **Rushing fumbles**: a loose ball ends the play at the fumble spot. The
   runner keeps the yards gained or lost before the fumble and is credited
   with a fumble either way. An offensive recovery goes to the runner and
@@ -147,8 +173,11 @@ omissions are stated explicitly.
     outcome, participant, and text paths from the 3-yard line.
   - Try participants are persisted, but two-point attempts do not count toward
     ordinary attempts, yards, touchdowns, first downs, plays, or turnovers.
-  - Automatic regulation strategy normally kicks and uses the configured
-    late-Q4 margin set for two-point decisions.
+  - Automatic regulation tries compare projected win chances after zero, one,
+    or two points. The projection works backward from the final score through
+    alternating possessions with neutral drive scoring rates and allows either
+    try after a future touchdown. It interpolates for the current clock and
+    favors kicking by a margin that shrinks to zero as regulation runs out.
 - **Clock behavior**:
   - Live-ball time and post-play runoff are sampled independently from a
     deterministic play-keyed source that does not consume football randomness.
@@ -175,11 +204,11 @@ omissions are stated explicitly.
   - Quarter rollover handled by the regulation timing resolver.
   - Halftime ends the drive and starts the next possession with a kickoff.
 - **Overtime**:
+  - A defensive return touchdown ends overtime on the play.
   - The CPU goes for it when a fourth-down kick is out of range. In range,
-    the opening offense uses the usual short-yardage threshold to choose a
-    field goal or scrimmage. The answering offense kicks on fourth down when
-    three points can win or extend the game and goes for it when it needs a
-    touchdown.
+    the opening offense uses the usual kick preference. The answering offense
+    kicks on fourth down when three points can win or extend the game and goes
+    for it when it needs a touchdown.
   - The first overtime permits an extra point or two-point try after a
     touchdown; the CPU kicks unless two points are required to match.
   - The second overtime retains full possessions but requires two points after
@@ -261,6 +290,8 @@ omissions are stated explicitly.
 - `src/domain/sim/conversions.ts`
   - try strategy, fixed extra-point sampling, two-point result mapping, timing,
     terminal-skip rules, and conversion validation
+- `src/domain/sim/regulationTryStrategy.ts`
+  - regulation conversion decisions based on score, time, and future possessions
 - `src/domain/sim/playcalling.ts`
   - `chooseAutomaticOffensePlan`, `choosePlayType`, `pointsNeeded`
 - `src/domain/sim/concepts.ts`
@@ -268,11 +299,14 @@ omissions are stated explicitly.
 - `src/domain/sim/defensiveIntents.ts`
   - defensive labels, validation, situation-aware keyed selection, and matchup lookup
 - `src/domain/sim/outcomes.ts`
-  - context-aware `simPass` and `simRun` and ordinary-scrimmage red-zone shaping
+  - context-aware `simPass` and `simRun` and distance-based goal-line shaping
 - `src/domain/sim/fieldGoals.ts`
   - field-goal distance, make probability, automatic range, and attempt resolution
 - `src/domain/sim/punts.ts`
-  - net punt distance and receiving field position
+  - gross punt distance, returns, and receiving field position
+- `src/domain/sim/kickoffs.ts`, `kickoffResolution.ts`, and `returns.ts`
+  - kickoff outcomes, clock and possession transitions, and the shared return
+    distance distribution
 - `src/domain/sim/interceptions.ts`
   - interception catch depth, return yardage, and turnover spot
 - `src/domain/sim/plays.ts`

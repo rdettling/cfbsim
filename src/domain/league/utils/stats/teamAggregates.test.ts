@@ -61,6 +61,7 @@ const play = (overrides: Partial<PlayRecord> = {}): PlayRecord => ({
   yardsLeft: 10,
   playType: 'pass',
   yardsGained: 12,
+  return: null,
   result: 'pass',
   text: '',
   header: '',
@@ -147,6 +148,7 @@ describe('team aggregate statistics', () => {
           playType: 'pass',
           result: 'made two point pass',
           yardsGained: 3,
+          return: null,
           call: {
             kind: 'try',
             attempt: 'two_point',

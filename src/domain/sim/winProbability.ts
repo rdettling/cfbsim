@@ -1,5 +1,34 @@
+import type { PlayRecord } from '../../types/db';
 import type { WinProbabilitySnap } from '../../types/sim';
-import { SECONDS_PER_QUARTER, totalSecondsLeft } from './clock';
+import { getPlayStartClock, SECONDS_PER_QUARTER, totalSecondsLeft } from './clock';
+import { SIM_TUNING } from './config';
+import { startingYardsLeft } from './plays';
+import { isDefensiveReturnTry } from './returns';
+
+type SnapshotPlay = Pick<
+  PlayRecord,
+  'call' | 'timing' | 'scoreA' | 'scoreB' | 'startingFP' | 'down' | 'yardsLeft'
+>;
+
+export const winProbabilitySnapForPlay = (
+  teamAId: number,
+  drive: { offenseId: number; result: string },
+  play: SnapshotPlay,
+): WinProbabilitySnap => {
+  const offenseIsA = drive.offenseId === teamAId;
+  const kickoff = play.call.kind === 'kickoff';
+  const fieldPosition = kickoff ? SIM_TUNING.kickoffs.touchbackSpot : play.startingFP;
+  return {
+    phase: play.timing.kind === 'try' ? 'try' : 'scrimmage',
+    clock: getPlayStartClock(play.timing),
+    scoreA: play.scoreA,
+    scoreB: play.scoreB,
+    possession: offenseIsA !== isDefensiveReturnTry(drive.result, play.call) ? 'A' : 'B',
+    fieldPosition,
+    down: play.down,
+    yardsToGo: kickoff ? startingYardsLeft(fieldPosition) : play.yardsLeft,
+  };
+};
 
 export type WinProbabilityModel = {
   regulation: { full: number[] };

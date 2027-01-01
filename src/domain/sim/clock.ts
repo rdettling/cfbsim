@@ -9,6 +9,7 @@ import type {
 import type { ClockState, PlayClock, SimGame } from '../../types/sim';
 import { createSeededRandom } from '../utils/random';
 import { SIM_TUNING } from './config';
+import { isOnsideKickResult } from './kickoffs';
 
 export const SECONDS_PER_QUARTER = 15 * 60;
 
@@ -111,7 +112,7 @@ const chooseOutOfBounds = (
   return createSeededRandom(playId).fork('clock-out-of-bounds').next() < rate;
 };
 
-export const sampleLiveBallSeconds = (playId: number, playType: string) => {
+const sampleLiveBallSeconds = (playId: number, playType: string) => {
   const range = playType === 'punt' || playType === 'field goal'
     ? SIM_TUNING.clock.liveBallSeconds.specialTeams
     : SIM_TUNING.clock.liveBallSeconds.scrimmage;
@@ -132,9 +133,15 @@ export const samplePlayLiveBallSeconds = (
   playId: number,
   playType: string,
   action: ClockManagementAction | null,
-) => action === null
-  ? sampleLiveBallSeconds(playId, playType)
-  : sampleManagementLiveBallSeconds(playId, action);
+  result: string,
+) => {
+  if (result === 'touchback') return 0;
+  if (isOnsideKickResult(result)) {
+    const { min, max } = SIM_TUNING.kickoffs.onside.liveBallSeconds;
+    return createSeededRandom(playId).fork('clock-live-ball').int(min, max);
+  }
+  return action === null ? sampleLiveBallSeconds(playId, playType) : sampleManagementLiveBallSeconds(playId, action);
+};
 
 const sampleRunoffSeconds = (
   gameMultiplier: number,
@@ -208,6 +215,7 @@ export const resolveRegulationTiming = (
     playId,
     context.playType,
     context.clockAction,
+    context.result,
   );
   const liveBallSeconds = Math.min(liveBallSample, clock.secondsLeft);
   let secondsLeft = clock.secondsLeft - liveBallSeconds;

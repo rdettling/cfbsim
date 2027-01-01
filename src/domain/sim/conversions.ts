@@ -7,8 +7,10 @@ import type {
 } from '../../types/db';
 import type { Team } from '../../types/domain';
 import type { SimGame } from '../../types/sim';
+import { createClockState, totalSecondsLeft } from './clock';
 import { SIM_TUNING } from './config';
 import { isPassConcept, isRunConcept } from './concepts';
+import { shouldGoForTwoInRegulation } from './regulationTryStrategy';
 import { getOffenseLead } from './score';
 
 export const TRY_FIELD_POSITION = 97;
@@ -70,9 +72,7 @@ export const chooseAutomaticTryAttempt = ({
   if (game.overtime === 1) {
     return overtimePossession === 1 && lead === -2 ? 'two_point' : 'extra_point';
   }
-  return game.quarter === 4
-    && game.clockSecondsLeft <= SIM_TUNING.conversions.automaticTwoPoint.lateRegulationSeconds
-    && SIM_TUNING.conversions.automaticTwoPoint.postTouchdownMargins.includes(lead)
+  return shouldGoForTwoInRegulation(lead, totalSecondsLeft(createClockState(game)))
     ? 'two_point'
     : 'extra_point';
 };

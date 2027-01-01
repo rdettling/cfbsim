@@ -2,6 +2,7 @@ import type { InterceptionOutcome } from '../../types/sim';
 import { createSeededRandom } from '../utils/random';
 import type { PassConcept } from './concepts';
 import { SIM_TUNING } from './config';
+import { resolveBallReturn } from './returns';
 
 export const resolveInterception = (
   playId: number,
@@ -13,21 +14,22 @@ export const resolveInterception = (
   const random = createSeededRandom(playId).fork('interception');
   const catchSpot = Math.max(1, fieldPosition + Math.round(random.normal(depth.mean, depth.stdDev)));
   if (catchSpot >= 100) {
-    return { outcome: 'interception', yards: 0, turnoverSpot: 80, returnYards: 0, touchback: true };
+    return { outcome: 'interception', yards: 0, turnoverSpot: 80, return: null, touchback: true };
   }
 
-  const returnYards = random.next() < tuning.returnProbability
-    ? Math.max(0, Math.min(
-        Math.round(random.normal(tuning.returnMean, tuning.returnStdDev)),
-        tuning.maxReturnYards,
-        catchSpot - 1,
-      ))
-    : 0;
+  const ballReturn = random.next() < tuning.returnProbability
+    ? resolveBallReturn(
+        100 - catchSpot,
+        Math.min(tuning.maxReturnYards, random.normal(tuning.returnMean, tuning.returnStdDev)),
+        random,
+        tuning,
+      )
+    : null;
   return {
     outcome: 'interception',
     yards: 0,
-    turnoverSpot: catchSpot - returnYards,
-    returnYards,
+    turnoverSpot: catchSpot - (ballReturn?.yards ?? 0),
+    return: ballReturn,
     touchback: false,
   };
 };

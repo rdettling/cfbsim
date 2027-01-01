@@ -24,8 +24,7 @@ import {
   playTypeForCall,
 } from './concepts';
 import { chooseDefensiveIntent, isDefensiveIntent } from './defensiveIntents';
-import { addOffensePoints } from './driveScoring';
-import { kickoffStartFieldPosition } from './kickoffs';
+import { addDrivePoints } from './driveScoring';
 import { simPass, simRun } from './outcomes';
 import { emptyPlayParticipants, selectPlayParticipants } from './participants';
 import { formatPlayText, setPlayHeader } from './plays';
@@ -125,6 +124,7 @@ export const resolveTryStep = (
     yardsLeft: TRY_YARDS,
     playType: playTypeForCall(call),
     yardsGained: 0,
+    return: null,
     result: '',
     text: '',
     header: '',
@@ -151,7 +151,7 @@ export const resolveTryStep = (
   const points = call.attempt === 'extra_point'
     ? play.result === 'made extra point' ? 1 : 0
     : twoPointSucceeded(play.result) ? 2 : 0;
-  addOffensePoints(game, state.drive, offense, points);
+  addDrivePoints(game, state.drive, offense, points);
   if (origin === 'overtime_shootout') {
     if (!isTwoPointResult(play.result)) {
       throw new Error(`Play ${playId} produced an invalid overtime-shootout result.`);
@@ -163,6 +163,6 @@ export const resolveTryStep = (
     state,
     play,
     driveComplete: true,
-    nextFieldPosition: kickoffStartFieldPosition(),
+    nextFieldPosition: null,
   };
 };

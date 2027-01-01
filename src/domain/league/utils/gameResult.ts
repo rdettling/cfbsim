@@ -135,7 +135,7 @@ const isLeaderEntry = (entry: LeaderEntry | null): entry is LeaderEntry => entry
 
 const buildTeamStats = (teamId: number, points: number, plays: PlayRecord[]) => {
   const teamPlays = plays.filter(
-    play => play.offenseId === teamId && play.call.kind !== 'try',
+    play => play.offenseId === teamId && play.call.kind !== 'try' && play.call.kind !== 'kickoff',
   );
   const passPlays = teamPlays.filter(play => play.playType === 'pass');
   const runPlays = teamPlays.filter(play => play.playType === 'run');

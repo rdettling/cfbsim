@@ -226,6 +226,7 @@ describe('simulation calibration stability audit', () => {
   it('uses shared sensitivity seeds and identifies a clamped direction', () => {
     const candidate = structuredClone(SIM_TUNING);
     candidate.outcomes.pass.baseMean = 10;
+    candidate.outcomes.baseCompPercent = 0.69;
     const calls: number[] = [];
     const evaluateEqual = vi.fn((options: { seed: number; gamesPerDiff: number }) => {
       calls.push(options.seed);
@@ -247,11 +248,32 @@ describe('simulation calibration stability audit', () => {
     expect(result.parameters['outcomes.pass.baseMean'].directions.higher.clamped).toBe(true);
     expect(result.parameters['outcomes.pass.baseMean'].stage).toBe('base_efficiency');
     expect(result.stages.explosiveness).toContain('outcomes.pass.positiveMultiplier');
+    expect(result.parameters['outcomes.baseCompPercent'].directions.higher)
+      .toMatchObject({ actualValue: 0.7, clamped: true });
     expect(result.parameters['outcomes.baseCompPercent'].directions.higher
       .metrics.completionRate.direction).toBe('worsened');
+    const rushing = result.parameters['outcomes.run.positiveMultiplier'];
+    expect(rushing.directions.lower).toMatchObject({
+      actualValue: candidate.outcomes.run.positiveMultiplier * 0.95,
+      clamped: false,
+    });
+    expect(rushing.directions.higher).toMatchObject({
+      actualValue: candidate.outcomes.run.positiveMultiplier * 1.05,
+      clamped: false,
+    });
     for (let index = 0; index < calls.length; index += seeds.length) {
       expect(calls.slice(index, index + seeds.length)).toEqual(seeds);
     }
+  });
+
+  it('rejects candidates outside the sensitivity bounds before simulating games', () => {
+    const candidate = structuredClone(SIM_TUNING);
+    candidate.outcomes.run.positiveMultiplier = 0.00005;
+    const evaluateEqual = vi.fn();
+
+    expect(() => buildSensitivityMatrix(candidate, [101], 1, evaluateEqual))
+      .toThrow('outcomes.run.positiveMultiplier');
+    expect(evaluateEqual).not.toHaveBeenCalled();
   });
 
   it('restores tuning when sensitivity evaluation throws', () => {

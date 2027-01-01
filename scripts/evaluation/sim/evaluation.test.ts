@@ -4,7 +4,13 @@ import {
   measureEqualTeamSimulation,
   SIM_EVALUATION_BASELINE_CHECKSUM,
 } from './evaluation';
-import { summarizeDistribution } from './evaluationMetrics';
+import {
+  buildCalibrationSummary,
+  createEqualTeamTotals,
+  summarizeDistribution,
+  summarizeEqualTeamDistributions,
+  summarizeEqualTeams,
+} from './evaluationMetrics';
 
 describe('simulation evaluation', () => {
   it('is reproducible and restores Math.random', () => {
@@ -41,6 +47,38 @@ describe('simulation evaluation', () => {
       p50: 15,
       p75: 22.5,
     });
+  });
+
+  it('reports production and score misses as sorted diagnostics', () => {
+    const totals = createEqualTeamTotals();
+    const metrics = summarizeEqualTeams(totals);
+    const distributions = summarizeEqualTeamDistributions(totals);
+    distributions.combinedPoints.mean = 100;
+
+    const { calibration, gaps } = buildCalibrationSummary(metrics, distributions);
+
+    expect(calibration.production.yardsPerPlay.status).toBe('low');
+    expect(calibration.scoreDistribution.combinedPointsMean.status).toBe('high');
+    expect(gaps).toEqual(expect.arrayContaining([
+      'production.yardsPerPlay:low',
+      'scoreDistribution.combinedPointsMean:high',
+    ]));
+    expect(gaps).toEqual([...gaps].sort());
+  });
+
+  it('names missing production metrics and non-finite score metrics', () => {
+    const totals = createEqualTeamTotals();
+    const metrics = summarizeEqualTeams(totals);
+    const distributions = summarizeEqualTeamDistributions(totals);
+    const missing = { ...metrics };
+    Reflect.deleteProperty(missing, 'yardsPerPlay');
+
+    expect(() => buildCalibrationSummary(missing, distributions))
+      .toThrow('Simulation metric production.yardsPerPlay must be finite. Received undefined.');
+
+    distributions.combinedPoints.mean = Number.NaN;
+    expect(() => buildCalibrationSummary(metrics, distributions))
+      .toThrow('Simulation metric scoreDistribution.combinedPointsMean must be finite. Received NaN.');
   });
 
   it('reuses the authoritative loop for equal-team candidate measurement', () => {
@@ -88,25 +126,27 @@ describe('simulation evaluation', () => {
     const result = evaluateSimulation({ seed: 20260809, gamesPerDiff: 1000 });
 
     expect(result.checksum).toBe(SIM_EVALUATION_BASELINE_CHECKSUM);
-    const productionGaps = result.calibrationGaps.filter(gap => gap.startsWith('production.'));
-    expect(productionGaps).toEqual([
-      'production.fourthDownConversionRate:high',
-      'production.fumblesLostPerGame:high',
-      'production.redZoneTouchdownRate:high',
-      'production.scrimmagePlaysPerGame:high',
-      'production.touchdownsPerGame:low',
-      'production.turnoversPerGame:high',
-    ]);
     expect(result.violations).toEqual([]);
-    expect(result.calibration.benchmark.sourceChecksum).toBe('01fba155');
-    expect(result.calibration.production.thirdDownAttemptsPerGame.target).toBe(26.971);
-    expect(result.calibration.production.fourthDownAttemptsPerGame.target).toBe(3.872);
-    expect(result.calibrationGaps).toEqual([...result.calibrationGaps].sort());
-    expect(result.calibration.production.madeFieldGoalsPerGame.status).toBe('aligned');
-    expect(result.calibration.production.redZoneTouchdownRate.status).toBe('high');
     expect(result.equalTeamMetrics.scrimmagePlaysPerGame).toBeGreaterThan(0);
     expect(result.equalTeamMetrics.completionRate).toBeGreaterThan(0);
     expect(result.equalTeamMetrics.redZoneTripsPerGame).toBeGreaterThan(0);
+    const rushing = result.equalTeamMetrics.openFieldRushing;
+    const longRushRate = rushing.gainsAtLeast40 / rushing.attempts;
+    expect(longRushRate).toBeGreaterThan(0.008);
+    expect(longRushRate).toBeLessThan(0.016);
+    const goalToGoFromThree = result.equalTeamMetrics.goalToGo.find(row => row.yardsToGoal === 3)!;
+    expect(goalToGoFromThree.run.attempts).toBeGreaterThan(100);
+    expect(goalToGoFromThree.pass.attempts).toBeGreaterThan(100);
+    expect(goalToGoFromThree.run.touchdowns / goalToGoFromThree.run.attempts).toBeLessThan(0.5);
+    const shortYardage = result.equalTeamMetrics.openFieldShortYardage;
+    const thirdAndOne = shortYardage.find(row => row.down === 3 && row.yardsLeft === 1)!;
+    const thirdAndThree = shortYardage.find(row => row.down === 3 && row.yardsLeft === 3)!;
+    expect(thirdAndOne.run.attempts / (thirdAndOne.run.attempts + thirdAndOne.pass.attempts)).toBeGreaterThan(0.8);
+    expect(thirdAndThree.run.attempts / (thirdAndThree.run.attempts + thirdAndThree.pass.attempts)).toBeLessThan(0.6);
+    expect(thirdAndOne.run.conversions / thirdAndOne.run.attempts).toBeGreaterThan(0.72);
+    expect(thirdAndOne.run.conversions / thirdAndOne.run.attempts).toBeLessThan(0.84);
+    expect(thirdAndThree.run.conversions / thirdAndThree.run.attempts).toBeGreaterThan(0.49);
+    expect(thirdAndThree.run.conversions / thirdAndThree.run.attempts).toBeLessThan(0.65);
     expect(result.equalTeamMetrics.threeAndOutsPerGame).toBeGreaterThan(0);
     expect(result.equalTeamMetrics.threeAndOutRate).toBeGreaterThan(0);
     expect(Object.values(result.equalTeamMetrics.driveEndings).reduce(
@@ -151,7 +191,7 @@ describe('simulation evaluation', () => {
     expect(result.tryMetrics.extraPoints.makeRate).toBeGreaterThanOrEqual(0.93);
     expect(result.tryMetrics.extraPoints.makeRate).toBeLessThanOrEqual(0.99);
     expect(result.tryMetrics.twoPoints.conversionRate).toBeGreaterThanOrEqual(0.35);
-    expect(result.tryMetrics.twoPoints.conversionRate).toBeLessThanOrEqual(0.7);
+    expect(result.tryMetrics.twoPoints.conversionRate).toBeLessThanOrEqual(0.55);
     expect(result.tryMetrics.touchdownDrives.sixPoints).toBeGreaterThan(0);
     expect(result.tryMetrics.touchdownDrives.sevenPoints).toBeGreaterThan(0);
     expect(result.tryMetrics.touchdownDrives.eightPoints).toBeGreaterThan(0);

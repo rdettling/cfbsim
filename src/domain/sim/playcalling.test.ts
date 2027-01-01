@@ -4,6 +4,7 @@ import type { SimGame } from '../../types/sim';
 import { SIM_TUNING, withSimTuning } from './config';
 import {
   chooseAutomaticOffensePlan,
+  choosePlayType,
   type AutomaticOffenseSituation,
 } from './playcalling';
 
@@ -30,6 +31,7 @@ const buildSituation = (
   kickerRating: 75,
   clock: { quarter: 1, secondsLeft: 900, clockRunning: false },
   automaticOffenseIntent: 'standard',
+  playId: 1,
   ...overrides,
 });
 
@@ -40,7 +42,28 @@ const plan = (
 
 const action = (overrides: Partial<AutomaticOffenseSituation>) => plan(overrides).action;
 
+const kickRate = (situation: Partial<AutomaticOffenseSituation>) => {
+  const attempts = Array.from({ length: 500 }, (_, index) => action({ ...situation, playId: index + 1 }));
+  return attempts.filter(call => call.kind === 'special_teams' && call.concept === 'field_goal').length
+    / attempts.length;
+};
+
 describe('automatic offensive decisions', () => {
+  it('leans on the run for one yard and passes more as late-down distance grows', () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.4);
+    const { clock } = buildSituation();
+    try {
+      expect(choosePlayType(3, 1, 0, clock)).toBe('run');
+      expect(choosePlayType(4, 1, 0, clock)).toBe('run');
+      expect(choosePlayType(3, 2, 0, clock)).toBe('run');
+      expect(choosePlayType(4, 2, 0, clock)).toBe('pass');
+      expect(choosePlayType(3, 3, 0, clock)).toBe('pass');
+      expect(random).toHaveBeenCalledTimes(5);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
   it.each([
     [40, 1, { kind: 'special_teams', concept: 'punt' }],
     [41, 2, { kind: 'scrimmage', offense: 'auto' }],
@@ -51,10 +74,8 @@ describe('automatic offensive decisions', () => {
     [51, 4, { kind: 'special_teams', concept: 'punt' }],
     [62, 3, { kind: 'scrimmage', offense: 'auto' }],
     [62, 4, { kind: 'special_teams', concept: 'punt' }],
-    [63, 4, { kind: 'special_teams', concept: 'field_goal' }],
-    [63, 5, { kind: 'special_teams', concept: 'field_goal' }],
   ] as const)(
-    'preserves the normal fourth-down chart at field position %i and distance %i',
+    'uses the out-of-range fourth-down chart at field position %i and distance %i',
     (fieldPosition, yardsLeft, expected) => {
       expect(action({ fieldPosition, yardsLeft })).toEqual(expected);
     },
@@ -93,11 +114,32 @@ describe('automatic offensive decisions', () => {
   );
 
   it('uses the kicker’s make probability to set fourth-down range', () => {
-    const fourthDown = { fieldPosition: 63, yardsLeft: 4 };
+    const fourthDown = { fieldPosition: 63, yardsLeft: 8 };
     expect(action({ ...fourthDown, kickerRating: 50 }))
       .toEqual({ kind: 'special_teams', concept: 'punt' });
     expect(action({ ...fourthDown, kickerRating: 95 }))
       .toEqual({ kind: 'special_teams', concept: 'field_goal' });
+  });
+
+  it('gradually favors kicking as the distance to convert increases', () => {
+    const [one, two, three, four] = [1, 2, 3, 4].map(yardsLeft => kickRate({ fieldPosition: 85, yardsLeft }));
+
+    expect(one).toBeGreaterThan(0);
+    expect(two).toBeGreaterThan(one);
+    expect(three).toBeGreaterThan(two);
+    expect(four).toBeGreaterThan(three);
+    expect(four).toBeLessThan(1);
+  });
+
+  it('favors reliable kicks and grows more aggressive as a trailing team runs out of time', () => {
+    const situation = { fieldPosition: 80, yardsLeft: 3 };
+    expect(kickRate({ ...situation, kickerRating: 90 }))
+      .toBeGreaterThan(kickRate({ ...situation, kickerRating: 60 }));
+
+    const late = { quarter: 4, secondsLeft: 450, clockRunning: false } as const;
+    const early = buildSituation().clock;
+    expect(kickRate({ ...situation, clock: late, offenseLead: -7 }))
+      .toBeLessThan(kickRate({ ...situation, clock: early, offenseLead: -7 }));
   });
 
   it('uses the live score and clock for final-possession fourth downs', () => {
@@ -136,11 +178,11 @@ describe('automatic offensive decisions', () => {
   it.each([
     [0, 82, 75, { kind: 'special_teams', concept: 'field_goal' }],
     [-3, 65, 59, { kind: 'special_teams', concept: 'field_goal' }],
-    [-3, 99, 75, { kind: 'scrimmage', offense: 'inside_run' }],
+    [-3, 99, 75, { kind: 'scrimmage', offense: 'quick_pass' }],
     [-3, 48, 75, { kind: 'scrimmage', offense: 'deep_pass' }],
     [-4, 82, 75, { kind: 'scrimmage', offense: 'deep_pass' }],
     [-7, 20, 75, { kind: 'scrimmage', offense: 'deep_pass' }],
-    [-8, 99, 75, { kind: 'scrimmage', offense: 'inside_run' }],
+    [-8, 99, 75, { kind: 'scrimmage', offense: 'quick_pass' }],
   ] as const)('weighs the final snap at margin %i, field position %i, kicker %i', (
     offenseLead, fieldPosition, kickerRating, expected,
   ) => {

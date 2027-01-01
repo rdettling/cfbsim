@@ -1,3 +1,4 @@
+import { isKickoffOnlyDrive } from '../../../src/domain/sim/returns';
 import type { PlayerRecord } from '../../../src/types/db';
 import type { Team } from '../../../src/types/domain';
 import type { SimGame } from '../../../src/types/sim';
@@ -44,7 +45,7 @@ import {
 
 const BASE_RATING = 75;
 export const SIM_EVALUATION_DIFFS = [0, 7, 14, 21] as const;
-export const SIM_EVALUATION_BASELINE_CHECKSUM = 'fa63cac6';
+export const SIM_EVALUATION_BASELINE_CHECKSUM = '71b9241a';
 
 const average = (value: number, count: number) => count ? value / count : 0;
 
@@ -77,7 +78,7 @@ const recordRatingProduction = (
   teamId: number,
   drives: ReturnType<typeof simGame>,
 ) => {
-  const teamDrives = drives.filter(drive => drive.record.offenseId === teamId);
+  const teamDrives = drives.filter(drive => drive.record.offenseId === teamId && !isKickoffOnlyDrive(drive.plays));
   const plays = teamDrives.flatMap(drive => drive.plays).filter(play => (
     play.call.kind !== 'try'
     && (play.playType === 'run' || play.playType === 'pass')

@@ -59,11 +59,14 @@ const GameSimDecisionControls = ({
   disabled,
   onDecision,
 }: GameSimDecisionControlsProps) => {
-  const isTry = decisionPrompt?.type === 'try';
-  const showKick = !isTry || decisionPrompt.allowExtraPoint;
-  const heading = decisionPrompt?.side === 'defense'
-    ? isTry ? 'Defend the two-point try' : 'Defensive intent'
-    : decisionPrompt ? isTry ? 'Try' : 'Offense' : 'Play calls';
+  const isKickoff = decisionPrompt?.type === 'kickoff';
+  const playPrompt = isKickoff ? null : decisionPrompt;
+  const isTry = playPrompt?.type === 'try';
+  const showKick = !isTry || playPrompt.allowExtraPoint;
+  const heading = isKickoff ? 'Kickoff'
+    : playPrompt?.side === 'defense'
+      ? isTry ? 'Defend the two-point try' : 'Defensive intent'
+      : playPrompt ? isTry ? 'Try' : 'Offense' : 'Play calls';
 
   return (
     <Box component="section" aria-label="Current decision" sx={{
@@ -84,7 +87,25 @@ const GameSimDecisionControls = ({
         </Typography>
       )}
 
-      {decisionPrompt?.side === 'offense' && (
+      {isKickoff && (
+        <Box role="group" aria-label="Kickoff calls" sx={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: 0.75,
+          alignSelf: 'center',
+        }}>
+          <Button variant="outlined" size="small" disabled={disabled}
+            onClick={() => onDecision({ kind: 'kickoff', attempt: 'deep' })}>
+            Kick Deep
+          </Button>
+          <Button variant="outlined" size="small" disabled={disabled}
+            onClick={() => onDecision({ kind: 'kickoff', attempt: 'onside' })}>
+            Onside Kick
+          </Button>
+        </Box>
+      )}
+
+      {playPrompt?.side === 'offense' && (
         <Box sx={{
           display: 'grid',
           gridTemplateColumns: showKick ? 'minmax(0, 3fr) minmax(0, 2fr)' : 'minmax(0, 1fr)',
@@ -122,7 +143,7 @@ const GameSimDecisionControls = ({
                 onClick={() => onDecision({ kind: 'special_teams', concept: 'field_goal' })}>
                 Field Goal
               </Button>
-              {decisionPrompt.down === 4 && (
+              {playPrompt.down === 4 && (
                 <Button variant="outlined" size="small" disabled={disabled}
                   onClick={() => onDecision({ kind: 'special_teams', concept: 'punt' })}>
                   Punt
@@ -130,7 +151,7 @@ const GameSimDecisionControls = ({
               )}
             </ChoiceGroup>
           )}
-          {isTry && decisionPrompt.allowExtraPoint && (
+          {isTry && playPrompt.allowExtraPoint && (
             <ChoiceGroup label="Kick" ariaLabel="Kick calls" layout="kick">
               <Button variant="outlined" size="small" disabled={disabled}
                 onClick={() => onDecision({ kind: 'try', attempt: 'extra_point' })}>
@@ -141,7 +162,7 @@ const GameSimDecisionControls = ({
         </Box>
       )}
 
-      {decisionPrompt?.side === 'defense' && (
+      {playPrompt?.side === 'defense' && (
         <Box role="group" aria-label="Defensive intent calls" sx={{
           display: 'grid',
           gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',

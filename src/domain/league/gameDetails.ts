@@ -10,6 +10,7 @@ import type {
 } from '../../types/db';
 import type { SeasonMemory } from '../../types/memory';
 import { getPlayStartClock } from '../sim/clock';
+import { isDefensiveReturnTry } from '../sim/returns';
 import { getRetainedArchiveGameIds } from './postseasonArchive';
 
 const requireDriveResult = (result: DriveRecord['result']): DriveResult => {
@@ -73,13 +74,14 @@ export const flattenGameDetail = (detail: GameDetailRecord) => {
       gameId: detail.gameId,
     });
     drive.plays.forEach((play, playIndex) => {
+      const reversed = isDefensiveReturnTry(drive.result, play.call);
       plays.push({
         ...play,
         id: detail.gameId * 1_000_000 + driveIndex * 1000 + playIndex + 1,
         gameId: detail.gameId,
         driveId,
-        offenseId: drive.offenseId,
-        defenseId: drive.defenseId,
+        offenseId: reversed ? drive.defenseId : drive.offenseId,
+        defenseId: reversed ? drive.offenseId : drive.defenseId,
       });
     });
   });

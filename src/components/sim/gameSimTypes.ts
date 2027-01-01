@@ -26,7 +26,8 @@ type SimulationDecisionPromptBase = GameSimSituation & {
 
 export type SimulationDecisionPrompt =
   | SimulationDecisionPromptBase & { type: 'scrimmage' }
-  | SimulationDecisionPromptBase & { type: 'try'; allowExtraPoint: boolean };
+  | SimulationDecisionPromptBase & { type: 'try'; allowExtraPoint: boolean }
+  | { type: 'kickoff' };
 
 export type SimulationError = {
   kind: SimulationErrorKind;

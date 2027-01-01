@@ -17,6 +17,7 @@ import type { Drive, SimMatchup } from '../../types/game';
 import type { PlayTiming, RegulationClockEvent } from '../../types/db';
 import { CONCEPT_LABELS } from '../../domain/sim/concepts';
 import { DEFENSIVE_INTENT_LABELS } from '../../domain/sim/defensiveIntents';
+import { pointsForPlayResult } from '../../domain/sim/driveScoring';
 import {
   CLOCK_MANAGEMENT_LABELS,
   CLOCK_TEMPO_LABELS,
@@ -95,7 +96,7 @@ const DriveSummary = ({
   };
 
   const visibleDrives = useMemo(
-    () => driveFilter === 'scoring' ? drives.filter(drive => drive.points > 0) : drives,
+    () => driveFilter === 'scoring' ? drives.filter(drive => drive.points > 0 || drive.result === 'defensive return touchdown') : drives,
     [drives, driveFilter],
   );
   const chargedTimeoutLabels = useMemo(() => {
@@ -223,6 +224,10 @@ const DriveSummary = ({
               const hasPlays = Boolean(drive.plays && drive.plays.length > 0);
               const isExpanded = expandedDrives.has(drive.driveNum);
               const driveDuration = getDriveDurationLabel(drive);
+              const defensiveScore = drive.result === 'defensive return touchdown';
+              const points = defensiveScore
+                ? 6 + pointsForPlayResult(drive.plays.find(play => play.call.kind === 'try')?.result ?? '')
+                : drive.points;
               const [awayScore, homeScore] = matchup?.currentDriveNum === drive.driveNum
                 ? [matchup.awayScore, matchup.homeScore]
                 : matchup?.awayIsTeamA === false
@@ -274,9 +279,9 @@ const DriveSummary = ({
                           </IconButton>
                         )}
                       </Stack>
-                      {drive.points > 0 && (
+                      {points > 0 && (
                         <Typography variant="body2" sx={{ fontWeight: 800, color: 'success.main' }}>
-                          +{drive.points} pts
+                          +{points} pts{defensiveScore ? ' · ' + drive.defense : ''}
                         </Typography>
                       )}
                     </Stack>
@@ -404,7 +409,9 @@ const DriveSummary = ({
                                           ? play.call.attempt === 'extra_point'
                                             ? 'Extra Point'
                                             : `Two-Point Try · ${CONCEPT_LABELS[play.call.offense]} · ${DEFENSIVE_INTENT_LABELS[play.call.defense]}`
-                                          : play.call.concept === 'field_goal'
+                                          : play.call.kind === 'kickoff'
+                                            ? play.call.attempt === 'onside' ? 'Onside Kick' : 'Kickoff'
+                                            : play.call.concept === 'field_goal'
                                             ? 'Field Goal'
                                             : 'Punt';
                                     const tempoLabel = play.timing.kind === 'regulation'
@@ -414,7 +421,7 @@ const DriveSummary = ({
                                     return `${callLabel}${tempoLabel}`;
                                   })()}
                                 </Typography>
-                                {play.call.kind !== 'try' && (
+                                {play.call.kind !== 'try' && play.call.kind !== 'kickoff' && (
                                   <Typography
                                     variant="caption"
                                     color={

@@ -277,6 +277,11 @@ export const selectPlayParticipants = (
     return finish();
   }
 
+  if (play.playType === 'kickoff') {
+    participants.kickerId = startingSpecialist(starters, defense.id, 'k').id;
+    return finish();
+  }
+
   if (play.playType === 'punt') {
     participants.punterId = startingSpecialist(starters, offense.id, 'p').id;
     return finish();

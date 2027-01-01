@@ -41,6 +41,7 @@ const linkedPlay = (
     yardsLeft: 10,
     playType,
     yardsGained,
+    return: null,
     result,
     text: '',
     header: '',

@@ -27,6 +27,7 @@ import {
   boundTuningParameter,
   findSimulationTuningCandidate,
   SIM_TUNING_PARAMETERS,
+  validateTuningParameters,
 } from './tuner';
 
 export type StabilityAuditOptions = {
@@ -158,6 +159,7 @@ export const buildSensitivityMatrix = (
   gamesPerSeed: number,
   evaluateEqual: typeof measureEqualTeamSimulation,
 ) => {
+  validateTuningParameters(candidate);
   const baseline = evaluateProductionOnSeeds(candidate, seeds, gamesPerSeed, evaluateEqual);
   const replay = evaluateProductionOnSeeds(candidate, seeds, gamesPerSeed, evaluateEqual);
   const replayMatch = JSON.stringify(baseline) === JSON.stringify(replay);
@@ -194,7 +196,7 @@ export const buildSensitivityMatrix = (
         return [direction < 0 ? 'lower' : 'higher', {
           requestedValue,
           actualValue,
-          clamped: false,
+          clamped: actualValue !== requestedValue,
           score: evaluation.score,
           gaps: evaluation.gaps,
           metrics: compareSensitivityMeasurements(

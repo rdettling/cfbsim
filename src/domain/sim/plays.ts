@@ -1,9 +1,10 @@
 import type { Team } from '../../types/domain';
 import type { PlayParticipants, PlayRecord } from '../../types/db';
-import type { InterceptionOutcome, StartersCache } from '../../types/sim';
+import type { InteractiveDriveState, InterceptionOutcome, StartersCache } from '../../types/sim';
 import { CONCEPT_LABELS, isPassConcept } from './concepts';
 import { fieldGoalDistance } from './fieldGoals';
 import type { resolvePunt } from './punts';
+import { returnScored } from './returns';
 
 const PASS_PHRASES = {
   quick_pass: { indefinite: 'a quick pass', possessive: 'quick pass' },
@@ -22,6 +23,9 @@ const PASS_PHRASES = {
 export const startingYardsLeft = (fieldPosition: number) => (
   fieldPosition >= 90 ? 100 - fieldPosition : 10
 );
+
+export const nextPlayId = ({ drive, playCount }: Pick<InteractiveDriveState, 'drive' | 'playCount'>) =>
+  drive.id * 1000 + playCount + 1;
 
 export const setPlayHeader = (play: PlayRecord, offense: Team, defense: Team) => {
   if (play.call.kind === 'try') {
@@ -61,18 +65,20 @@ const participantName = (
 export const formatPuntText = (
   play: PlayRecord,
   starters: StartersCache,
-  { nextFieldPosition, touchback }: ReturnType<typeof resolvePunt>,
+  { grossYards, touchback }: ReturnType<typeof resolvePunt>,
 ) => {
   const punter = participantName(play, starters, 'punterId');
   play.text = touchback
     ? `${punter} punted for a touchback`
-    : `${punter} punted for ${100 - play.startingFP - nextFieldPosition} net yards`;
+    : `${punter} punted for ${grossYards} yards${play.return
+      ? `, returned for ${play.return.yards} yards${returnScored(play.return) ? ' and a touchdown' : ''}`
+      : ''}`;
 };
 
 export const formatInterceptionText = (
   play: PlayRecord,
   starters: StartersCache,
-  { returnYards, touchback }: InterceptionOutcome,
+  { return: ballReturn, touchback }: InterceptionOutcome,
 ) => {
   if (play.call.kind !== 'scrimmage' || !isPassConcept(play.call.offense)) {
     throw new Error(`Play ${play.id} has no interception pass concept.`);
@@ -83,8 +89,9 @@ export const formatInterceptionText = (
   const phrase = PASS_PHRASES[play.call.offense].possessive;
   const description = `${passer}'s ${phrase} intended for ${target} was intercepted by ${interceptor}`;
   if (touchback) play.text = `${description} in the end zone for a touchback`;
-  else if (returnYards > 0) {
-    play.text = `${description}, who returned it for ${returnYards} ${returnYards === 1 ? 'yard' : 'yards'}`;
+  else if (ballReturn && ballReturn.yards > 0) {
+    const yards = `${ballReturn.yards} ${ballReturn.yards === 1 ? 'yard' : 'yards'}`;
+    play.text = `${description}, who returned it for ${yards}${returnScored(ballReturn) ? ' and a touchdown' : ''}`;
   } else play.text = description;
 };
 

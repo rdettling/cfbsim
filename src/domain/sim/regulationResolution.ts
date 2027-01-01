@@ -29,20 +29,14 @@ import {
   validatePlayCall,
 } from './concepts';
 import { SIM_TUNING } from './config';
-import {
-  TRY_FIELD_POSITION,
-  TRY_YARDS,
-  buildTryTimingFromTouchdown,
-  tryRequiredAfterTouchdown,
-} from './conversions';
 import { chooseDefensiveIntent, isDefensiveIntent } from './defensiveIntents';
-import { addOffensePoints, updateDriveScoreAfter } from './driveScoring';
+import { finishTouchdown, updateDriveScoreAfter } from './driveScoring';
 import { fieldGoal } from './fieldGoals';
-import { kickoffStartFieldPosition } from './kickoffs';
 import { simPass, simRun } from './outcomes';
 import { emptyPlayParticipants, selectPlayParticipants, startingSpecialist } from './participants';
 import { formatInterceptionText, formatPlayText, formatPuntText, setPlayHeader, startingYardsLeft } from './plays';
 import { resolvePunt } from './punts';
+import { isDefensiveReturnTouchdown } from './returns';
 import {
   buildAutomaticOffenseSituation,
   chooseAutomaticOffensePlan,
@@ -198,6 +192,7 @@ export const resolveRegulationStep = (
     yardsLeft,
     playType,
     yardsGained: 0,
+    return: null,
     result: '',
     text: '',
     header: '',
@@ -283,7 +278,7 @@ export const resolveRegulationStep = (
         play,
         driveComplete: true,
         nextFieldPosition: state.drive.result === 'made field goal'
-          ? kickoffStartFieldPosition()
+          ? null
           : 100 - fieldPosition,
       };
     }
@@ -296,7 +291,9 @@ export const resolveRegulationStep = (
     play.participants = selectPlayParticipants(play, starters, offense, defense);
     const punter = startingSpecialist(starters, offense.id, 'p');
     const punt = resolvePunt(play.id, fieldPosition, punter.rating);
+    play.return = punt.return;
     formatPuntText(play, starters, punt);
+    if (isDefensiveReturnTouchdown(play)) return finishTouchdown(context, state, play, true);
     return {
       state,
       play,
@@ -311,6 +308,7 @@ export const resolveRegulationStep = (
     kind: 'scrimmage' as const,
     playId,
     down: down as 1 | 2 | 3 | 4,
+    yardsLeft,
   };
   if (pickCall.kind === 'clock_management') {
     result = {
@@ -343,6 +341,7 @@ export const resolveRegulationStep = (
 
   play.yardsGained = result.yards;
   play.result = result.outcome;
+  if (result.outcome === 'interception') play.return = result.return;
 
   const endOfPlayFieldPosition = fieldPosition + result.yards;
   let nextYardsLeft = yardsLeft - result.yards;
@@ -361,38 +360,8 @@ export const resolveRegulationStep = (
     formatPlayText(play, starters);
   }
 
-  if (result.outcome === 'touchdown') {
-    state.drive.result = 'touchdown';
-    addOffensePoints(game, state.drive, offense, 6);
-    const needsTry = tryRequiredAfterTouchdown({
-      game,
-      offense,
-      overtimePossession,
-    });
-    if (needsTry) {
-      if (play.timing.kind === 'try') {
-        throw new Error(`Play ${playId} produced invalid touchdown timing.`);
-      }
-      state.phase = 'try';
-      state.tryOrigin = 'touchdown';
-      state.tryTiming = buildTryTimingFromTouchdown(play.timing);
-      state.fieldPosition = TRY_FIELD_POSITION;
-      state.down = 1;
-      state.yardsLeft = TRY_YARDS;
-      return {
-        state,
-        play,
-        driveComplete: false,
-        nextFieldPosition: null,
-      };
-    }
-    return {
-      state,
-      play,
-      driveComplete: true,
-      nextFieldPosition: kickoffStartFieldPosition(),
-    };
-  }
+  if (result.outcome === 'touchdown') return finishTouchdown(context, state, play);
+  if (isDefensiveReturnTouchdown(play)) return finishTouchdown(context, state, play, true);
   if (turnover) {
     state.drive.result = turnover.outcome;
     return {
@@ -412,7 +381,7 @@ export const resolveRegulationStep = (
       state,
       play,
       driveComplete: true,
-      nextFieldPosition: kickoffStartFieldPosition(),
+      nextFieldPosition: null,
     };
   }
   if (down === 4 && nextYardsLeft > 0) {
@@ -431,7 +400,7 @@ export const resolveRegulationStep = (
       state,
       play,
       driveComplete: true,
-      nextFieldPosition: kickoffStartFieldPosition(),
+      nextFieldPosition: null,
     };
   }
   if (clockResult.gameEnded) {
@@ -440,7 +409,7 @@ export const resolveRegulationStep = (
       state,
       play,
       driveComplete: true,
-      nextFieldPosition: kickoffStartFieldPosition(),
+      nextFieldPosition: null,
     };
   }
 

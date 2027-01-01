@@ -71,6 +71,7 @@ const detail = (): GameDetailRecord => ({
       yardsLeft: 6,
       playType: 'run',
       yardsGained: 6,
+      return: null,
       result: 'touchdown',
       text: 'Runner scored.',
       header: '1st and goal',

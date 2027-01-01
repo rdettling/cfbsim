@@ -61,7 +61,7 @@ export const SIM_TUNING_PARAMETERS: readonly TunableParameter[] = [
   parameter('outcomes.run.baseMean', 'base_efficiency', 3, 6,
     tuning => tuning.outcomes.run.baseMean,
     (tuning, value) => { tuning.outcomes.run.baseMean = value; }),
-  parameter('outcomes.run.positiveMultiplier', 'explosiveness', 0.00005, 0.002,
+  parameter('outcomes.run.positiveMultiplier', 'explosiveness', 0.000001, 0.000006,
     tuning => tuning.outcomes.run.positiveMultiplier,
     (tuning, value) => { tuning.outcomes.run.positiveMultiplier = value; }),
   parameter('outcomes.pass.baseMean', 'base_efficiency', 5, 10,
@@ -70,12 +70,12 @@ export const SIM_TUNING_PARAMETERS: readonly TunableParameter[] = [
   parameter('outcomes.pass.positiveMultiplier', 'explosiveness', 0.0005, 0.01,
     tuning => tuning.outcomes.pass.positiveMultiplier,
     (tuning, value) => { tuning.outcomes.pass.positiveMultiplier = value; }),
-  parameter('outcomes.redZone.runPositiveYardsMultiplier', 'finishing', 0.6, 1.05,
-    tuning => tuning.outcomes.redZone.runPositiveYardsMultiplier,
-    (tuning, value) => { tuning.outcomes.redZone.runPositiveYardsMultiplier = value; }),
-  parameter('outcomes.redZone.passPositiveYardsMultiplier', 'finishing', 0.6, 1.05,
-    tuning => tuning.outcomes.redZone.passPositiveYardsMultiplier,
-    (tuning, value) => { tuning.outcomes.redZone.passPositiveYardsMultiplier = value; }),
+  parameter('outcomes.goalLine.runMeanMultiplier', 'finishing', 0.3, 1,
+    tuning => tuning.outcomes.goalLine.runMeanMultiplier,
+    (tuning, value) => { tuning.outcomes.goalLine.runMeanMultiplier = value; }),
+  parameter('outcomes.goalLine.passPositiveYardsMultiplier', 'finishing', 0.3, 1,
+    tuning => tuning.outcomes.goalLine.passPositiveYardsMultiplier,
+    (tuning, value) => { tuning.outcomes.goalLine.passPositiveYardsMultiplier = value; }),
   parameter('outcomes.drive.thirdDownPositiveYardsMultiplier', 'downs', 0.9, 1.25,
     tuning => tuning.outcomes.drive.thirdDownPositiveYardsMultiplier,
     (tuning, value) => { tuning.outcomes.drive.thirdDownPositiveYardsMultiplier = value; }),
@@ -127,6 +127,18 @@ export const boundTuningParameter = (value: number, parameter_: TunableParameter
   Math.max(parameter_.minimum, value),
 );
 
+export const validateTuningParameters = (tuning: SimTuning) => {
+  for (const parameter_ of SIM_TUNING_PARAMETERS) {
+    const value = parameter_.read(tuning);
+    if (value !== boundTuningParameter(value, parameter_)) {
+      throw new Error(
+        `Simulation tuning parameter ${parameter_.key} is ${value}. `
+        + `Expected a value from ${parameter_.minimum} to ${parameter_.maximum}.`,
+      );
+    }
+  }
+};
+
 const scaleTowardTarget = (
   tuning: SimTuning,
   parameterKey: string,
@@ -161,12 +173,12 @@ export const buildCausalTuningCandidate = (
   );
   scaleTowardTarget(
     candidate,
-    'outcomes.redZone.runPositiveYardsMultiplier',
+    'outcomes.goalLine.runMeanMultiplier',
     production.redZoneTouchdownRate,
   );
   scaleTowardTarget(
     candidate,
-    'outcomes.redZone.passPositiveYardsMultiplier',
+    'outcomes.goalLine.passPositiveYardsMultiplier',
     production.redZoneTouchdownRate,
   );
   scaleTowardTarget(
@@ -195,8 +207,8 @@ export const buildDriveConsistencyTuningCandidate = (causal: SimTuning) => {
   setScaled('outcomes.pass.positiveMultiplier', 0.25);
   setScaled('outcomes.run.baseMean', 1.1);
   setScaled('outcomes.run.positiveMultiplier', 0.5);
-  setScaled('outcomes.redZone.runPositiveYardsMultiplier', 0.8);
-  setScaled('outcomes.redZone.passPositiveYardsMultiplier', 0.8);
+  setScaled('outcomes.goalLine.runMeanMultiplier', 0.8);
+  setScaled('outcomes.goalLine.passPositiveYardsMultiplier', 0.8);
   setScaled('outcomes.drive.thirdDownPositiveYardsMultiplier', 0.85);
   return candidate;
 };
@@ -209,6 +221,7 @@ export const findSimulationTuningCandidate = (
   ) => TuningCandidateEvaluation = evaluateTuningCandidate,
 ) => {
   const baselineTuning = structuredClone(SIM_TUNING);
+  validateTuningParameters(baselineTuning);
   const baseline = evaluate(baselineTuning, options);
   let evaluations = 1;
 

@@ -109,6 +109,7 @@ const scoringDrive = ({
     yardsLeft: 0,
     playType: 'run',
     yardsGained: 25,
+    return: null,
     result: 'touchdown',
     text: 'Touchdown',
     header: '1st & 10',

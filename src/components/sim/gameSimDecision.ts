@@ -14,6 +14,7 @@ import type {
   SimContext,
 } from '../../types/sim';
 import type {
+  GameSimUserSide,
   SimulationDecision,
   SimulationDecisionPrompt,
 } from './gameSimTypes';
@@ -37,7 +38,7 @@ type StepInstructionInput = {
 
 const buildDecisionPrompt = (
   state: InteractiveDriveState,
-  side: SimulationDecisionPrompt['side'],
+  side: Exclude<GameSimUserSide, null>,
 ): Extract<SimulationDecisionPrompt, { type: 'scrimmage' }> => ({
   side,
   type: 'scrimmage',
@@ -53,6 +54,10 @@ export const resolveGameSimDecisionPrompt = ({
 }: DecisionPromptInput): SimulationDecisionPrompt | null => {
   if (!driveState || !userTeamId) return null;
   const { offense, defense, game, overtimePossession } = possession;
+
+  if (driveState.phase === 'kickoff') {
+    return defense.id === userTeamId ? { type: 'kickoff' } : null;
+  }
 
   if (driveState.phase === 'try' && driveState.tryOrigin) {
     const automaticAttempt = chooseAutomaticTryAttempt({
@@ -105,6 +110,13 @@ export const buildGameSimStepInstruction = ({
   timeoutAfterPlay,
   useArmedTimeout,
 }: StepInstructionInput): InteractiveStepInstruction => {
+  if (drivePhase === 'kickoff') {
+    return {
+      ...AUTO_STEP_INSTRUCTION,
+      call: userTeamId !== null && userTeamId === defenseId && call !== 'auto' && call.kind === 'kickoff'
+        ? call : 'auto',
+    };
+  }
   if (offenseId === null || defenseId === null) {
     return {
       ...AUTO_STEP_INSTRUCTION,

@@ -12,8 +12,10 @@ import {
   buildTryTiming,
 } from './conversions';
 import { resolveRegulationStep } from './regulationResolution';
-import { startingYardsLeft } from './plays';
+import { nextPlayId, startingYardsLeft } from './plays';
 import { resolveTryStep } from './tryResolution';
+import { resolveKickoffStep } from './kickoffResolution';
+import { kickoffYardLine } from './kickoffs';
 
 export const MAX_PLAYS_PER_DRIVE = 200;
 
@@ -64,6 +66,15 @@ export const startOvertimeShootoutDrive = (
   return state;
 };
 
+export const startKickoffDrive = (
+  context: SimContext,
+  driveNum: number,
+  afterSafety = false,
+): InteractiveDriveState => ({
+  ...startInteractiveDrive(context, 100 - kickoffYardLine(afterSafety), driveNum),
+  phase: 'kickoff',
+});
+
 export const stepInteractiveDrive = (
   context: SimContext,
   state: InteractiveDriveState,
@@ -72,13 +83,15 @@ export const stepInteractiveDrive = (
   if (state.playCount >= MAX_PLAYS_PER_DRIVE) {
     throw new Error('The drive exceeded the simulation safety limit.');
   }
-  const playId = state.drive.id * 1000 + state.playCount + 1;
+  const playId = nextPlayId(state);
   if (!isInteractiveStepInstruction(instruction)) {
     throw new Error(`Play ${playId} has an invalid interactive instruction.`);
   }
-  const result = state.phase === 'try'
-    ? resolveTryStep(context, state, instruction, playId)
-    : resolveRegulationStep(context, state, instruction, playId);
+  const result = state.phase === 'kickoff'
+    ? resolveKickoffStep(context, state, instruction, playId)
+    : state.phase === 'try'
+      ? resolveTryStep(context, state, instruction, playId)
+      : resolveRegulationStep(context, state, instruction, playId);
   result.state.playCount += 1;
   return result;
 };

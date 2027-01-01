@@ -4,9 +4,12 @@ import raw from './tuning.json';
 export type SimTuning = {
   conversions: {
     extraPointMakeProbability: number;
-    automaticTwoPoint: {
-      lateRegulationSeconds: number;
-      postTouchdownMargins: number[];
+    regulationStrategy: {
+      averageDriveSeconds: number;
+      touchdownPerDrive: number;
+      fieldGoalMakePerDrive: number;
+      twoPointMakeProbability: number;
+      openingKickPreference: number;
     };
   };
   defense: {
@@ -121,13 +124,28 @@ export type SimTuning = {
   kickoffs: {
     touchbackRate: number;
     touchbackSpot: number;
+    catchMin: number;
+    catchMax: number;
     returnMin: number;
     returnMax: number;
+    breakawayProbability: number;
+    breakawayMean: number;
+    onside: {
+      recoveryProbability: number;
+      minimumDistance: number;
+      maximumDistance: number;
+      liveBallSeconds: { min: number; max: number };
+      secondsPerScoringDrive: number;
+    };
   };
   playcalling: {
     passWeightBase: number;
-    passWeightThirdAndLong: number;
     passWeightShortYards: number;
+    lateDownPass: Record<'thirdDown' | 'fourthDown', {
+      midpointYards: number;
+      transitionYards: number;
+      maxWeight: number;
+    }>;
     passWeightLateTrailing: number;
     passWeightLateLeading: number;
     passWeightMin: number;
@@ -138,7 +156,10 @@ export type SimTuning = {
       minimumFieldGoalProbability: number;
       midfieldGoMaxYards: number;
       opponentTerritoryGoMaxYards: number;
-      fieldGoalTerritoryGoMaxYards: number;
+      kickMidpointYards: number;
+      kickTransitionYards: number;
+      yardsPerMissProbability: number;
+      yardsPerDeficitPerDrive: number;
     };
   };
   outcomes: {
@@ -152,12 +173,20 @@ export type SimTuning = {
     minimumFumbleRunProgress: number;
     executionDiffDivisor: number;
     yardsDiffDivisor: number;
-    redZone: {
-      runPositiveYardsMultiplier: number;
+    goalLine: {
+      halfEffectYards: number;
+      runMeanMultiplier: number;
       passPositiveYardsMultiplier: number;
     };
     drive: {
       thirdDownPositiveYardsMultiplier: number;
+      shortYardageRun: {
+        halfEffectYards: number;
+        stuffedGainMultiplier: number;
+        oneYardGainMultiplier: number;
+        breakawayYards: number;
+        breakawayGainMultiplier: number;
+      };
     };
     pass: {
       baseMean: number;
@@ -179,13 +208,20 @@ export type SimTuning = {
       returnMean: number;
       returnStdDev: number;
       maxReturnYards: number;
+      breakawayProbability: number;
+      breakawayMean: number;
     };
     specialistReferenceRating: number;
     punt: {
-      netYardsMean: number;
-      netYardsStdDev: number;
+      grossYardsMean: number;
+      grossYardsStdDev: number;
       pinTarget: number;
       yardsPerRatingPoint: number;
+      returnProbability: number;
+      returnMean: number;
+      returnStdDev: number;
+      breakawayProbability: number;
+      breakawayMean: number;
     };
     fieldGoal: {
       shortMaxDistance: number;

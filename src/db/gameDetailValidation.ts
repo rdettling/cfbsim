@@ -18,6 +18,9 @@ import {
 } from '../domain/sim/participantRules';
 import { isPlayCall, validatePlayCall } from '../domain/sim/concepts';
 import { tryResultMatchesCall, twoPointSucceeded } from '../domain/sim/conversions';
+import { scoredOnPlay } from '../domain/sim/driveScoring';
+import { isOnsideKickResult } from '../domain/sim/kickoffs';
+import { isDefensiveReturnTouchdown, isDefensiveReturnTry, returnScored } from '../domain/sim/returns';
 import { GameDataIntegrityError } from './gameDataIntegrityError';
 
 const DETAIL_KEYS = ['gameId', 'year', 'drives', 'playerStats'] as const;
@@ -38,6 +41,7 @@ const PLAY_KEYS = [
   'yardsLeft',
   'playType',
   'yardsGained',
+  'return',
   'result',
   'text',
   'header',
@@ -53,6 +57,7 @@ const PLAY_TYPES: readonly PlayType[] = [
   'pass',
   'field goal',
   'punt',
+  'kickoff',
   'extra point',
 ];
 const PLAY_RESULTS: readonly PlayResult[] = [
@@ -67,6 +72,10 @@ const PLAY_RESULTS: readonly PlayResult[] = [
   'made field goal',
   'missed field goal',
   'punt',
+  'kickoff return',
+  'touchback',
+  'onside kick recovered by kicking team',
+  'onside kick recovered by receiving team',
   'spike',
   'kneel',
   'made extra point',
@@ -82,6 +91,7 @@ const PLAY_RESULTS: readonly PlayResult[] = [
 ];
 const DRIVE_RESULTS: readonly DriveResult[] = [
   'touchdown',
+  'defensive return touchdown',
   'interception',
   'fumble',
   'safety',
@@ -89,6 +99,7 @@ const DRIVE_RESULTS: readonly DriveResult[] = [
   'made field goal',
   'missed field goal',
   'punt',
+  'onside kick recovered by kicking team',
   'end of half',
   'end of game',
   'made two point run',
@@ -222,7 +233,20 @@ const isPlayParticipants = (value: unknown) => isRecord(value)
     value[role] === null || isPositiveInteger(value[role]),
   );
 
+const isBallReturn = (value: unknown) => value === null || (
+  isRecord(value)
+  && hasExactKeys(value, ['startFP', 'yards'])
+  && isPositiveInteger(value.startFP)
+  && value.startFP < 100
+  && isNonnegativeInteger(value.yards)
+  && value.startFP + value.yards <= 100
+);
+
 const playResultMatchesCall = (play: GameDetailRecord['drives'][number]['plays'][number]) => {
+  if (play.call.kind === 'kickoff') {
+    if (play.call.attempt === 'onside') return play.return === null && isOnsideKickResult(play.result);
+    return play.result === (returnScored(play.return) ? 'touchdown' : play.return ? 'kickoff return' : 'touchback');
+  }
   if (play.call.kind === 'clock_management') return play.result === play.call.action;
   if (play.call.kind === 'try') return tryResultMatchesCall(play.call, play.result);
   if (play.call.kind === 'special_teams') {
@@ -249,11 +273,15 @@ const driveResultMatchesFinalPlay = (
   drive: GameDetailRecord['drives'][number],
 ) => {
   const play = drive.plays[drive.plays.length - 1];
-  if (drive.result === 'touchdown') return play.result === 'touchdown'
-    || play.call.kind === 'try';
+  if (drive.result === 'touchdown') return play.result === 'touchdown' || play.call.kind === 'try';
+  if (drive.result === 'defensive return touchdown') {
+    return isDefensiveReturnTouchdown(play) || play.call.kind === 'try';
+  }
   if (drive.result === 'made field goal' || drive.result === 'missed field goal'
     || drive.result === 'punt' || drive.result === 'interception'
-    || drive.result === 'fumble') return play.result === drive.result;
+    || drive.result === 'fumble' || drive.result === 'onside kick recovered by kicking team') {
+    return play.result === drive.result;
+  }
   if (drive.result === 'safety') {
     return play.startingFP + play.yardsGained < 1;
   }
@@ -320,6 +348,7 @@ function assertDetailShape(value: unknown): asserts value is GameDetailRecord {
         || Number(rawPlay.yardsLeft) > 99
         || !PLAY_TYPES.includes(rawPlay.playType as PlayType)
         || !isInteger(rawPlay.yardsGained)
+        || !isBallReturn(rawPlay.return)
         || !PLAY_RESULTS.includes(rawPlay.result as PlayResult)
         || !isNonemptyString(rawPlay.text)
         || !isNonemptyString(rawPlay.header)
@@ -356,7 +385,7 @@ const assertDetailSemantics = (detail: GameDetailRecord) => {
   const timeoutUses = new Map<string, number>();
   const overtimePossessions = new Map<number, number>();
 
-  for (const drive of detail.drives) {
+  for (const [driveIndex, drive] of detail.drives.entries()) {
     const firstPlay = drive.plays[0];
     if (firstPlay.startingFP !== drive.startingFP || !driveResultMatchesFinalPlay(drive)) {
       fail('Saved game detail has an incoherent drive ending.');
@@ -373,11 +402,17 @@ const assertDetailSemantics = (detail: GameDetailRecord) => {
       overtimePossessions.set(overtimePeriod, overtimePossession! + 1);
     }
 
-    const touchdownIndex = drive.plays.findIndex(play => play.result === 'touchdown');
+    const touchdownIndex = drive.plays.findIndex(play => (
+      play.result === 'touchdown' || isDefensiveReturnTouchdown(play)
+    ));
     const tryIndex = drive.plays.findIndex(play => play.call.kind === 'try');
     if (touchdownIndex >= 0) {
       const touchdown = drive.plays[touchdownIndex];
+      const defensive = isDefensiveReturnTouchdown(touchdown);
       const tryPlay = tryIndex >= 0 ? drive.plays[tryIndex] : null;
+      if (defensive && overtimePeriod !== null && tryPlay) {
+        fail('Saved game detail has a try after an overtime defensive touchdown.');
+      }
       if (tryPlay && (tryIndex !== touchdownIndex + 1 || tryIndex !== drive.plays.length - 1)) {
         fail('Saved game detail has a try outside the end of its touchdown drive.');
       }
@@ -385,7 +420,7 @@ const assertDetailSemantics = (detail: GameDetailRecord) => {
         const terminalRegulation = touchdown.timing.kind === 'regulation'
           && touchdown.timing.end.quarter === 4
           && touchdown.timing.end.secondsLeft === 0;
-        const terminalOvertime = overtimePeriod !== null && overtimePossession === 1;
+        const terminalOvertime = overtimePeriod !== null && (overtimePossession === 1 || defensive);
         if (!terminalRegulation && !terminalOvertime) {
           fail('Saved game detail has a touchdown without a required try.');
         }
@@ -395,9 +430,12 @@ const assertDetailSemantics = (detail: GameDetailRecord) => {
         : tryPlay.call.attempt === 'extra_point'
           ? tryPlay.result === 'made extra point' ? 7 : 6
           : twoPointSucceeded(tryPlay.result) ? 8 : 6;
-      if (drive.points !== expectedPoints || drive.result !== 'touchdown') {
+      if (drive.points !== (defensive ? 0 : expectedPoints)
+        || drive.result !== (defensive ? 'defensive return touchdown' : 'touchdown')) {
         fail('Saved game detail has incoherent touchdown-drive scoring.');
       }
+    } else if (drive.result === 'touchdown' || drive.result === 'defensive return touchdown') {
+      fail('Saved game detail has a scoring drive without a touchdown.');
     } else if (tryIndex >= 0) {
       const tryPlay = drive.plays[tryIndex];
       if (tryPlay.call.kind !== 'try') {
@@ -427,6 +465,36 @@ const assertDetailSemantics = (detail: GameDetailRecord) => {
       }
       if (!playResultMatchesCall(play)) {
         fail('Saved game detail has a result that disagrees with its play call.');
+      }
+      if (play.return !== null && !(play.call.kind === 'kickoff'
+        || play.result === 'punt' || play.result === 'interception')) {
+        fail('Saved game detail has a return on a play without a change of possession.');
+      }
+      if (play.call.kind === 'kickoff'
+        && (play !== firstPlay || play.down !== 1 || play.yardsGained !== 0
+          || play.timing.kind !== 'regulation')) {
+        fail('Saved game detail has an invalid kickoff.');
+      }
+      if (play.call.kind === 'kickoff' && play.return !== null) {
+        const { startFP, yards } = play.return;
+        if (play.startingFP !== (returnScored(play.return) ? startFP : startFP + yards)) {
+          fail('Saved game detail has an incoherent kickoff return spot.');
+        }
+      }
+      if (play.result === 'onside kick recovered by kicking team') {
+        if (drive.result !== play.result || drive.plays.length !== 1 || play.timing.kind !== 'regulation') {
+          fail('Saved game detail continues a drive after the kicking team recovers.');
+        }
+        if (play.timing.eventAfter !== 'halftime' && play.timing.eventAfter !== 'end_of_regulation') {
+          const next = detail.drives[driveIndex + 1];
+          if (!next || next.offenseId !== drive.defenseId || next.startingFP !== 100 - play.startingFP) {
+            fail('Saved game detail has an incoherent onside recovery possession.');
+          }
+        }
+      }
+      if (play.result === 'onside kick recovered by receiving team'
+        && drive.plays.length > 1 && drive.plays[1].startingFP !== play.startingFP) {
+        fail('Saved game detail has an incoherent onside recovery spot.');
       }
       if (play.result === 'fumble'
         && (play !== drive.plays[drive.plays.length - 1] || drive.result !== 'fumble')) {
@@ -530,7 +598,8 @@ const assertDetailSemantics = (detail: GameDetailRecord) => {
           || !exactOutcome) {
           fail('Saved game detail has an incoherent try situation or result.');
         }
-        const followsTouchdown = previousPlayInDrive?.result === 'touchdown';
+        const followsTouchdown = previousPlayInDrive !== null
+          && (previousPlayInDrive.result === 'touchdown' || isDefensiveReturnTouchdown(previousPlayInDrive));
         const shootout = play.timing.context === 'overtime'
           && play.timing.period >= 3
           && previousPlayInDrive === null;
@@ -572,7 +641,12 @@ const assertDetailSemantics = (detail: GameDetailRecord) => {
       }
     }
   }
-  if ([...overtimePossessions.values()].some(possessions => possessions !== 2)) {
+  const lastDrive = detail.drives[detail.drives.length - 1];
+  const terminalReturn = lastDrive.result === 'defensive return touchdown'
+    && previousTiming?.kind === 'overtime' ? previousTiming.period : null;
+  if ([...overtimePossessions].some(([period, possessions]) => (
+    possessions !== 2 && !(possessions === 1 && period === terminalReturn)
+  ))) {
     fail('Saved game detail has an unpaired overtime period.');
   }
 };
@@ -606,17 +680,10 @@ const scoreDetail = (detail: GameDetailRecord, game: GameRecord) => {
       if (play.scoreA !== scoreA || play.scoreB !== scoreB) {
         fail(`Saved game detail ${detail.gameId} has incoherent play scores.`);
       }
+      const { points, defense } = scoredOnPlay(drive.result, play);
       const offenseIsA = drive.offenseId === game.teamAId;
-      const addOffense = (points: number) => {
-        if (offenseIsA) scoreA += points;
-        else scoreB += points;
-      };
-      if (play.result === 'touchdown') addOffense(6);
-      else if (play.result === 'made field goal') addOffense(3);
-      else if (play.result === 'made extra point') addOffense(1);
-      else if (play.result === 'made two point run' || play.result === 'made two point pass') {
-        addOffense(2);
-      }
+      if (offenseIsA !== defense) scoreA += points;
+      else scoreB += points;
     }
     if (drive.result === 'safety') {
       if (drive.offenseId === game.teamAId) scoreB += 2;
@@ -683,9 +750,9 @@ export const assertGameDetailReferences = ({
           const position = season?.position ?? current?.pos ?? historical?.pos;
           const starter = season?.starter ?? current?.starter;
           const rule = participantRuleForPlay(play, role);
-          const expectedTeamId = rule.side === 'offense'
-            ? drive.offenseId
-            : drive.defenseId;
+          const reversed = isDefensiveReturnTry(drive.result, play.call);
+          const expectedTeamId = (rule.side === 'offense') !== reversed
+            ? drive.offenseId : drive.defenseId;
           if (teamId !== expectedTeamId || starter !== true || !position
             || !rule.positions.includes(position)) {
             fail(`Saved game detail ${detail.gameId} has an invalid participant role.`);
